@@ -1103,6 +1103,20 @@ function nuancier(onchange) {
 }
 
 /* ------------------------------------------------------------------ Firebase */
+// 9.19 : requête limitée dans le temps. Sur téléphone, une requête en cours quand on quitte la page pouvait ne jamais se terminer :
+// la partie restait figée au retour (boucle de lecture du salon bloquée). Au retour sur la page, les requêtes lancées avant sont abandonnées.
+const enVol = new Set();
+async function fetchLimite(url, opts = {}, ms = 12000) {
+  const ac = new AbortController(), e = { ac, t: Date.now() }, minuterie = setTimeout(() => ac.abort(), ms);
+  enVol.add(e);
+  try { return await fetch(url, { ...opts, signal: ac.signal }); } finally { clearTimeout(minuterie); enVol.delete(e); }
+}
+let cacheeDepuis = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { cacheeDepuis = Date.now(); return; }
+  for (const e of [...enVol]) if (e.t <= cacheeDepuis + 500) e.ac.abort();
+});
+window.addEventListener("pageshow", ev => { if (ev.persisted) for (const e of [...enVol]) e.ac.abort(); });
 const FB = {
   uid: "", jetonId: null, refresh: lireConfig().auth_refresh || null, expire: 0, offset: 0, enCours: null,  // même joueur d'une visite à l'autre (reprise de partie)
   async jeton() {
@@ -1113,11 +1127,11 @@ const FB = {
     this.enCours = (async () => {
       try {
         if (this.refresh) {
-          const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(this.refresh)}` });
+          const r = await fetchLimite(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(this.refresh)}` });
           if (r.ok) { const d = await r.json(); this.appliquer(d.id_token, d.refresh_token, d.user_id, d.expires_in); return this.jetonId; }
           if (lireConfig().compte_email) majConfig({ compte_email: null, compte_sync: null, compte_expire: true });  // session du compte refusée (mot de passe changé…) : déconnecté
         }
-        const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
+        const r = await fetchLimite(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
         if (r.ok) { const d = await r.json(); this.appliquer(d.idToken, d.refreshToken, d.localId, d.expiresIn); }
       } catch (e) { console.error(e); }
       return this.jetonId;
@@ -1132,7 +1146,7 @@ const FB = {
       // 9.1 : un spectateur n'écrit rien dans la partie (seulement sa fiche de spectateur, ses demandes, son horloge, son compte)
       if (method !== "GET" && typeof M !== "undefined" && M.spectateur && !/^(horloge|comptes|demandes|profils|amis|amis_demandes|invitations|codes_amis|pseudos)\/|\/spectateurs\//.test(path)) return { ok: false };
       const avant = Date.now();
-      const r = await fetch(`${FIREBASE_URL}${RACINE}/${path}.json?auth=${t}`, { method, keepalive, headers: { "Content-Type": "application/json" }, body: data === undefined ? undefined : JSON.stringify(data) });
+      const r = await (keepalive ? fetch : fetchLimite)(`${FIREBASE_URL}${RACINE}/${path}.json?auth=${t}`, { method, keepalive, headers: { "Content-Type": "application/json" }, body: data === undefined ? undefined : JSON.stringify(data) });
       let j = null; try { j = await r.json(); } catch (e) {}
       return { ok: r.ok, data: j, rtt: Date.now() - avant, avant };
     } catch (e) { return { ok: false }; }
