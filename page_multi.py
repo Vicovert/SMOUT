@@ -333,7 +333,10 @@ class PageMulti(tk.Frame):
     def memoriser_partie(self):
         """Garde le salon en mémoire : si le jeu se ferme ou plante, « Reprendre la partie » permet d'y revenir."""
         if self.lobby_code and not self.spectateur:
-            design.maj_config(partie_en_cours={"code": self.lobby_code, "mdp": self.settings_config.get("password", ""), "t": time.time(), "score": self.current_score})
+            pe = {"code": self.lobby_code, "mdp": self.settings_config.get("password", ""), "t": time.time(), "score": self.current_score}
+            ri = getattr(self, "rush_index_jeu", 0)  # 9.20 : mot en cours (Rush, Chaîne), retrouvé à la reprise même si la fiche du joueur a été effacée
+            if ri: pe.update({"rush": ri, "graine": self.settings_config.get("rush_seed")})
+            design.maj_config(partie_en_cours=pe)
 
     def oublier_partie(self): design.maj_config(partie_en_cours=None)
 
@@ -1317,14 +1320,24 @@ class PageJeu(tk.Frame):
         if mode == "CHAINE": self.rush_words = design.mots_chaine(f_list, rush_seed)  # même calcul sur PC et sur le web
         else: self.rush_words = [mot_graine(f_list, rush_seed, i) for i in range(100)]
         self.rush_index = 0
+        reprise = getattr(self.controller, "reprise", False); self.controller.reprise = False
+        # 9.20 : en reprenant une partie quittée, on retrouve où on en était (mot en cours, essais, manche finie) : plus de mot remis à zéro ni de point regagné
+        uid = self.controller.player_id
+        self._deja_moi = ((dm or {}).get("players") or {}).get(uid) or {}
+        self._deja_fini = bool(((dm or {}).get("fini_states") or {}).get(uid)); self._dm_init = dm
         if mode in RUSHS:
-            self.controller.fb_patch(f"lobbies/{self.controller.lobby_code}/players/{self.controller.player_id}", {"rush_index": 0})
+            pc = design.lire_config().get("partie_en_cours") or {}
+            memo = int(pc.get("rush") or 0) if pc.get("code") == self.controller.lobby_code and pc.get("graine") == rush_seed else 0
+            ri0 = self._deja_moi.get("rush_index")
+            ri = max(memo, ri0 if isinstance(ri0, int) else 0) if reprise else 0
+            if 0 < ri < len(self.rush_words): self.rush_index = ri
+            else: self.controller.fb_patch(f"lobbies/{self.controller.lobby_code}/players/{uid}", {"rush_index": 0})
+        self.controller.rush_index_jeu = self.rush_index
 
-        self.mot = self.rush_words[0]  # recalculé depuis la graine partagée (le mot n'est pas dans la base)
+        self.mot = self.rush_words[self.rush_index]  # recalculé depuis la graine partagée (le mot n'est pas dans la base)
         self.controller.dernier_mot = self.mot
         self.round_actuel = conf.get("round_num", 1)
         self.start_time_round = conf.get("start_time", time.time())
-        reprise = getattr(self.controller, "reprise", False); self.controller.reprise = False
         if int(self.round_actuel) == 1 and not reprise:
             self.controller.current_score = 0
             self.blast_scored_rounds = set()
@@ -1381,7 +1394,7 @@ class PageJeu(tk.Frame):
         gen = self.sync_gen
         self.active_sync, self.timer_actif = True, True; self.update_timer(gen)
         threading.Thread(target=self.bg_sync, args=(gen,), daemon=True).start(); self.ui_loop(gen)
-        self.winfo_toplevel().bind("<Key>", self.clavier_physique); self.maj_affichage()
+        self.winfo_toplevel().bind("<Key>", self.clavier_physique); self.restaurer(); self.maj_affichage()
         if spect: self.fini_local = True; self.winfo_toplevel().unbind("<Key>")  # le spectateur ne joue pas
         self.btn_amis.activer(not spect)
         self.maj_demandes(gen)
@@ -1391,6 +1404,34 @@ class PageJeu(tk.Frame):
             for w in self.zone_clavier.winfo_children(): w.destroy()
             self.controller.fb_put(f"lobbies/{self.controller.lobby_code}/fini_states/{self.controller.player_id}", True)
             self.lbl_msg.config(text="Tu es éliminé : tu regardes la fin de la partie", fg=P["texte2"])
+
+    def restaurer(self):
+        """9.20 : mes essais déjà joués dans cette manche (partie quittée puis reprise) ; manche déjà finie → on ne rejoue pas (comme restaurer du site)."""
+        mode = self.controller.settings_config.get("game_mode", "CLASSIQUE")
+        if self.controller.spectateur or self.piege or self.elimine: return
+        essais = self.controller.settings_config.get("essais", 6)
+        brut = ((self._dm_init or {}).get("match_data") or {}).get(self.controller.player_id) or {}
+        items = list(enumerate(brut)) if isinstance(brut, list) else [(int(k), v) for k, v in brut.items() if str(k).isdigit()]
+        lignes = sorted([(i, v) for i, v in items if isinstance(v, dict) and isinstance(v.get("c"), list) and i < essais
+                         and (mode not in RUSHS or v.get("w_idx") == self.rush_index)], key=lambda x: x[0])
+        if mode == "COOP": self.coop_n = lignes[-1][0] + 1 if lignes else 0
+        else:
+            for i, v in lignes:
+                res, l = [{"B": "bien", "M": "mal"}.get(c, "absent") for c in v["c"]], [str(x) for x in (v.get("l") or [])]
+                for j, case in enumerate(self.labels_moi[i]):
+                    if j < len(l) and l[j] == "?": case.config(text="?", bg=KEY_BG)
+                    else: case.config(text=l[j] if j < len(l) else "", bg=P[res[j]] if j < len(res) else BG)
+                if mode == "MYSTERE": self.maj_statuts(l[1:], res[1:])
+                else: self.maj_statuts(l, res)
+        trouve = any(all(x == "B" for x in v["c"][1 if mode == "MYSTERE" else 0:]) for _, v in lignes)
+        if mode != "COOP" and lignes:
+            self.ligne = min(lignes[-1][0] + 1, essais - 1); self.tape = [] if mode == "MYSTERE" else [self.mot[0]]
+        if self._deja_fini or (mode not in RUSHS and mode != "COOP" and (trouve or len(lignes) >= essais)):
+            self.fini_local = True; self.winfo_toplevel().unbind("<Key>")
+            for case in self.labels_moi[min(self.ligne, len(self.labels_moi) - 1)]: case.set_curseur(False)
+            if not self._deja_fini: self.controller.fb_put(f"lobbies/{self.controller.lobby_code}/fini_states/{self.controller.player_id}", True)
+            self.lbl_msg.config(text="Tu as déjà trouvé ce mot" if trouve else "Manche terminée", fg=P["succes"] if trouve else P["texte2"])
+            if not self.btn_def.winfo_ismapped(): self.btn_def.pack(side="left")
 
     def recreer_grille_adv(self, pid, word_len):
         a = self.adv_widgets.get(pid)
@@ -2050,7 +2091,7 @@ class PageJeu(tk.Frame):
         self.maj_clavier()
 
     def reinitialiser_grille_rush(self):
-        self.rush_index += 1
+        self.rush_index += 1; self.controller.rush_index_jeu = self.rush_index; self.controller.memoriser_partie()  # 9.20 : retenu tout de suite
         if hasattr(self, 'rush_words') and self.rush_index < len(self.rush_words):
             self.mot = self.rush_words[self.rush_index]
         else:

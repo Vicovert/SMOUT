@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 9.20
+- Anti-triche (signalé par Victor : en quittant puis en revenant dans une partie, le mot repartait à zéro et on pouvait regagner un point) : à la reprise d'une partie (pause puis « Reprendre »), on retrouve ses essais de la manche, la manche déjà gagnée ou perdue reste finie (« Tu as déjà trouvé ce mot ») et, en Rush / Chaîne, le mot en cours (`rush_index`, aussi retenu dans `partie_en_cours` si la fiche du joueur a été effacée). PC et web (`restaurer`).
+- Téléphone : en fin de manche, ma grille reste affichée (en premier, « (toi) ») à la taille des grilles des autres, au lieu de disparaître.
+- Tests : `reprise_web` (13, échoue sans le correctif), `test_hote_pc` (manche gagnée gardée à la reprise), `frappe_web` (ma grille visible).
+
 ## 9.19
 - Correctif téléphone (signalé par Victor : en quittant la page pendant une partie multi puis en revenant, le jeu restait figé sur l'état d'avant) : une requête en cours au moment de quitter pouvait ne jamais se terminer et bloquait la boucle de lecture du salon. Désormais les requêtes ont une durée limite (12 s) et celles lancées avant l'absence sont abandonnées au retour sur la page (`fetchLimite`, web seulement : le PC a déjà des délais sur ses requêtes).
 - Test : `reveil_tel` (échoue sans le correctif, passe avec).
