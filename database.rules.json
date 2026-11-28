@@ -353,7 +353,8 @@
         "$cible": {
           ".read": "auth != null && auth.uid === $cible",
           "$de": {
-            ".write": "auth != null && ((auth.uid === $de && $de !== $cible) || (auth.uid === $cible && !newData.exists()))",
+            ".read": "auth != null && auth.uid === $de",
+            ".write": "auth != null && ((auth.uid === $de && $de !== $cible && (!newData.exists() || !root.child('v7/amis/' + $cible + '/' + $de).exists())) || (auth.uid === $cible && !newData.exists()))",
             ".validate": "newData.hasChildren(['pseudo', 't'])",
             "pseudo": {
               ".validate": "newData.isString() && newData.val().length <= 30"

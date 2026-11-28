@@ -55,6 +55,8 @@ ok("statut : Bob « En ligne »", amis.statut(amis.E["profils"][ub])[0] == "En l
 # ajouter C par son code
 uc = inscrire(); cc = "".join(random.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6)); req("PUT", f"v7/codes_amis/{cc}", uc, uc)
 ok("ajouter par code : demande envoyée", amis.ajouter(cc.lower()) is None and moi in (db()["v7"]["amis_demandes"].get(uc) or {}))
+ok("ajouter deux fois la même personne : pas de doublon (9.15)", amis.ajouter(cc) == "Demande déjà envoyée : elle attend sa réponse.")
+ok("redemander en ami un ami : refusé (9.15)", amis.demander(ub) == "Vous êtes déjà amis.")
 ok("ajouter son propre code refusé", amis.ajouter(amis.E["code"]) == "C'est ton propre code.")
 # invitation de Bob dans une partie en cours, salon protégé : spectateur direct, mot de passe demandé
 code = str(random.randint(1000, 9999))

@@ -2,7 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
-## 9.14
+## 9.15
+- Correctif amis (signalé par Victor : on pouvait ajouter plusieurs fois la même personne, redemander en ami un ami, et « des fois ça le met, des fois pas ») : l'ajout vérifiait des listes locales parfois pas encore chargées. Désormais `Amis.demander` / `amis.demander` vérifient dans la base : déjà amis → « Vous êtes déjà amis. » ; il m'avait déjà demandé → on devient amis ; demande déjà envoyée → « Demande déjà envoyée ». Fiche joueur : « Vous êtes amis ✓ » ou « Demande d'ami envoyée ✓ » au lieu du bouton quand c'est le cas.
+- Règles Firebase (publiées automatiquement) : on peut relire la demande qu'on a envoyée ; impossible d'envoyer une demande à quelqu'un qui est déjà ami.
+- Tests : règles 147/147, `amis_web` 19, `test_amis_pc` 17, `classements_web` 14.
+
 - Panneau profil + amis : onglet « Amis » en premier et ouverture sur les amis ; pastille de notifications sur l'avatar = demandes d'amis + invitations à rejoindre une partie (nouvelle section « Invitations » avec Rejoindre / Ignorer) ; 🔥 série à côté du pseudo dans la liste d'amis.
 - Pseudo : petit bouton ✓ pour l'enregistrer (plus d'enregistrement automatique), **pseudos uniques** : `pseudos/<PSEUDO>` = uid (réservé en l'enregistrant ; règles publiées automatiquement) ; bulle « Ce pseudo est déjà pris » sous la zone de texte ; au multijoueur, un pseudo réservé par un autre est refusé (créer / rejoindre). Les pseudos ne sont réservés qu'en les enregistrant dans le profil (les robots de test n'en réservent pas).
 - Compte : « Se déconnecter » devient une icône rouge à droite de l'adresse.

@@ -242,9 +242,18 @@ def fiche_joueur(fenetre, uid):
     msg = etiquette(i, "", "texte", 13, P["succes"], True); msg.pack()
     bf = tk.Frame(i, bg=i["bg"]); bf.pack(pady=(8, 0))
     design.Bouton(bf, "Fermer", o.destroy, largeur=120, hauteur=44, variante="discret", taille=14).pack(side="left")
-    if uid != amis.uid() and compte.email() and uid not in amis.E["liste"]:
+    # 9.15 : déjà ami ou demande déjà envoyée → vérifié dans la base avant de proposer « Ajouter en ami »
+    moi = amis.uid()
+    ami = uid != moi and compte.email() and amis.lire(f"amis/{moi}/{uid}")
+    envoyee = uid != moi and compte.email() and not ami and amis.lire(f"amis_demandes/{uid}/{moi}")
+    if ami: msg.config(text="Vous êtes amis ✓")
+    elif envoyee: msg.config(text="Demande d'ami envoyée ✓")
+    elif uid != moi and compte.email():
         def ajouter():
-            msg.config(text="Demande envoyée ✓" if amis.ok("put", f"amis_demandes/{uid}/{amis.uid()}", {"pseudo": amis.pseudo(), "t": SV}) else "Connexion au serveur impossible.")
-        design.Bouton(bf, "Ajouter en ami", ajouter, largeur=180, hauteur=44, taille=14).pack(side="left", padx=(10, 0))
+            e = amis.demander(uid)
+            msg.config(text=(e[2:] + " ✓" if e.startswith("✓") else e) if e else "Demande envoyée ✓", fg=P["danger"] if e and not e.startswith("✓") else P["succes"])
+            try: bouton_ajout.destroy()
+            except tk.TclError: pass
+        bouton_ajout = design.Bouton(bf, "Ajouter en ami", ajouter, largeur=180, hauteur=44, taille=14); bouton_ajout.pack(side="left", padx=(10, 0))
     o.montrer(); o.fiche = True
     return o

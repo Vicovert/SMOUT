@@ -100,9 +100,19 @@ def ajouter(code_brut):
     cible = lire(f"codes_amis/{code}")
     if not cible: return "Aucun joueur avec ce code."
     if cible == uid(): return "C'est ton propre code."
-    if cible in E["liste"]: return "Vous êtes déjà amis."
-    if cible in E["demandes"]: accepter(cible); return None  # il m'avait déjà demandé : on devient amis
-    return None if ok("put", f"amis_demandes/{cible}/{uid()}", {"pseudo": pseudo(), "t": SV}) else "Connexion au serveur impossible. Vérifie ta connexion internet."
+    return demander(cible)
+
+
+def demander(cible):
+    """9.15 : demande d'ami vérifiée dans la base (plus dans des listes locales parfois pas encore chargées), comme Amis.demander du site :
+    déjà amis → refusé ; il m'avait déjà demandé → on devient amis ; demande déjà envoyée → pas de doublon.
+    None (demande envoyée), message commençant par « ✓ » (réussite) ou message d'erreur."""
+    u = uid()
+    if not cible or cible == u: return "C'est toi."
+    if lire(f"amis/{u}/{cible}"): E["liste"][cible] = True; return "Vous êtes déjà amis."
+    if lire(f"amis_demandes/{u}/{cible}"): accepter(cible); return "✓ Vous êtes maintenant amis"
+    if lire(f"amis_demandes/{cible}/{u}"): return "Demande déjà envoyée : elle attend sa réponse."
+    return None if ok("put", f"amis_demandes/{cible}/{u}", {"pseudo": pseudo(), "t": SV}) else "Connexion au serveur impossible. Vérifie ta connexion internet."
 
 def accepter(de):
     u = uid(); ok("put", f"amis/{u}/{de}", True); ok("put", f"amis/{de}/{u}", True); ok("delete", f"amis_demandes/{u}/{de}")
