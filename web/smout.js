@@ -2053,7 +2053,7 @@ async function partie() {
   if (!large) zoneMoi.style.marginTop = "6px";
   // téléphone : ma grille prend la hauteur qui reste entre les adversaires et le clavier
   function ajusterTel() {
-    if (large || !zoneMoi.isConnected) return;
+    if (large || !zoneMoi.isConnected || G.agrandi) return;
     const bas = kb.getBoundingClientRect().bottom + window.scrollY + 6, prise = bas - zoneMoi.offsetHeight;
     const h0 = Math.max(120, hauteurFenetre() - prise);
     if (hautTel !== null && Math.abs(h0 - hautTel) < 4) return;
@@ -2105,9 +2105,15 @@ async function partie() {
   function agrandirAdv() {
     G.agrandi = true; if (large || !opp.length) return;
     zoneMoi.classList.add("cache"); kb.parentNode && kb.parentNode.classList.add("cache");
-    const [cols, t] = dispositionAdv(opp.length, conf.essais || 6, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth, 640) - 24, hauteurFenetre() - 230, 44);
+    const moi = gMoi instanceof Element && gMoi.cases.length;  // 9.20 : ma grille reste visible, en premier, à la taille des autres
+    const [cols, t] = dispositionAdv(opp.length + (moi ? 1 : 0), conf.essais || 6, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth, 640) - 24, hauteurFenetre() - 230, 44);
     G.tAdv = t; advZone.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`; advZone.classList.add("adv-grand");
     Object.values(adv).forEach(a => a.g && a.g.cases.flat().forEach(x => x.taille(t)));
+    if (moi) {
+      gMoi.cases.flat().forEach(x => x.taille(t));
+      advZone.prepend(h("div.adv.adv-moi", {}, h("div.ligne", { style: { gap: "6px", alignItems: "baseline", justifyContent: "center" } },
+        h("div.gras", { style: { fontSize: "12px" } }, capitaliser(pseudo()) + " (toi)"), (G.scMoi = h("div.chiffres", { style: { fontSize: "12px", color: "var(--mal)" } }, nombre(M.score)))), gMoi));
+    }
   }
   function maj() {
     piegeFrappe();
@@ -2513,6 +2519,7 @@ async function partie() {
     btnSalon.classList.toggle("cache", !M.estHote);
     sM.set(String(s.current_round || 1), null, ` / ${s.rounds || 1}`);
     const moi = p[FB.uid] || {}; sS.set(nombre(Math.max(M.score, typeof moi.score === "number" ? moi.score : 0)));
+    if (G.scMoi) G.scMoi.textContent = nombre(Math.max(M.score, typeof moi.score === "number" ? moi.score : 0));
     if (RUSHS.includes(mode)) info.textContent = `Mot n° ${G.rush + 1}`;
     const fs = d.fini_states || {}, md = d.match_data || {};
     if (mode === "COOP") { G.coopMd = md; rendreCoop(); }
