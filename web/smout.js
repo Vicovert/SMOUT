@@ -735,6 +735,7 @@ async function solo(mode = "libre") {
   await MOTS.pret;
   if (mode === "marathon" && !marathon) marathon = { mots: 0, score: 0, temps: 0 };
   if (mode !== "marathon") marathon = null;
+  if (mode === "mdj" && Compte.email()) { try { await Compte.tirer(); } catch (e) {} }  // 9.17 : déjà joué sur un autre appareil du compte ?
   const conf = configSolo(); const auj = aujourdhui();
   const difficile = !!conf.difficile && mode !== "mdj";
   if (mode === "mdj" && conf.last_mdj === auj) {
@@ -1205,7 +1206,11 @@ const Compte = {
     if (!d || typeof d.maj !== "number" || d.maj <= (lireConfig().compte_sync || 0)) return false;
     let donnees = {}; try { donnees = JSON.parse(d.donnees || "{}"); } catch (e) {}
     const maj = Object.fromEntries(CLES_SYNCHRO.map(k => [k, k in donnees ? donnees[k] : null])); maj.compte_sync = d.maj;
+    // 9.17 : un mot du jour déjà joué sur cet appareil (même avant de se connecter) reste joué : pas de 2e partie le même jour
+    const local = lireConfig().last_mdj || "", plusRecent = local > (maj.last_mdj || "");
+    if (plusRecent) { maj.last_mdj = local; maj.mdj_en_cours = null; }
     this.bloque = true; try { majConfig(maj); } finally { this.bloque = false; }
+    if (plusRecent) this.pousser();
     return true;
   },
   apresMaj(cles) {  // envoi automatique, regroupé (au plus un envoi toutes les 2 s)

@@ -170,9 +170,13 @@ def tirer():
         donnees = json.loads(d.get("donnees") or "{}")
         maj = {k: donnees.get(k) for k in CLES_SYNCHRO}  # une clé absente du compte est effacée sur l'appareil
         maj["compte_sync"] = d["maj"]
+        # 9.17 : un mot du jour déjà joué sur cet appareil (même avant de se connecter) reste joué : pas de 2e partie le même jour
+        local = design.lire_config().get("last_mdj") or ""; plus_recent = local > (maj.get("last_mdj") or "")
+        if plus_recent: maj["last_mdj"] = local; maj["mdj_en_cours"] = None
         _ENVOI["bloque"] = True
         try: design.maj_config(**maj)
         finally: _ENVOI["bloque"] = False
+        if plus_recent: pousser()
         return True
     except Exception:
         traceback.print_exc(); return False
