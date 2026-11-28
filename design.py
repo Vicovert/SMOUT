@@ -11,7 +11,7 @@ def _appel_tk_sur(self, *args):
     return _appel_tk(self, *args)
 tk.CallWrapper.__call__ = _appel_tk_sur
 
-VERSION_APP = "9.15"
+VERSION_APP = "9.16"
 URL_WEB = "https://vicovert.github.io/SMOUT/"
 
 def mot_graine(liste_triee, graine, index=0):
@@ -483,6 +483,12 @@ class BoutonRetour(tk.Canvas):
 _IMAGES = {}
 
 
+def couleur_avatar(index):
+    """9.16 : couleurs des avatars tirées du thème (6 teintes, la 1re = couleur principale du thème) ; identique à couleurAvatar du site."""
+    if not P.get("accent"): return Avatar.COULEURS[index % 6]
+    return [P["accent"], P["bien"], P["valider"], melanger(P["mal"], P["texte"], 0.35), melanger(P["bien"], P["fond"], 0.35), melanger(P["valider"], P["texte"], 0.4)][index % 6]
+
+
 class Avatar(tk.Canvas):
     COULEURS = ["#F5B83D", "#8FB3FF", "#7ED6A8", "#F2A1C5", "#C4A7FF", "#FFB38A", "#7FD8F0", "#D6E58A"]
     def __init__(self, parent, nom, taille=44, commande=None, index=0, vide=False, serie=0):
@@ -496,9 +502,9 @@ class Avatar(tk.Canvas):
         self.delete("all"); t = self.t
         if self.vide:
             self.create_oval(1, 1, t - 1, t - 1, fill=P["vide"], outline=""); return
-        coul = self.COULEURS[index % len(self.COULEURS)]
+        coul = couleur_avatar(index)  # 9.16 : couleur tirée du thème
         self.create_oval(1, 1, t - 1, t - 1, fill=coul, outline="")
-        self.create_text(t / 2, t / 2, text=(nom or "?")[:1].upper(), fill="#16130a", font=police("texte", t * 0.42, True))
+        self.create_text(t / 2, t / 2, text=(nom or "?")[:1].upper(), fill=contraste(coul), font=police("texte", t * 0.42, True))
         if self.serie:
             import tkinter.font as tkfont
             f = police("chiffres", 12, True); txt = str(self.serie)

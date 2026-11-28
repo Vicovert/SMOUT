@@ -209,7 +209,7 @@ def get_txt_color(hex_color):
     return design.contraste(hex_color, "white", "#1a1a1a")
 
 # Thème de chaque joueur : ses couleurs sont publiées avec son pseudo (players/<uid>/theme) et dessinent SA grille chez les autres.
-CLES_THEME = {"f": "fond", "v": "vide", "t": "tuile", "b": "bien", "m": "mal", "a": "absent", "x": "texte", "y": "texte_absent", "s": "sur_bien", "u": "sur_mal"}
+CLES_THEME = {"f": "fond", "v": "vide", "t": "tuile", "b": "bien", "m": "mal", "a": "absent", "x": "texte", "y": "texte_absent", "s": "sur_bien", "u": "sur_mal", "c": "accent"}  # c (9.16) : couleur principale du thème, autour du nom dans le salon
 
 def palette_publique():
     """Couleurs de ce thème, sous la forme compacte envoyée aux autres joueurs."""
@@ -289,7 +289,7 @@ class PageMulti(tk.Frame):
         # retiré du salon (ancien client, longue mise en veille) : on s'y réinscrit tout seul, sans déconnexion
         if time.time() - getattr(self, "dernier_retour", 0) > 3:
             self.dernier_retour = time.time()
-            moi = {"name": self.pseudo, "score": self.current_score, "last_seen": {".sv": "timestamp"}, "arrivee": {".sv": "timestamp"}}
+            moi = {"name": self.pseudo, "score": self.current_score, "last_seen": {".sv": "timestamp"}, "arrivee": {".sv": "timestamp"}, "theme": palette_publique()}
             preuve = preuve_salon(code, self.settings_config.get("password", ""))
             if preuve: moi["preuve"] = preuve
             if self.fb_ok("put", f"lobbies/{code}/players/{self.player_id}", moi):
@@ -910,7 +910,7 @@ class PageLobby(tk.Frame):
                 preuve = preuve_salon(code, sc["password"])
                 if not (ctl.fb_ok("put", f"secrets/{code}", preuve) if preuve else ctl.fb_ok("delete", f"secrets/{code}")): continue
                 mode = sc.get("game_mode", "CLASSIQUE")
-                hote = {"name": ctl.pseudo, "score": 0, "last_seen": {".sv": "timestamp"}, "arrivee": {".sv": "timestamp"}}
+                hote = {"name": ctl.pseudo, "score": 0, "last_seen": {".sv": "timestamp"}, "arrivee": {".sv": "timestamp"}, "theme": palette_publique()}
                 if preuve: hote["preuve"] = preuve
                 if ctl.fb_ok("put", f"lobbies/{code}", {"status": "waiting", "maj": {".sv": "timestamp"},
                         "settings": {"game_mode": mode, "rounds": 3, "essais": 8, "min": 6, "max": 7, "timer": 180, "host_id": uid, "visible": sc["visible"], "version": VERSION_JEU},
@@ -931,7 +931,7 @@ class PageLobby(tk.Frame):
         if not self.active_sync or gen != self.lobby_gen: return
         self.controller.lire_salon_async(lambda d: self.traiter_lobby(d, gen))
 
-    def dessiner_joueur(self, c, index, nom=None, hote=False, deco=False, moi=False, donner=None, action=None):
+    def dessiner_joueur(self, c, index, nom=None, hote=False, deco=False, moi=False, donner=None, action=None, couleur=None):
         """donner : fonction appelée par « Donner l'hôte » (affiché pour l'hôte sur la ligne des autres joueurs).
         action (9.1) : (texte, fonction) → « Passer spectateur » sur sa propre ligne, « Prendre la place » sur une place libre (spectateur)."""
         c.delete("all"); w, h = 292, 48
@@ -944,11 +944,13 @@ class PageLobby(tk.Frame):
             c.create_text(56, h / 2, text="Place libre", anchor="w", fill=P["texte_absent"], font=police("texte", 16, True))
             if action: lien(*action)
             return
-        coul = Avatar.COULEURS[index % len(Avatar.COULEURS)]
-        arrondi(c, 0, 0, w, h, 12, fill=melanger(P["tuile"], coul, 0.16), outline="")
+        # 9.16 : couleur du thème du joueur (sa couleur principale publiée en entrant), autour de son nom et sur son avatar
+        import re
+        coul = couleur if isinstance(couleur, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", couleur) else design.couleur_avatar(index)
+        arrondi(c, 1, 1, w - 1, h - 1, 12, fill=melanger(P["tuile"], coul, 0.16), outline=coul, width=2)
         arrondi(c, 0, 8, 5, h - 8, 2, fill=coul, outline="")
         c.create_oval(12, 6, 42, 42, fill=coul, outline="")
-        c.create_text(27, 24, text=nom[:1].upper(), fill="#16130a", font=police("texte", 15, True))
+        c.create_text(27, 24, text=nom[:1].upper(), fill=design.contraste(coul), font=police("texte", 15, True))
         aff = nom.capitalize() + (" (vous)" if moi else "")
         c.create_text(56, h / 2, text=aff, anchor="w", fill=P["texte"], font=police("texte", 16, True), width=110 if (donner or action) else 160)
         if donner:  # l'hôte peut passer la main à ce joueur
@@ -1018,7 +1020,8 @@ class PageLobby(tk.Frame):
                     moi = pid == self.controller.player_id
                     donner = (lambda pid=pid, n=p[pid]["name"]: self.donner_hote(pid, n)) if (self.controller.is_host and not moi and pid != hid) else None
                     action = ("Passer spectateur", self.passer_spectateur) if (moi and not self.controller.is_host) else None
-                    self.dessiner_joueur(slot, i, p[pid]["name"], pid == hid, deco, moi, donner, action)
+                    self.dessiner_joueur(slot, i, p[pid]["name"], pid == hid, deco, moi, donner, action,
+                                         (p[pid].get("theme") or {}).get("c") or (P.get("accent") if moi else None))
                 else:
                     self.dessiner_joueur(slot, i, action=("Prendre la place", self.prendre_place) if (self.controller.spectateur and not libre_vu) else None); libre_vu = True
             n = len(p)
