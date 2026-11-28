@@ -2191,7 +2191,7 @@ async function partie() {
   }
   // 9.20 : mes essais déjà joués dans cette manche (partie quittée puis reprise) ; manche déjà finie → on ne rejoue pas
   function restaurer() {
-    if (spect || piege || G.elimine) return;
+    if (!reprise || spect || piege || G.elimine) return;  // seulement en reprenant une partie quittée
     let lignes = ((dm || {}).match_data || {})[FB.uid] || {};
     lignes = Array.isArray(lignes) ? lignes.map((v, i) => [i, v]) : Object.entries(lignes).filter(([k]) => /^\d+$/.test(k)).map(([k, v]) => [Number(k), v]);
     lignes = lignes.filter(([i, v]) => v && typeof v === "object" && Array.isArray(v.c) && i < (conf.essais || 6) && (!RUSHS.includes(mode) || v.w_idx === G.rush)).sort((a, b) => a[0] - b[0]);
@@ -2471,7 +2471,6 @@ async function partie() {
   }
   function motSuivantRush() {
     G.rush++; G.mot = motsRush[G.rush] || fList[Math.floor(Math.random() * fList.length)]; M.dernierMot = G.mot;
-    M.memoriser();  // 9.20 : mot en cours retenu tout de suite (reprise après fermeture de la page)
     G.ligne = 0; G.tape = [G.mot[0]]; G.statut = {};
     FB.del(`lobbies/${M.lobby}/match_data/${FB.uid}`); FB.put(`lobbies/${M.lobby}/match_data/${FB.uid}`, {});
     FB.patch(pj, { rush_index: G.rush, score: M.score });

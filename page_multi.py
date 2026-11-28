@@ -1324,7 +1324,7 @@ class PageJeu(tk.Frame):
         # 9.20 : en reprenant une partie quittée, on retrouve où on en était (mot en cours, essais, manche finie) : plus de mot remis à zéro ni de point regagné
         uid = self.controller.player_id
         self._deja_moi = ((dm or {}).get("players") or {}).get(uid) or {}
-        self._deja_fini = bool(((dm or {}).get("fini_states") or {}).get(uid)); self._dm_init = dm
+        self._deja_fini = bool(((dm or {}).get("fini_states") or {}).get(uid)); self._dm_init = dm; self._reprise = reprise
         if mode in RUSHS:
             pc = design.lire_config().get("partie_en_cours") or {}
             memo = int(pc.get("rush") or 0) if pc.get("code") == self.controller.lobby_code and pc.get("graine") == rush_seed else 0
@@ -1408,7 +1408,7 @@ class PageJeu(tk.Frame):
     def restaurer(self):
         """9.20 : mes essais déjà joués dans cette manche (partie quittée puis reprise) ; manche déjà finie → on ne rejoue pas (comme restaurer du site)."""
         mode = self.controller.settings_config.get("game_mode", "CLASSIQUE")
-        if self.controller.spectateur or self.piege or self.elimine: return
+        if not self._reprise or self.controller.spectateur or self.piege or self.elimine: return  # seulement en reprenant une partie quittée
         essais = self.controller.settings_config.get("essais", 6)
         brut = ((self._dm_init or {}).get("match_data") or {}).get(self.controller.player_id) or {}
         items = list(enumerate(brut)) if isinstance(brut, list) else [(int(k), v) for k, v in brut.items() if str(k).isdigit()]
@@ -2091,7 +2091,7 @@ class PageJeu(tk.Frame):
         self.maj_clavier()
 
     def reinitialiser_grille_rush(self):
-        self.rush_index += 1; self.controller.rush_index_jeu = self.rush_index; self.controller.memoriser_partie()  # 9.20 : retenu tout de suite
+        self.rush_index += 1; self.controller.rush_index_jeu = self.rush_index  # 9.20 : retenu au prochain battement (partie_en_cours)
         if hasattr(self, 'rush_words') and self.rush_index < len(self.rush_words):
             self.mot = self.rush_words[self.rush_index]
         else:
