@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 28/11/2026**
 
 ## En ligne
-- Version : **9.17** (release Windows seule `SMOUT.9.17.exe`, 28/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour). Mot du jour : une partie jouée avant de se connecter à son compte reste jouée (plus de 2e mot du jour le même jour). 9.16 : avatars aux couleurs du thème ; 9.15 : correctif amis ; 9.14 : pseudos uniques, 40 thèmes.
+- Version : **9.19** (release Windows seule `SMOUT.9.19.exe`, 28/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour). Élimination : les éliminés ne le restent plus dans les parties suivantes ; téléphone : la partie multi se remet à jour au retour sur la page. 9.17 : mot du jour joué avant de se connecter. (Pas de release 9.18 : incluse dans la 9.19.)
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
