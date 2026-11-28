@@ -34,12 +34,13 @@ ok("avancement envoyé au compte (pseudo, statistiques, thème perso au nom spé
 
 # appareil B : erreurs puis connexion
 appareil()
-design.maj_config(pseudo="BOBBY", mdj_serie=0)
+design.maj_config(pseudo="BOBBY", mdj_serie=0, last_mdj=__import__("datetime").date.today().isoformat())  # 9.17 : mot du jour joué ici avant de se connecter
 ok("adresse déjà utilisée refusée à la création", compte.creer(mel, "autre12") == compte.ERREURS["EMAIL_EXISTS"])
 ok("mauvais mot de passe refusé", compte.connecter(mel, "faux123") == compte.ERREURS["INVALID_LOGIN_CREDENTIALS"])
 ok("connexion sur un 2e appareil", compte.connecter(mel, "secret1") is None)
 cfg = design.lire_config()
 ok("même joueur sur le 2e appareil", compte.auth().jeton() and compte.auth().uid == uid_a)
+ok("mot du jour joué avant de se connecter : toujours marqué joué (9.17)", cfg.get("last_mdj") == __import__("datetime").date.today().isoformat(), str(cfg.get("last_mdj")))
 ok("l'avancement du compte remplace celui de l'appareil", cfg.get("pseudo") == "ALICE" and cfg.get("mdj_serie") == 3 and cfg.get("theme") == "AURORE" and (cfg.get("stats") or {}).get("solo", {}).get("victoires") == 4, str(cfg)[:200])
 ok("on reste connecté (jeton gardé dans la configuration)", bool(cfg.get("auth_refresh")) and cfg.get("compte_email") == mel)
 

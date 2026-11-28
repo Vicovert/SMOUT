@@ -2,7 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
-## 9.16
+## 9.17
+- Correctif mot du jour (signalé par Victor : un ami a joué le mot du jour avant de se connecter à son compte et a pu le rejouer, 2 mots du jour le même jour) : en se connectant, l'avancement du compte remplaçait tout, y compris le jour du dernier mot du jour joué. Désormais `last_mdj` garde le plus récent des deux (appareil / compte) et le compte est mis à jour ; au lancement du mot du jour, le compte est relu (joué sur un autre appareil du même compte). PC et web (`Compte.tirer` / `compte.tirer`, `solo` / `initialiser_partie`).
+- Tests : `compte_web` 17, `test_compte` 21 (cas « joué avant de se connecter »).
+- Non corrigé rétroactivement : le mot du jour compté deux fois par l'ami reste dans ses statistiques.
+
 - Avatars aux couleurs du thème (option B validée par Victor) : tous les avatars (le mien, classements, amis, salons) prennent 6 teintes tirées du thème (couleur principale, bien placé, touche Valider et des mélanges), lettre en contraste automatique. PC et web (`couleur_avatar` / `couleurAvatar`).
 
 - Correctif amis (signalé par Victor : on pouvait ajouter plusieurs fois la même personne, redemander en ami un ami, et « des fois ça le met, des fois pas ») : l'ajout vérifiait des listes locales parfois pas encore chargées. Désormais `Amis.demander` / `amis.demander` vérifient dans la base : déjà amis → « Vous êtes déjà amis. » ; il m'avait déjà demandé → on devient amis ; demande déjà envoyée → « Demande déjà envoyée ». Fiche joueur : « Vous êtes amis ✓ » ou « Demande d'ami envoyée ✓ » au lieu du bouton quand c'est le cas.

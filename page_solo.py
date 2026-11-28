@@ -135,6 +135,12 @@ class PageJeu(tk.Frame):
         ctl = self.controller; conf, mots, mode = ctl.config, ctl.liste_mots, ctl.mode
         auj = datetime.date.today().isoformat()
         if mode == "mdj":
+            import compte  # 9.17 : déjà joué sur un autre appareil du compte (ou avant de se connecter) ?
+            if compte.email():
+                try: compte.tirer()
+                except Exception: pass
+            l = design.lire_config().get("last_mdj") or ""
+            if l > (conf.get("last_mdj") or ""): conf["last_mdj"] = l
             if conf.get("last_mdj") == auj:
                 entete(self, "Mot du jour", ctl.retour_accueil, retour_nom="Accueil")
                 c = tk.Frame(self, bg=P["fond"]); c.place(relx=0.5, rely=0.45, anchor="center")

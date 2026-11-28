@@ -45,7 +45,8 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(a, () => document.querySelector('.voile:not(.cache) button[aria-label="Fermer"]')?.click());
 
   // appareil B : erreurs, puis connexion
-  const bb = await appareil("B", { pseudo: "BOBBY", mdj_serie: 0 });
+  const jour = (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date());
+  const bb = await appareil("B", { pseudo: "BOBBY", mdj_serie: 0, last_mdj: jour });  // 9.17 : mot du jour déjà joué ici avant de se connecter
   await ev(bb, () => ouvrirCompte()); await sleep(200);
   await saisir(bb, MAIL, "faux123"); await clic(bb, "Se connecter"); await sleep(600);
   ok("mauvais mot de passe refusé", (await message(bb)).includes("incorrect"), await message(bb));
@@ -57,6 +58,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const cB = await ev(bb, () => lireConfig());
   ok("connexion sur un 2e appareil : même joueur", (await ev(bb, () => FB.uid)) === uidA);
   ok("l'avancement du compte remplace celui de l'appareil", cB.pseudo === "ALICE" && cB.mdj_serie === 3 && cB.theme === "AURORE", JSON.stringify(cB).slice(0, 160));
+  ok("mot du jour joué avant de se connecter : toujours marqué joué (pas de 2e partie, 9.17)", cB.last_mdj === jour, String(cB.last_mdj));
   ok("l'accueil affiche le pseudo du compte", (await ev(bb, () => document.body.innerText)).includes("A") && (await ev(bb, () => pseudo())) === "ALICE");
 
   // changement sur B → compte → relu par A au chargement
