@@ -156,6 +156,12 @@ async function motsChaine(listeTriee, graine, n = 100) {
   for (let i = 1; i < n; i++) mots.push(await motGraine(parLettre[mots[i - 1][mots[i - 1].length - 1]] || jouables, graine, i));
   return mots;
 }
+/* 9.18 : réglages d'une partie reçus du salon ; les clés propres à une partie (éliminés, Mot piégé) absentes sont oubliées,
+   sinon un joueur éliminé dans une partie le restait dans toutes les suivantes (même calcul que adopter_reglages de page_multi.py) */
+function adopterReglages(s) {
+  for (const k of Object.keys(M.reglages)) if ((k === "elimines" || k.startsWith("piege_")) && !(k in s)) delete M.reglages[k];
+  Object.assign(M.reglages, s);
+}
 /* Élimination (identique à calcul_elimination de page_multi.py) */
 function calculElimination(d, manche) {
   const p = d.players || {}, s = d.settings || {}, deja = new Set(s.elimines || []);
@@ -1097,6 +1103,20 @@ function nuancier(onchange) {
 }
 
 /* ------------------------------------------------------------------ Firebase */
+// 9.19 : requête limitée dans le temps. Sur téléphone, une requête en cours quand on quitte la page pouvait ne jamais se terminer :
+// la partie restait figée au retour (boucle de lecture du salon bloquée). Au retour sur la page, les requêtes lancées avant sont abandonnées.
+const enVol = new Set();
+async function fetchLimite(url, opts = {}, ms = 12000) {
+  const ac = new AbortController(), e = { ac, t: Date.now() }, minuterie = setTimeout(() => ac.abort(), ms);
+  enVol.add(e);
+  try { return await fetch(url, { ...opts, signal: ac.signal }); } finally { clearTimeout(minuterie); enVol.delete(e); }
+}
+let cacheeDepuis = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { cacheeDepuis = Date.now(); return; }
+  for (const e of [...enVol]) if (e.t <= cacheeDepuis + 500) e.ac.abort();
+});
+window.addEventListener("pageshow", ev => { if (ev.persisted) for (const e of [...enVol]) e.ac.abort(); });
 const FB = {
   uid: "", jetonId: null, refresh: lireConfig().auth_refresh || null, expire: 0, offset: 0, enCours: null,  // même joueur d'une visite à l'autre (reprise de partie)
   async jeton() {
@@ -1107,11 +1127,11 @@ const FB = {
     this.enCours = (async () => {
       try {
         if (this.refresh) {
-          const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(this.refresh)}` });
+          const r = await fetchLimite(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(this.refresh)}` });
           if (r.ok) { const d = await r.json(); this.appliquer(d.id_token, d.refresh_token, d.user_id, d.expires_in); return this.jetonId; }
           if (lireConfig().compte_email) majConfig({ compte_email: null, compte_sync: null, compte_expire: true });  // session du compte refusée (mot de passe changé…) : déconnecté
         }
-        const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
+        const r = await fetchLimite(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
         if (r.ok) { const d = await r.json(); this.appliquer(d.idToken, d.refreshToken, d.localId, d.expiresIn); }
       } catch (e) { console.error(e); }
       return this.jetonId;
@@ -1126,7 +1146,7 @@ const FB = {
       // 9.1 : un spectateur n'écrit rien dans la partie (seulement sa fiche de spectateur, ses demandes, son horloge, son compte)
       if (method !== "GET" && typeof M !== "undefined" && M.spectateur && !/^(horloge|comptes|demandes|profils|amis|amis_demandes|invitations|codes_amis|pseudos)\/|\/spectateurs\//.test(path)) return { ok: false };
       const avant = Date.now();
-      const r = await fetch(`${FIREBASE_URL}${RACINE}/${path}.json?auth=${t}`, { method, keepalive, headers: { "Content-Type": "application/json" }, body: data === undefined ? undefined : JSON.stringify(data) });
+      const r = await (keepalive ? fetch : fetchLimite)(`${FIREBASE_URL}${RACINE}/${path}.json?auth=${t}`, { method, keepalive, headers: { "Content-Type": "application/json" }, body: data === undefined ? undefined : JSON.stringify(data) });
       let j = null; try { j = await r.json(); } catch (e) {}
       return { ok: r.ok, data: j, rtt: Date.now() - avant, avant };
     } catch (e) { return { ok: false }; }
@@ -1865,7 +1885,7 @@ function salon() {
           cRounds.set(s.rounds ?? 3); sEssais.set(s.essais ?? 8); cLettres.set(s.min ?? 6, s.max ?? 7); sTemps.set(s.timer ?? 180); cCache.valeur = !!s.piege_cache; cCache.classList.toggle("on", cCache.valeur);
         }
         majModes();
-        if (d.status === "playing") { Object.assign(M.reglages, s); M.reglages.round_num = s.current_round || 1; partie(); return; }
+        if (d.status === "playing") { adopterReglages(s); M.reglages.round_num = s.current_round || 1; partie(); return; }
         const pids = Object.keys(p), n = pids.length;
         const sp = Object.entries(d.spectateurs || {}).filter(([, v]) => !serverNow || serverNow - ((v || {}).last_seen || 0) <= 25000).length;
         nbSpect.textContent = `👁  ${sp} spectateur${sp > 1 ? "s" : ""}`; nbSpect.classList.toggle("cache", !sp);
@@ -1910,7 +1930,7 @@ function salon() {
       const ordre = [...joueurs]; for (let i = ordre.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ordre[i], ordre[j]] = [ordre[j], ordre[i]]; }
       Object.assign(ns, piegeReglages(ordre, joueurs, 1, ns.rush_seed, ns.start_time));
     }
-    Object.assign(M.reglages, ns); M.statut = "playing"; M.majIndex();
+    adopterReglages(ns); M.statut = "playing"; M.majIndex();
     FB.patch(`lobbies/${M.lobby}`, { status: "playing", settings: ns, match_data: null, fini_states: null, round_wins: null, rush_recap: null, recap_manches: null, piege_pret: null, piege_essais: null, piege_verdicts: null, piege_recap: null });
   }
   boucle();
@@ -1922,7 +1942,7 @@ async function partie() {
   await MOTS.pret;
   const dm = await M.lireSalon();
   if (gen !== M.gen) return;
-  if (dm && dm.settings) Object.assign(M.reglages, dm.settings);
+  if (dm && dm.settings) adopterReglages(dm.settings);
   const conf = M.reglages, mode = conf.game_mode || "CLASSIQUE", piege = mode === "PIEGE";
   const fl = trier(MOTS.multiListe.filter(m => m.length >= (conf.min || 6) && m.length <= (conf.max || 10)));
   const fList = fl.length ? fl : trier(MOTS.multiListe);
@@ -2463,7 +2483,7 @@ async function partie() {
       const maj = { settings: s, status: "playing", match_data: null, fini_states: null };
       if (fin[`recap_manches/r${G.round}`]) maj[`recap_manches/r${G.round}`] = fin[`recap_manches/r${G.round}`];
       if (piege) { Object.assign(s, piegeReglages(s.piege_ordre || [], actifsP, s.current_round, s.rush_seed, s.start_time, s.piege_de)); Object.assign(maj, { piege_pret: null, piege_essais: null, piege_verdicts: null }); }
-      Object.assign(M.reglages, s);
+      adopterReglages(s);
       FB.patch(`lobbies/${M.lobby}`, maj);
     } else { M.statut = "finished"; FB.patch(`lobbies/${M.lobby}`, fin); }
   }
@@ -2483,7 +2503,7 @@ async function partie() {
     const serverNow = Math.max(0, ...Object.values(p).map(x => x.last_seen || 0));
     // nouvelle manche, ou nouvelle partie lancée après la manche en cours (une lecture en retard est ignorée)
     if (Number(s.current_round || 1) > G.round || (s.rush_seed && s.rush_seed !== conf.rush_seed && Number(s.start_time || 0) > G.debut + 0.5)) {
-      Object.assign(M.reglages, s); M.reglages.round_num = Number(s.current_round || 1); partie(); return false;
+      adopterReglages(s); M.reglages.round_num = Number(s.current_round || 1); partie(); return false;
     }
     let hid = s.host_id;
     let actifs = Object.keys(p).filter(pid => serverNow === 0 || (serverNow - (p[pid].last_seen || 0)) / 1000 <= 15);

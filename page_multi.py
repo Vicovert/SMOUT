@@ -77,6 +77,13 @@ def trier_manches(o):
     return sorted((k for k in (o or {}) if len(k) > 1 and k[0] == "r" and k[1:].isdigit()), key=lambda k: int(k[1:]))
 
 
+def adopter_reglages(conf, s):
+    """9.18 : réglages d'une partie reçus du salon ; les clés propres à une partie (éliminés, Mot piégé) absentes sont oubliées,
+    sinon un joueur éliminé dans une partie le restait dans toutes les suivantes (même calcul que adopterReglages du site)."""
+    for k in [k for k in conf if (k == "elimines" or k.startswith("piege_")) and k not in s]: del conf[k]
+    conf.update(s)
+
+
 def calcul_elimination(d, manche):
     """Élimination : (éliminés de cette manche, joueurs encore en lice après la manche). Même calcul chez tous les joueurs.
     Qui n'a pas trouvé est éliminé ; si tout le monde a trouvé, le plus lent est éliminé ; si personne n'a trouvé, personne."""
@@ -1005,7 +1012,7 @@ class PageLobby(tk.Frame):
 
             if d.get("status") == "playing":
                 self.active_sync = False
-                self.controller.settings_config.update(s)
+                adopter_reglages(self.controller.settings_config, s)
                 self.controller.settings_config["round_num"] = s.get("current_round", 1)
                 self.controller.show_frame("PageJeu"); return
 
@@ -1093,7 +1100,7 @@ class PageLobby(tk.Frame):
             joueurs = [pid for pid, v in pl.items() if now_ms - v.get("last_seen", 0) <= 25000] or [self.controller.player_id]
             ordre = random.sample(joueurs, len(joueurs))
             new_settings.update(piege_reglages(ordre, joueurs, 1, rush_seed, new_settings["start_time"]))
-        self.controller.settings_config.update(new_settings)
+        adopter_reglages(self.controller.settings_config, new_settings)
         self.controller.statut_salon = "playing"; self.controller.maj_index()
         self.controller.fb_patch(f"lobbies/{self.controller.lobby_code}", {"status": "playing", "settings": new_settings, "match_data": None, "fini_states": None, "round_wins": None, "rush_recap": None, "recap_manches": None,
                                                                            "piege_pret": None, "piege_essais": None, "piege_verdicts": None, "piege_recap": None})
@@ -1299,7 +1306,7 @@ class PageJeu(tk.Frame):
 
         dm = self.controller.lire_salon()
         if dm and "settings" in dm:
-            self.controller.settings_config.update(dm["settings"])
+            adopter_reglages(self.controller.settings_config, dm["settings"])
         conf = self.controller.settings_config
         mode = conf.get("game_mode", "CLASSIQUE")
         self.controller.settings_config["game_mode"] = mode
@@ -1429,14 +1436,14 @@ class PageJeu(tk.Frame):
 
         if int(s.get("current_round", 1)) > int(self.round_actuel):
             self.active_sync = False
-            self.controller.settings_config.update(s)
+            adopter_reglages(self.controller.settings_config, s)
             self.controller.settings_config["round_num"] = int(s["current_round"])
             self.initialiser_partie(); return
         if s.get("rush_seed") and s.get("rush_seed") != self.controller.settings_config.get("rush_seed") and float(s.get("start_time", 0) or 0) > float(self.start_time_round) + 0.5:
             # un nouveau match a été lancé pendant qu'on était encore sur l'ancien
             # (une lecture plus ancienne que la manche en cours, arrivée en retard, est ignorée)
             self.active_sync = False
-            self.controller.settings_config.update(s)
+            adopter_reglages(self.controller.settings_config, s)
             self.controller.settings_config["round_num"] = int(s.get("current_round", 1))
             self.initialiser_partie(); return
 
@@ -2158,7 +2165,7 @@ class PageJeu(tk.Frame):
             if mode == "PIEGE":
                 s.update(piege_reglages(s.get("piege_ordre") or [], actifs, s["current_round"], s["rush_seed"], s["start_time"], s.get("piege_de")))
                 maj.update({"piege_pret": None, "piege_essais": None, "piege_verdicts": None})
-            self.controller.settings_config.update(s)
+            adopter_reglages(self.controller.settings_config, s)
             self.controller.fb_patch(f"lobbies/{self.controller.lobby_code}", maj)
         else:
             self.controller.statut_salon = "finished"

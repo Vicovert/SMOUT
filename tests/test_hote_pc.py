@@ -25,6 +25,8 @@ pm.confirmer = lambda *a, **k: True
 
 # successeur : le premier arrivé, pas le plus petit identifiant
 ok("successeur : premier arrivé", pm.successeur({"u1": {"arrivee": 30}, "u2": {"arrivee": 10}, "u3": {"arrivee": 20}}, exclu="u2") == "u3")
+_c = {"elimines": ["x"], "piege_de": {"a": "b"}, "essais": 8}; pm.adopter_reglages(_c, {"game_mode": "ELIMINATION", "rounds": 3})
+ok("9.18 : les éliminés d'une partie précédente sont oubliés", "elimines" not in _c and "piege_de" not in _c and _c["rounds"] == 3 and _c["essais"] == 8, _c)
 ok("successeur : parmi les joueurs actifs seulement", pm.successeur({"u1": {"arrivee": 30}, "u2": {"arrivee": 10}}, actifs=["u1"]) == "u1")
 
 app = Mn.MenuPrincipal()
