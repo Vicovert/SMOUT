@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 28/11/2026**
 
 ## En ligne
-- Version : **9.15** (release Windows seule `SMOUT.9.15.exe`, 28/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour). Correctif amis : plus de demande en double ni à un ami. 9.14 : pseudos uniques, profil revu, 40 thèmes ; 9.13 : panneau profil + amis.
+- Version : **9.16** (release Windows seule `SMOUT.9.16.exe`, 28/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour). Avatars aux couleurs du thème ; salon : nom encadré de la couleur du thème de chaque joueur. 9.15 : correctif amis ; 9.14 : pseudos uniques, 40 thèmes.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
