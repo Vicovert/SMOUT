@@ -385,8 +385,14 @@ function logo(taille = 88, ecart = 14) {
   const etats = ["mal", "mal", "mal", "bien", "mal"];  // comme MOTUS : U bien placé, le reste mal placé
   return h("div.logo", { style: { gap: ecart + "px" } }, [..."SMOUT"].map((ch, i) => { const t = tuile(taille); t.maj(ch, etats[i]); t.style.boxShadow = "none"; return t; }));
 }
+// 9.16 : couleurs des avatars tirées du thème (6 teintes, la 1re = couleur principale du thème) ; identique à couleur_avatar de design.py
+function couleurAvatar(index) {
+  if (!P.accent) return COULEURS_AVATAR[index % 6];
+  return [P.accent, P.bien, P.valider, melanger(P.mal, P.texte, 0.35), melanger(P.bien, P.fond, 0.35), melanger(P.valider, P.texte, 0.4)][((index % 6) + 6) % 6];
+}
 function avatar(nom, taille = 44, index = 0, onclick = null) {
-  return h("div.avatar", { onclick, style: { width: taille + "px", height: taille + "px", background: COULEURS_AVATAR[index % 6], cursor: onclick ? "pointer" : null, fontSize: Math.round(taille * 0.42) + "px" } }, (nom || "?").charAt(0).toUpperCase());
+  const c = couleurAvatar(index);
+  return h("div.avatar", { onclick, style: { width: taille + "px", height: taille + "px", background: c, color: contraste(c), cursor: onclick ? "pointer" : null, fontSize: Math.round(taille * 0.42) + "px" } }, (nom || "?").charAt(0).toUpperCase());
 }
 // 9.6 : la barre Temps / Score / Essai / Total tient toujours sur une ligne : les chiffres rétrécissent si elle est trop large
 function ajusterStats(barre) {
@@ -1816,7 +1822,7 @@ function salon() {
   [cLettres, cRounds, sEssais, sTemps].forEach(w => { const s0 = w.set; w.set = (...a) => { s0(...a); majModes(); }; });  // le bandeau suit les réglages
   // action (9.1) : [texte, fonction] → « Passer spectateur » sur sa propre ligne, « Prendre la place » sur une place libre (spectateur)
   function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action) {  // donner : « Donner l'hôte » (affiché pour l'hôte sur la ligne des autres joueurs)
-    slot.className = "joueur" + (nom ? " plein" : ""); slot.innerHTML = ""; slot.style.setProperty("--jc", COULEURS_AVATAR[i % 6]);
+    slot.className = "joueur" + (nom ? " plein" : ""); slot.innerHTML = ""; slot.style.setProperty("--jc", couleurAvatar(i));
     const lienAction = action ? h("button.lien.action-place", { style: { color: "var(--mal)", fontWeight: 600, fontSize: "14px", marginLeft: "auto" }, onclick: action[1] }, action[0]) : null;
     if (!nom) { slot.append(h("div.avatar", { style: { width: "36px", height: "36px", background: "var(--vide)" } }), h("span.n", { style: { color: "var(--texte-absent)" } }, "Place libre"), lienAction || ""); return; }
     if (lienAction && !hote && !donner && !deco) { slot.append(avatar(nom, 36, i), h("span.n", {}, capitaliser(nom) + (moi ? " (vous)" : "")), lienAction); return; }

@@ -2,7 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
-## 9.15
+## 9.16
+- Avatars aux couleurs du thème (option B validée par Victor) : tous les avatars (le mien, classements, amis, salons) prennent 6 teintes tirées du thème (couleur principale, bien placé, touche Valider et des mélanges), lettre en contraste automatique. PC et web (`couleur_avatar` / `couleurAvatar`).
+
 - Correctif amis (signalé par Victor : on pouvait ajouter plusieurs fois la même personne, redemander en ami un ami, et « des fois ça le met, des fois pas ») : l'ajout vérifiait des listes locales parfois pas encore chargées. Désormais `Amis.demander` / `amis.demander` vérifient dans la base : déjà amis → « Vous êtes déjà amis. » ; il m'avait déjà demandé → on devient amis ; demande déjà envoyée → « Demande déjà envoyée ». Fiche joueur : « Vous êtes amis ✓ » ou « Demande d'ami envoyée ✓ » au lieu du bouton quand c'est le cas.
 - Règles Firebase (publiées automatiquement) : on peut relire la demande qu'on a envoyée ; impossible d'envoyer une demande à quelqu'un qui est déjà ami.
 - Tests : règles 147/147, `amis_web` 19, `test_amis_pc` 17, `classements_web` 14.

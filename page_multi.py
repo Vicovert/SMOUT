@@ -944,11 +944,11 @@ class PageLobby(tk.Frame):
             c.create_text(56, h / 2, text="Place libre", anchor="w", fill=P["texte_absent"], font=police("texte", 16, True))
             if action: lien(*action)
             return
-        coul = Avatar.COULEURS[index % len(Avatar.COULEURS)]
+        coul = design.couleur_avatar(index)  # 9.16 : couleur tirée du thème
         arrondi(c, 0, 0, w, h, 12, fill=melanger(P["tuile"], coul, 0.16), outline="")
         arrondi(c, 0, 8, 5, h - 8, 2, fill=coul, outline="")
         c.create_oval(12, 6, 42, 42, fill=coul, outline="")
-        c.create_text(27, 24, text=nom[:1].upper(), fill="#16130a", font=police("texte", 15, True))
+        c.create_text(27, 24, text=nom[:1].upper(), fill=design.contraste(coul), font=police("texte", 15, True))
         aff = nom.capitalize() + (" (vous)" if moi else "")
         c.create_text(56, h / 2, text=aff, anchor="w", fill=P["texte"], font=police("texte", 16, True), width=110 if (donner or action) else 160)
         if donner:  # l'hôte peut passer la main à ce joueur
