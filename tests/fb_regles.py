@@ -57,6 +57,7 @@ def peut_lire(uid, p):
         return lire(DATA, ["v7", "lobbies", p[2], "settings", "host_id"]) == uid
     if len(p) >= 3 and p[1] == "comptes": return p[2] == uid  # compte : lisible par son seul propriétaire
     if p[1:2] in (["codes_amis"], ["classements"], ["pseudos"]) or (len(p) >= 3 and p[1] == "profils"): return True  # 9.4 : classements publics  # 9.2 : codes amis et profils publics
+    if len(p) >= 4 and p[1] == "amis_demandes" and p[3] == uid: return True  # 9.15 : on peut relire la demande qu'on a envoyée
     if len(p) >= 3 and p[1] in ("amis", "amis_demandes", "invitations"): return p[2] == uid  # 9.2 : sa liste, ses demandes, ses invitations
     if len(p) >= 5 and p[1] == "pieges":  # mot piégé : lisible par les participants de la manche, sauf par celui qui doit le deviner
         return (uid != p[4] and participant(DATA, p[2], uid)) or existe(lire(DATA, ["v7", "lobbies", p[2], "spectateurs", uid]))  # les spectateurs voient tout
@@ -96,7 +97,7 @@ def regle_ecriture(uid, niveau, D, N):
         return uid == a and (not existe(lire(N, niveau)) or existe(lire(D, ["v7", "amis_demandes", a, u])))
     if len(niveau) == 4 and niveau[1] == "amis_demandes":
         cible, de = niveau[2], niveau[3]
-        return (uid == de and de != cible) or (uid == cible and not existe(lire(N, niveau)))
+        return (uid == de and de != cible and (not existe(lire(N, niveau)) or not existe(lire(D, ["v7", "amis", cible, de])))) or (uid == cible and not existe(lire(N, niveau)))  # 9.15 : pas de demande à un ami
     if len(niveau) == 4 and niveau[1] == "invitations":
         cible, code = niveau[2], niveau[3]; d, n = lire(D, niveau), lire(N, niveau)
         if uid == cible and not existe(n): return True

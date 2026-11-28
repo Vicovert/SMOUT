@@ -840,8 +840,8 @@ class MenuPrincipal(tk.Tk):
         self.msg_amis = etiquette(c, "", "texte", 13, P["danger"], True); self.msg_amis.pack(anchor="w", pady=(4, 0))
         def ajouter():
             err = amis.ajouter(self.champ_ami.get())
-            if err: self.msg_amis.config(text=err, fg=P["danger"])
-            else: self.msg_amis.config(text="Demande envoyée ✓", fg=P["succes"]); self.champ_ami.set(""); dessiner()
+            if err and not err.startswith("✓"): self.msg_amis.config(text=err, fg=P["danger"])
+            else: self.msg_amis.config(text=err[2:] + " ✓" if err else "Demande envoyée ✓", fg=P["succes"]); self.champ_ami.set(""); dessiner()
         Bouton(la, "Ajouter", ajouter, largeur=96, hauteur=44, taille=13).pack(side="left", padx=(10, 0)); self.champ_ami.bind_entree(ajouter)
         self.zone_inv, self.zone_dem, self.zone_liste = tk.Frame(c, bg=P["panneau"]), tk.Frame(c, bg=P["panneau"]), tk.Frame(c, bg=P["panneau"])
         self.zone_inv.pack(anchor="w", fill="x"); self.zone_dem.pack(anchor="w", fill="x"); self.zone_liste.pack(anchor="w", fill="x")

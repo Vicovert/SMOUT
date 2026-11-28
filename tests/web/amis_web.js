@@ -34,12 +34,14 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   // B et C ajoutent A
   for (const p of [B, C]) { await ev(p, () => ecranAmis()); await sleep(500); await p.type(".ecran-amis input", codeA); await ev(p, () => [...document.querySelectorAll("button")].find(x => x.textContent === "Ajouter").click()); }
   ok("demande envoyée", await attendre(B, () => document.body.innerText.includes("Demande envoyée")));
+  ok("ajouter deux fois la même personne : pas de doublon (9.15)", (await ev(B, c => Amis.ajouter(c), codeA)) === "Demande déjà envoyée : elle attend sa réponse.");
   await ev(A, () => accueil()); await ev(A, () => Amis.tic());
   ok("bandeau partout : « veut être ton ami » (sur l'accueil)", await attendre(A, () => /veut être ton ami/.test(document.querySelector(".bandeau-inv")?.textContent || "")));
   ok("pastille sur le bouton Amis de l'accueil : 2", await attendre(A, () => document.querySelector(".bouton-amis .badge")?.textContent === "2"));
   await clic(A, ".bandeau-inv .inv-oui"); await sleep(1000);
   for (let i = 0; i < 2; i++) { await ev(A, () => [...document.querySelectorAll(".ti-ami button")].find(x => x.textContent === "Accepter")?.click()); await sleep(900); }
   const dA = await db(), uA = await ev(A, () => FB.uid), uB = await ev(B, () => FB.uid), uC = await ev(C, () => FB.uid);
+  ok("redemander en ami un ami : refusé (9.15)", (await ev(B, c => Amis.ajouter(c), codeA)) === "Vous êtes déjà amis.");
   ok("acceptées : amis des deux côtés", dA.v7.amis[uA][uB] && dA.v7.amis[uB][uA] && dA.v7.amis[uA][uC] && dA.v7.amis[uC][uA]);
   ok("liste : Bob et Chloe « En ligne »", await attendre(A, () => [...document.querySelectorAll(".ti-ami")].filter(x => /En ligne/.test(x.textContent)).length === 2, 12000));
   // A crée un salon protégé et invite B

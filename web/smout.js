@@ -658,7 +658,7 @@ function panneauProfil(onglet = null, apres = null) {
     const msg = h("div.gras", { style: { minHeight: "18px", fontSize: "13px" } }), zoneInv = h("div.col", { style: { gap: "4px" } }), zoneDem = h("div.col", { style: { gap: "4px" } }), zoneAmis = h("div.col", { style: { gap: "4px" } });
     champ.addEventListener("input", () => { champ.value = champ.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6); });
     const ajouter = async () => { if (!champ.value) return; msg.style.color = "var(--danger)"; const e = await Amis.ajouter(champ.value);
-      if (e) msg.textContent = e; else { msg.style.color = "var(--succes)"; msg.textContent = "Demande envoyée ✓"; champ.value = ""; dessiner(); } };
+      if (e && !e.startsWith("✓")) msg.textContent = e; else { msg.style.color = "var(--succes)"; msg.textContent = e ? e.slice(2) + " ✓" : "Demande envoyée ✓"; champ.value = ""; dessiner(); } };
     champ.addEventListener("keydown", e => e.key === "Enter" && ajouter());
     let series = {};  // 9.14 : série du mot du jour de chaque ami (🔥 à côté du pseudo)
     const ligne = (n, i, st, cls, act, u) => h("div.ti-ami", {}, avatar(n, 34, i), h("div", { style: { minWidth: 0 } }, h("div.n", {}, capitaliser(n), u && series[u] ? flamme(series[u]) : null), h("div.st", {}, h("span.pt." + cls), st)), h("div.act", {}, act));
@@ -1436,8 +1436,17 @@ const Amis = {
     const uid = await FB.get(`codes_amis/${code}`);
     if (!uid) return "Aucun joueur avec ce code.";
     if (uid === FB.uid) return "C'est ton propre code.";
-    if (this.liste[uid]) return "Vous êtes déjà amis.";
-    if (this.demandes[uid]) { await this.accepter(uid); return null; }  // il m'avait déjà demandé : on devient amis
+    return this.demander(uid);
+  },
+  // 9.15 : demande d'ami vérifiée dans la base (et plus dans des listes locales parfois pas encore chargées) :
+  // déjà amis → refusé ; il m'avait déjà demandé → on devient amis ; demande déjà envoyée → pas de doublon.
+  // Renvoie null (demande envoyée), un message commençant par « ✓ » (réussite) ou un message d'erreur.
+  async demander(uid) {
+    if (!uid || uid === FB.uid) return "C'est toi.";
+    const [deja, recue, envoyee] = await Promise.all([FB.get(`amis/${FB.uid}/${uid}`), FB.get(`amis_demandes/${FB.uid}/${uid}`), FB.get(`amis_demandes/${uid}/${FB.uid}`)]);
+    if (deja) { this.liste[uid] = true; return "Vous êtes déjà amis."; }
+    if (recue) { await this.accepter(uid); return "✓ Vous êtes maintenant amis"; }
+    if (envoyee) return "Demande déjà envoyée : elle attend sa réponse.";
     return (await FB.ok("PUT", `amis_demandes/${uid}/${FB.uid}`, { pseudo: pseudo(), t: SV })) ? null : PAS_DE_RESEAU;
   },
   async accepter(de) {
@@ -1580,10 +1589,15 @@ async function ficheJoueur(uid) {
   const [pr, cm, cr] = await Promise.all([FB.get(`profils/${uid}`), FB.get(`classements/mdj/${uid}`), FB.get(`classements/marathon/${uid}`)]);
   const p = pr || {}, nom = capitaliser(p.pseudo || (cm || {}).pseudo || (cr || {}).pseudo || "?");
   const depuis = p.cree ? new Date(p.cree).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : null;
-  const moi = uid === FB.uid, ami = !!(Amis.liste || {})[uid], msg = h("div.gras", { style: { fontSize: "14px", minHeight: "18px", color: "var(--succes)" } });
+  const moi = uid === FB.uid, msg = h("div.gras", { style: { fontSize: "14px", minHeight: "18px", color: "var(--succes)" } });
+  // 9.15 : déjà ami ou demande déjà envoyée → vérifié dans la base avant de proposer « Ajouter en ami »
+  const [ami, envoyee] = moi || !Compte.email() ? [false, false] : await Promise.all([FB.get(`amis/${FB.uid}/${uid}`), FB.get(`amis_demandes/${uid}/${FB.uid}`)]);
   let o;
   const btns = [bouton("Fermer", () => o.remove(), { variante: "discret", largeur: 120 })];
-  if (!moi && Compte.email() && !ami) btns.push(bouton("Ajouter en ami", async () => { msg.textContent = (await FB.ok("PUT", `amis_demandes/${uid}/${FB.uid}`, { pseudo: pseudo(), t: SV })) ? "Demande envoyée ✓" : PAS_DE_RESEAU; }, { largeur: 180 }));
+  if (ami) msg.textContent = "Vous êtes amis ✓";
+  else if (envoyee) msg.textContent = "Demande d'ami envoyée ✓";
+  else if (!moi && Compte.email()) { const b = bouton("Ajouter en ami", async () => { const e = await Amis.demander(uid);
+      msg.style.color = e && !e.startsWith("✓") ? "var(--danger)" : "var(--succes)"; msg.textContent = e ? (e.startsWith("✓") ? e.slice(2) + " ✓" : e) : "Demande envoyée ✓"; b.remove(); }, { largeur: 180 }); btns.push(b); }
   o = superposition(h("div.fiche", {}, avatar(nom, 64, 3), h("div.titre", { style: { fontSize: "26px" } }, nom, flamme(Number((cm || {}).actuelle) || 0, ".grande")), h("div.t2", {}, depuis ? `Joueur depuis ${depuis}` : "Ancienneté inconnue"),
     h("div.stats2", {}, stat("Mots du jour", String((cm || {}).trouves || 0), "#4CC9F0", 28), stat("Moyenne", typeof (cm || {}).moyenne === "number" ? cm.moyenne.toFixed(1).replace(".", ",") : "–", "var(--succes)", 28), stat("Record marathon", nombre((cr || {}).score || 0), "var(--mal)", 28)), msg,
     h("div.ligne", { style: { gap: "10px", justifyContent: "center" } }, btns)), 420);
