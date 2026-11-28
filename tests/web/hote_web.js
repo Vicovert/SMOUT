@@ -29,6 +29,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const C = await joueur("CHLOE"), A = await joueur("ALICE"), B = await joueur("BOB");  // identifiants : C < A < B
   const [uA, uB, uC] = [await ev(A, () => FB.uid), await ev(B, () => FB.uid), await ev(C, () => FB.uid)];
   ok("identifiants : C a le plus petit", uC < uA && uC < uB, [uA, uB, uC].join());
+  ok("9.18 : les éliminés d'une partie précédente sont oubliés", await ev(A, () => { M.reglages.elimines = ["x"]; M.reglages.piege_de = { a: "b" }; adopterReglages({ game_mode: "ELIMINATION", rounds: 3 }); const r = !("elimines" in M.reglages) && !("piege_de" in M.reglages) && M.reglages.rounds === 3; adopterReglages({ elimines: ["y"] }); return r && M.reglages.elimines[0] === "y"; }));
   await ev(A, () => multiAccueil()); await sleep(400); await ev(A, () => document.querySelector("button.a-creer").click()); await sleep(400);
   await clic(A, "Créer le salon"); await sleep(1500);
   var code = await ev(A, () => M.lobby);

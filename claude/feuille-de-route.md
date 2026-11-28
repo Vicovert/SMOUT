@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 9.18
+- Correctif Élimination (signalé par Victor : des joueurs éliminés dans un salon le restaient dans tous les salons suivants) : les réglages reçus du salon étaient fusionnés dans les réglages locaux, et la liste `elimines` d'une partie précédente n'était jamais effacée (la nouvelle partie n'en a pas encore). Désormais `adopterReglages` / `adopter_reglages` oublient les clés propres à une partie (`elimines`, `piege_*`) absentes des nouveaux réglages. PC et web.
+- Tests : `hote_web` et `test_hote_pc` (cas « éliminés oubliés »).
+- En attente de validation (branche `claude/awesome-cerf-cfp96h`) : vue omnisciente des spectateurs et fin de manche anticipée en Élimination.
+
 ## 9.17
 - Correctif mot du jour (signalé par Victor : un ami a joué le mot du jour avant de se connecter à son compte et a pu le rejouer, 2 mots du jour le même jour) : en se connectant, l'avancement du compte remplaçait tout, y compris le jour du dernier mot du jour joué. Désormais `last_mdj` garde le plus récent des deux (appareil / compte) et le compte est mis à jour ; au lancement du mot du jour, le compte est relu (joué sur un autre appareil du même compte). PC et web (`Compte.tirer` / `compte.tirer`, `solo` / `initialiser_partie`).
 - Tests : `compte_web` 17, `test_compte` 21 (cas « joué avant de se connecter »).
