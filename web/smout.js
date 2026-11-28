@@ -97,7 +97,7 @@ function appliquerTheme(nom) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", P.fond);
 }
 // Thème de chaque joueur : ses couleurs sont publiées avec son pseudo (players/<uid>/theme) et dessinent SA grille chez les autres (identique à CLES_THEME de page_multi.py)
-const CLES_THEME = { f: "fond", v: "vide", t: "tuile", b: "bien", m: "mal", a: "absent", x: "texte", y: "texte_absent", s: "sur_bien", u: "sur_mal" };
+const CLES_THEME = { f: "fond", v: "vide", t: "tuile", b: "bien", m: "mal", a: "absent", x: "texte", y: "texte_absent", s: "sur_bien", u: "sur_mal", c: "accent" };  // c (9.16) : couleur principale du thème, autour du nom dans le salon
 const palettePublique = () => Object.fromEntries(Object.entries(CLES_THEME).filter(([, v]) => typeof P[v] === "string").map(([k, v]) => [k, P[v]]));
 const nomTheme = n => D.noms_themes[n] || (n === n.toUpperCase() ? n.charAt(0) + n.slice(1).toLowerCase() : n);
 const espacer = t => t.toUpperCase();
@@ -1237,7 +1237,7 @@ const M = {
     // retiré du salon (ancien client, longue mise en veille) : on s'y réinscrit tout seul, sans déconnexion
     if (Date.now() - (this.dernierRetour || 0) > 3000) {
       this.dernierRetour = Date.now();
-      const moi = { name: this.pseudo(), score: this.score, last_seen: SV, arrivee: SV }, preuve = await preuveSalon(lobby, this.reglages.password || "");
+      const moi = { name: this.pseudo(), score: this.score, last_seen: SV, arrivee: SV, theme: palettePublique() }, preuve = await preuveSalon(lobby, this.reglages.password || "");
       if (preuve) moi.preuve = preuve;
       if (await FB.ok("PUT", `lobbies/${lobby}/players/${FB.uid}`, moi)) {
         const d2 = await FB.get(`lobbies/${lobby}`);
@@ -1749,7 +1749,7 @@ function creerSalon() {
       if (!(await FB.ok("DELETE", `lobbies/${code}`))) continue;  // refusé si le salon existe et est actif
       const preuve = await preuveSalon(code, sc.password);
       if (!(preuve ? await FB.ok("PUT", `secrets/${code}`, preuve) : await FB.ok("DELETE", `secrets/${code}`))) continue;
-      const hote = { name: pseudo(), score: 0, last_seen: SV, arrivee: SV }; if (preuve) hote.preuve = preuve;
+      const hote = { name: pseudo(), score: 0, last_seen: SV, arrivee: SV, theme: palettePublique() }; if (preuve) hote.preuve = preuve;
       if (await FB.ok("PUT", `lobbies/${code}`, { status: "waiting", maj: SV, settings: { game_mode: sc.game_mode, rounds: 3, essais: 8, min: 6, max: 7, timer: 180, host_id: uid, visible: sc.visible, version: VERSION_JEU }, players: { [uid]: hote } })) {
         M.lobby = code; M.estHote = true; M.score = 0; M.vuOk = Date.now(); M.nbJoueurs = 1; M.statut = "waiting"; M.majIndex(); M.demarrerBattement(); salon(); return;
       }
@@ -1821,8 +1821,11 @@ function salon() {
   }
   [cLettres, cRounds, sEssais, sTemps].forEach(w => { const s0 = w.set; w.set = (...a) => { s0(...a); majModes(); }; });  // le bandeau suit les réglages
   // action (9.1) : [texte, fonction] → « Passer spectateur » sur sa propre ligne, « Prendre la place » sur une place libre (spectateur)
-  function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action) {  // donner : « Donner l'hôte » (affiché pour l'hôte sur la ligne des autres joueurs)
-    slot.className = "joueur" + (nom ? " plein" : ""); slot.innerHTML = ""; slot.style.setProperty("--jc", couleurAvatar(i));
+  function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, couleur) {  // donner : « Donner l'hôte » (affiché pour l'hôte sur la ligne des autres joueurs)
+    // 9.16 : couleur du thème du joueur (sa couleur principale publiée en entrant), autour de son nom et sur son avatar
+    const cj = nom && /^#[0-9a-fA-F]{6}$/.test(couleur || "") ? couleur : couleurAvatar(i);
+    slot.className = "joueur" + (nom ? " plein" : ""); slot.innerHTML = ""; slot.style.setProperty("--jc", cj); slot.style.boxShadow = nom ? `inset 0 0 0 2px ${cj}` : "";
+    const avatar = (n, t, k) => { const e = window.avatar(n, t, k); e.style.background = cj; e.style.color = contraste(cj); return e; };
     const lienAction = action ? h("button.lien.action-place", { style: { color: "var(--mal)", fontWeight: 600, fontSize: "14px", marginLeft: "auto" }, onclick: action[1] }, action[0]) : null;
     if (!nom) { slot.append(h("div.avatar", { style: { width: "36px", height: "36px", background: "var(--vide)" } }), h("span.n", { style: { color: "var(--texte-absent)" } }, "Place libre"), lienAction || ""); return; }
     if (lienAction && !hote && !donner && !deco) { slot.append(avatar(nom, 36, i), h("span.n", {}, capitaliser(nom) + (moi ? " (vous)" : "")), lienAction); return; }
@@ -1863,7 +1866,8 @@ function salon() {
         nbSpect.textContent = `👁  ${sp} spectateur${sp > 1 ? "s" : ""}`; nbSpect.classList.toggle("cache", !sp);
         let libreVu = false;
         slots.forEach((sl, i) => { const pid = pids[i]; if (pid) dessinerJoueur(sl, i, p[pid].name, pid === hid, serverNow > 0 && (serverNow - (p[pid].last_seen || 0)) / 1000 > 12, pid === FB.uid,
-          M.estHote && pid !== FB.uid && pid !== hid ? () => donnerHote(pid, p[pid].name) : null, pid === FB.uid && !M.estHote ? ["Passer spectateur", passerSpectateur] : null);
+          M.estHote && pid !== FB.uid && pid !== hid ? () => donnerHote(pid, p[pid].name) : null, pid === FB.uid && !M.estHote ? ["Passer spectateur", passerSpectateur] : null,
+          (p[pid].theme || {}).c || (pid === FB.uid ? P.accent : null));
           else { dessinerJoueur(sl, i, null, false, false, false, null, M.spectateur && !libreVu ? ["Prendre la place", prendrePlace] : null); libreVu = true; } });
         statut.textContent = `En attente des joueurs · ${n} sur ${MAX_JOUEURS}` + (M.reglages.visible ? "" : "  ·  salon privé");
         [cRounds, sEssais, cLettres, sTemps].forEach(w => w.activer(M.estHote)); Object.values(cartes).forEach(c => c.disabled = !M.estHote);
