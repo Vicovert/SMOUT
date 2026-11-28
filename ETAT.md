@@ -2,10 +2,10 @@
 
 _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travail »). Historique détaillé des versions : `claude/feuille-de-route.md`._
 
-**Dernière mise à jour : 27/11/2026**
+**Dernière mise à jour : 28/11/2026**
 
 ## En ligne
-- Version : **9.14** (release Windows seule `SMOUT.9.14.exe`, 27/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour). Pseudos uniques, profil revu (bouton ✓, déconnexion en icône, Amis d'abord, notifications), retour PC visible, touche Valider adaptée au thème, 40 thèmes, daltonien retiré. 9.13 : panneau profil + amis ; 9.12 : série 🔥 à droite du pseudo.
+- Version : **9.15** (release Windows seule `SMOUT.9.15.exe`, 28/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour). Correctif amis : plus de demande en double ni à un ami. 9.14 : pseudos uniques, profil revu, 40 thèmes ; 9.13 : panneau profil + amis.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
