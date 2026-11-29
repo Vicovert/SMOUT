@@ -40,7 +40,7 @@ fi
 if groupe themes; then
 # Lisibilité des 40 thèmes : aucun texte ne doit se perdre dans son fond, sur chaque page (web puis PC) ; THEMES_PART=k/n répartit les thèmes entre jobs
 etape "Thèmes lisibles (web)"; (cd "$ICI/web" && timeout 900 node themes_contraste.js) 2>&1 | tee /tmp/t_th_web.txt | grep -E "^ÉCHEC|RÉSULTAT|EXCEPTION|Pages non mesurées"; verifier /tmp/t_th_web.txt
-etape "Thèmes lisibles (PC)"; xpy "$ICI/test_themes_pc.py" "$DEPOT" 2>&1 | tee /tmp/t_th_pc.txt | grep -E "^ÉCHEC|RÉSULTAT|Traceback"; verifier /tmp/t_th_pc.txt
+etape "Thèmes lisibles (PC)"; timeout 600 xvfb-run -a -s "-screen 0 1280x900x24" $PY "$ICI/test_themes_pc.py" "$DEPOT" 2>&1 | tee /tmp/t_th_pc.txt | grep -E "^ÉCHEC|RÉSULTAT|Traceback"; verifier /tmp/t_th_pc.txt
 fi
 S="$ICI/scenario.sh"
 if bloc croise-a; then

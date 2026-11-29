@@ -14,6 +14,9 @@ requests.Session = Sess
 import tkinter as tk, design; design.charger_polices()
 import main as Mn, page_multi as pm
 SEUIL, FAIBLE = 3.0, 4.5
+import signal
+def _delai(*_): raise TimeoutError("page bloquée plus de 45 s")
+signal.signal(signal.SIGALRM, _delai)  # une page qui se bloque devient une erreur nommée, pas un job qui n'en finit pas
 app = Mn.MenuPrincipal()
 def pump(t):
     end = time.time() + t
@@ -94,12 +97,14 @@ for n in noms:
     app.apply_theme(n, save=False); pump(0.2)
     for nom, prep in pages():
         try:
-            prep(); pump(0.7); nb += 1
+            signal.alarm(45); t0 = time.time(); prep(); pump(0.7); nb += 1; signal.alarm(0)
+            if time.time() - t0 > 6: print(f"  [lent : {nom} / {n} : {time.time() - t0:.1f} s]", flush=True)
             for el, txt, r, fg, bg in mesurer(app):
                 if r < SEUIL: problemes[f"{nom} · {el} · « {txt} »"].append((n, r, fg, bg))
                 elif r < FAIBLE: faibles[f"{nom} · {el} · « {txt} »"].append((n, r))
-        except Exception as e:
-            problemes[f"{nom} : erreur {type(e).__name__} {str(e)[:80]}"].append((n, 0, "", ""))
+        except BaseException as e:
+            signal.alarm(0); problemes[f"{nom} : erreur {type(e).__name__} {str(e)[:80]}"].append((n, 0, "", ""))
+            print(f"  [ERREUR : {nom} / {n} : {type(e).__name__}]", flush=True)
     print(n, end=" ", flush=True)
 print(f"\n=== {len(noms)} thèmes · {nb} pages mesurées")
 print(f"=== TEXTES CACHÉS (contraste < {SEUIL}:1) : {len(problemes)} éléments")
