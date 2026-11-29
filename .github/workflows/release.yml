@@ -21,9 +21,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:  # base PC, base web, puis les parties croisées et Mot piégé réparties en 6 tranches (tests/lancer_tests.sh)
+        include:  # base PC, base web, parcours (trajets inhabituels d'un joueur), puis les parties croisées et Mot piégé réparties en 6 tranches (tests/lancer_tests.sh)
           - { nom: base-pc, groupe: base-pc }
           - { nom: base-web, groupe: base-web }
+          - { nom: parcours, groupe: parcours }
           - { nom: parties-1, tranche: '0' }
           - { nom: parties-2, tranche: '1' }
           - { nom: parties-3, tranche: '2' }
