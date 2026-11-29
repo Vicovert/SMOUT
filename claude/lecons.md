@@ -1,4 +1,5 @@
 # Leçons apprises
+- Les parcours de test doivent vérifier TOUT l'état visible d'une partie reprise (chrono, score, essais, couleurs du clavier), pas seulement une partie de l'état (29/11/2026 : le chrono du mot du jour repartait de zéro malgré un parcours « quitter puis revenir »).
 - 24/11/2026 : CI découpé en 8 jobs courts (base-pc, base-web, 6 tranches de parties) : ~4 min au lieu de 10-25 ; un cache npm exige package-lock.json (ignoré par git) : ne pas l'activer.
 - 24/11/2026 : avant de pousser, chercher dans tests/ les textes et boutons modifiés (robots web et PC) : sinon CI rouge à coup sûr.
 - 24/11/2026 : Firebase Auth avec protection contre l'énumération des e-mails : rattacher un joueur anonyme par accounts:signUp + idToken (accounts:update est refusé).

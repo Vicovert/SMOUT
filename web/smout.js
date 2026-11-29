@@ -40,7 +40,26 @@ const hexRgb = h => { h = h.replace("#", ""); return [0, 2, 4].map(i => parseInt
 const rgbHex = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
 function melanger(a, b, t) { try { const x = hexRgb(a), y = hexRgb(b); return rgbHex(x.map((v, i) => v + (y[i] - v) * t)); } catch (e) { return a; } }
 function luminance(h) { const [r, g, b] = hexRgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
-const contraste = (h, clair = "#ffffff", fonce = "#16130a") => luminance(h) > 0.6 ? fonce : clair;
+// 9.22 : lisibilité (WCAG). rapport(a, b) : de 1 (identiques) à 21 ; contraste(fond) : la couleur de texte (claire ou foncée) qui se détache le mieux de ce fond ;
+// lisible(couleur, fonds) : la couleur (même teinte) assombrie ou éclaircie juste ce qu'il faut pour se lire sur tous ces fonds (identique à design.py)
+function luminanceRel(h) { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; const [r, g, b] = hexRgb(h); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }
+function rapport(a, b) { const x = luminanceRel(a), y = luminanceRel(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+const contraste = (h, clair = "#ffffff", fonce = "#16130a") => rapport(h, fonce) > rapport(h, clair) ? fonce : clair;
+function lisible(c, fonds, mini = 5) {
+  const bon = x => fonds.every(f => rapport(x, f) >= mini);
+  if (bon(c)) return c;
+  const [h, l, s] = rgbToHls(...hexRgb(c).map(v => v / 255)); let meilleur = null, ecart = 9;
+  for (const sens of [1, -1]) {
+    let ll = l;
+    for (let i = 0; i < 50; i++) {
+      ll = Math.max(0, Math.min(1, ll + sens * 0.02)); const x = rgbHex(hlsToRgb(h, ll, s).map(v => v * 255));
+      if (bon(x)) { if (Math.abs(ll - l) < ecart) { ecart = Math.abs(ll - l); meilleur = x; } break; }
+      if (ll <= 0 || ll >= 1) break;
+    }
+  }
+  if (meilleur) return meilleur;
+  return fonds.reduce((acc, f) => acc + luminanceRel(f), 0) / fonds.length > 0.3 ? "#000000" : "#ffffff";
+}
 function rgbToHls(r, g, b) {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mn + mx) / 2;
   if (mn === mx) return [0, l, 0];
@@ -76,6 +95,20 @@ function calculerPalette(t) {
   p.ombre_bien = eclaircir(p.bien, 0.72); p.ombre_mal = eclaircir(p.mal, 0.72);
   p.survol = melanger(p.panneau, texte, 0.06); p.sombre = sombre;
   p.valider = couleurValider(p); p.sur_valider = contraste(p.valider);
+  // 9.22 : variantes « texte » des couleurs du thème (même teinte, juste assez sombre ou claire pour se lire sur le fond, les panneaux et les tuiles)
+  const fonds = [p.fond, p.panneau, p.tuile];
+  p.texte2 = lisible(p.texte2, fonds, 4.5);
+  p.mal_t = lisible(p.mal, fonds); p.bien_t = lisible(p.bien, fonds); p.accent_t = lisible(p.accent, fonds); p.bleu_t = lisible("#4CC9F0", fonds);
+  p.texte_absent_t = lisible(p.texte_absent, fonds, 3);
+  p.texte_absent = lisible(p.texte_absent, [p.absent, p.vide], 3.2);  // lettre d'une tuile « absent » ou « vide » lisible sur sa tuile
+  p.texte = lisible(p.texte, fonds, 4.5); p.danger = lisible(p.danger, fonds, 5.5); p.succes = lisible(p.succes, fonds, 5.5);
+  // carte principale : dégradé de « bien » vers un mélange bien / mal, resserré jusqu'à ce que le texte s'y lise partout
+  const cl = "#ffffff", fo = "#16130a"; let fin = p.bien, claire = true;
+  for (let k = 9; k >= 0; k--) {
+    fin = melanger(p.bien, p.mal, k * 0.05); const rc = Math.min(rapport(p.bien, cl), rapport(fin, cl)), rf = Math.min(rapport(p.bien, fo), rapport(fin, fo));
+    claire = rc >= rf; if (Math.max(rc, rf) >= 4.5) break;
+  }
+  p.hero_fin = fin; p.sur_hero = claire ? cl : fo;
   return p;
 }
 // 9.14 : couleur de la touche « Valider » du clavier, adaptée au thème : la teinte la plus éloignée de celles des lettres bien placées,
@@ -88,6 +121,9 @@ function couleurValider(p) {
   return rgbHex(hlsToRgb(meilleure / 360, p.sombre ? 0.6 : 0.42, 0.7).map(v => v * 255));
 }
 let P = {};
+const teinteLisible = c => /^#[0-9a-fA-F]{6}$/.test(c || "") ? lisible(c, [P.fond, P.panneau, P.tuile]) : /^var\(--(mal|bien|accent)\)$/.test(c || "") ? c.replace(")", "-t)") : c;  // une couleur fixe (mode de jeu…) lisible sur le thème actuel
+// texte posé sur une couleur de mode (carte sélectionnée) : sombre ou clair selon la couleur réelle, qui peut venir du thème (var(--succes)…)
+const surCouleur = c => { const v = { "var(--succes)": P.succes, "var(--mal)": P.mal, "var(--bien)": P.bien, "var(--accent)": P.accent }[c] || c; return /^#[0-9a-fA-F]{6}$/.test(v || "") ? contraste(v, "#ffffff", "#14182a") : "#14182a"; };
 const PALETTE_DALTONIEN = ["#F5793A", "#85C0F9"];  // orange = bien placée, bleu = mal placée (identique à design.py)
 function appliquerTheme(nom) {
   let t = THEMES[nom];  // 9.14 : plus de mode daltonien
@@ -492,7 +528,7 @@ function plage(mini, maxi, [a, b], onchange) {
   e.set(a, b); return e;
 }
 function choix(titre, desc, onclick, largeur, couleur, ico) {
-  const b = h("button.choix" + (couleur ? ".mode" : ""), { onclick: () => !b.disabled && onclick(), style: { width: largeur ? largeur + "px" : null, "--mc": couleur || null } }, h("div.t", {}, titre), h("div.d", {}, desc), ico ? h("span.ico", { html: svg(ico, 24) }) : null);
+  const b = h("button.choix" + (couleur ? ".mode" : ""), { onclick: () => !b.disabled && onclick(), style: { width: largeur ? largeur + "px" : null, "--mc": couleur || null, "--mc-t": couleur ? teinteLisible(couleur) : null, "--mc-sur": couleur ? surCouleur(couleur) : null } }, h("div.t", {}, titre), h("div.d", {}, desc), ico ? h("span.ico", { html: svg(ico, 24) }) : null);
   b.sel = s => b.classList.toggle("sel", s); return b;
 }
 function caseACocher(texte, valeur, onchange) {
@@ -598,7 +634,7 @@ function menuSolo() {
   const taille = Math.min(60, Math.floor((window.innerWidth - 80) / 4.8));
   const titre = h("div.logo.titre-solo", {}, [..."SOLO"].map((ch, i) => { const t = tuile(taille); t.maj(ch, ["bien", "mal", "bien", "mal"][i]); t.style.boxShadow = "none"; return t; }));
   const marathon = carte(".marathon", "infini", "Marathon", rec ? `Record ${nombre(rec)} pts` : "Jusqu'à l'erreur", () => solo("marathon"));
-  marathon.style.setProperty("--mc", COULEUR_MARATHON);
+  marathon.style.setProperty("--mc", COULEUR_MARATHON); marathon.style.setProperty("--mc-t", teinteLisible(COULEUR_MARATHON));
   ecran(entete("", accueil),
     h("div.centre", { style: { flex: 1, justifyContent: "safe center", gap: "12px", padding: "0 0 40px" } },
       titre,
@@ -763,9 +799,9 @@ async function solo(mode = "libre") {
   const kh = hauteurFenetre() >= 760 ? 50 : 40;
   const taille = () => Math.floor(Math.max(24, Math.min(80, Math.min(58, (hauteurFenetre() - 300 - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom())));
   let aide = null;
-  const sT = stat("Temps", "00:00"), sS = stat("Score", "0", "var(--mal)"), sE = stat("Essai", "1");
+  const sT = stat("Temps", "00:00"), sS = stat("Score", "0", "var(--mal-t)"), sE = stat("Essai", "1");
   sE.set("1", null, ` / ${essais}`);
-  const sTot = mode === "marathon" ? stat("Total", nombre(marathon.score), "var(--bien)") : null;
+  const sTot = mode === "marathon" ? stat("Total", nombre(marathon.score), "var(--bien-t)") : null;
   const g = grille(essais, mot.length, taille());
   const msg = h("div.msg", { style: { color: "var(--danger)", margin: "8px 0 4px", textAlign: "center" } });
   const kb = clavier(ajouter, effacer, valider, kh);
@@ -785,7 +821,7 @@ async function solo(mode = "libre") {
       b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - marathon.score + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
   }
   aide = fenetreAide();  // après ecran() : sinon le nettoyage de l'écran la supprimerait
-  const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); }, 1000);
+  const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
   nettoyageEcran.push(() => clearInterval(minuteur));
   sS.set(nombre(score(0)));
   if (mode === "mdj") reprendreMdj();
@@ -820,7 +856,9 @@ async function solo(mode = "libre") {
   function sauverMdj() { majConfig({ mdj_en_cours: { date: auj, lignes: S.lignes.map(([t]) => t), penalite: S.penalite, ecoule: Math.floor((Date.now() - S.debut) / 1000) } }); }
   // Mot du jour quitté avant d'avoir vu le mot : on retrouve ses essais, son score et son temps (jamais une grille vierge avec les indices en poche)
   function reprendreMdj() {
-    const sauve = lireConfig().mdj_en_cours || {};
+    const sauve = lireConfig().mdj_en_cours || {}, tps = lireConfig().mdj_temps || {};
+    const ecoule = Math.max(sauve.date === auj ? Number(sauve.ecoule) || 0 : 0, tps.date === auj ? Number(tps.ecoule) || 0 : 0);
+    if (ecoule) { S.debut = Date.now() - ecoule * 1000; sT.set(mmss(ecoule)); }  // même sans essai validé : le chrono ne repart pas de zéro
     if (sauve.date !== auj || !Array.isArray(sauve.lignes) || !sauve.lignes.length) return;
     for (const t of sauve.lignes.slice(0, essais - 1)) {
       if (typeof t !== "string" || t.length !== mot.length) continue;
@@ -830,7 +868,7 @@ async function solo(mode = "libre") {
       S.ligne++;
     }
     for (const ch of ALPHABET) kb.setCouleur(ch, S.statut[ch]);
-    S.tape = [mot[0]]; S.penalite = Number(sauve.penalite) || 0; S.debut = Date.now() - (Number(sauve.ecoule) || 0) * 1000;
+    S.tape = [mot[0]]; S.penalite = Number(sauve.penalite) || 0;
     sE.set(String(S.ligne + 1)); maj();
   }
   function fin(victoire) {
@@ -847,11 +885,11 @@ async function solo(mode = "libre") {
       }
       const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, { essais: conf.nb_essais, lmin: conf.nb_lettres_min, lmax: conf.nb_lettres_max, difficile: !!difficile });
       note = record && m.score ? "Nouveau record !" : `Record : ${nombre(Math.max(ancien, m.score))} pts`;
-      titreFin = "Marathon terminé"; stats = [["Mots trouvés", String(m.mots)], ["Score total", nombre(m.score), "var(--mal)"], ["Temps", mmss(m.temps)]];
+      titreFin = "Marathon terminé"; stats = [["Mots trouvés", String(m.mots)], ["Score total", nombre(m.score), "var(--mal-t)"], ["Temps", mmss(m.temps)]];
       partage = `SMOUT · Marathon · ${m.mots} mot${m.mots > 1 ? "s" : ""} · ${nombre(m.score)} pts` + (difficile ? " · difficile" : "") + `\n${D.url_web}`;
       rejouer = () => { marathon = null; solo("marathon"); }; marathon = null;
     } else {
-      if (mode === "mdj") { majConfig({ last_mdj: aujourdhui(), mdj_en_cours: null }); enregistrerResultatMdj(victoire); }
+      if (mode === "mdj") { majConfig({ last_mdj: aujourdhui(), mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire); }
       const essaisTxt = victoire ? `${nEssais} / ${essais}` : `– / ${essais}`;
       enregistrerPartie({ libre: "solo", mdj: "mdj" }[mode], victoire, nEssais, sc, mot);
       if (mode === "mdj") {
@@ -859,7 +897,7 @@ async function solo(mode = "libre") {
         partage = textePartage(t, S.historique, essaisTxt.replace(/ /g, ""), null, D.url_web);
       }
       titreFin = victoire ? (mode === "mdj" ? "Bravo, mot du jour trouvé !" : "Bravo, mot trouvé !") : "Perdu…";
-      stats = mode === "mdj" ? [["Temps", mmss(ec)], ["Essais", essaisTxt]] : [["Temps", mmss(ec)], ["Score", nombre(sc), "var(--mal)"], ["Essais", essaisTxt]];
+      stats = mode === "mdj" ? [["Temps", mmss(ec)], ["Essais", essaisTxt]] : [["Temps", mmss(ec)], ["Score", nombre(sc), "var(--mal-t)"], ["Essais", essaisTxt]];
       if (mode === "mdj") rejouer = null;
     }
     const tt = Math.max(26, Math.min(56, Math.floor((Math.min(window.innerWidth, 700) - 30) / mot.length) - 8));
@@ -1656,7 +1694,7 @@ async function ficheJoueur(uid) {
   else if (!moi && Compte.email()) { const b = bouton("Ajouter en ami", async () => { const e = await Amis.demander(uid);
       msg.style.color = e && !e.startsWith("✓") ? "var(--danger)" : "var(--succes)"; msg.textContent = e ? (e.startsWith("✓") ? e.slice(2) + " ✓" : e) : "Demande envoyée ✓"; b.remove(); }, { largeur: 180 }); btns.push(b); }
   o = superposition(h("div.fiche", {}, avatar(nom, 64, 3), h("div.titre", { style: { fontSize: "26px" } }, nom, flamme(Number((cm || {}).actuelle) || 0, ".grande")), h("div.t2", {}, depuis ? `Joueur depuis ${depuis}` : "Ancienneté inconnue"),
-    h("div.stats2", {}, stat("Mots du jour", String((cm || {}).trouves || 0), "#4CC9F0", 28), stat("Moyenne", typeof (cm || {}).moyenne === "number" ? cm.moyenne.toFixed(1).replace(".", ",") : "–", "var(--succes)", 28), stat("Record marathon", nombre((cr || {}).score || 0), "var(--mal)", 28)), msg,
+    h("div.stats2", {}, stat("Mots du jour", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), stat("Moyenne", typeof (cm || {}).moyenne === "number" ? cm.moyenne.toFixed(1).replace(".", ",") : "–", "var(--succes)", 28), stat("Record marathon", nombre((cr || {}).score || 0), "var(--mal-t)", 28)), msg,
     h("div.ligne", { style: { gap: "10px", justifyContent: "center" } }, btns)), 420);
   o.classList.add("fiche-joueur"); o.montrer();
 }
@@ -1815,14 +1853,14 @@ function salon() {
   const barre = barreHaut(() => { M.quitter(); multiAccueil(); });
   const titre = h("div.titre", { style: { fontSize: "34px" } }, "Salon"), statut = h("div.t2", { style: { fontSize: "15px", marginTop: "2px" } });
   const lblCode = h("div.caps", {}, "Code du salon");
-  const boite = h("div.code-boite", {}, h("div", {}, lblCode, h("div.chiffres", { style: { fontSize: "40px", color: "var(--mal)" } }, M.lobby)),
+  const boite = h("div.code-boite", {}, h("div", {}, lblCode, h("div.chiffres", { style: { fontSize: "40px", color: "var(--mal-t)" } }, M.lobby)),
     icone("copier", () => { navigator.clipboard?.writeText(M.lobby); lblCode.textContent = "Code copié ✓"; setTimeout(() => lblCode.textContent = "Code du salon", 1500); }, true, "Copier le code"));
   const slots = Array.from({ length: MAX_JOUEURS }, () => h("div.joueur"));
   const nbSpect = h("div.nb-spect.t2.cache");  // 9.1 : « 👁 x spectateurs » (non listés)
   let tInviter = null; const btnInviter = bouton("Inviter des amis", () => (tInviter = tInviter || panneauInviter()).ouvrir(), { variante: "secondaire", largeur: 190, hauteur: 44 });  // 9.2 (panneau créé au 1er clic, après ecran())
   btnInviter.classList.add("btn-inviter-amis");
   const cartes = {};
-  const gm = h("div.grille-modes", {}, MODES.map(([m, n, d]) => { const c = cartes[m] = choix(n, d, () => setMode(m)); c.classList.add("mode"); c.style.setProperty("--mc", COULEURS_MODES[m]); return c; }));
+  const gm = h("div.grille-modes", {}, MODES.map(([m, n, d]) => { const c = cartes[m] = choix(n, d, () => setMode(m)); c.classList.add("mode"); c.style.setProperty("--mc", COULEURS_MODES[m]); c.style.setProperty("--mc-t", teinteLisible(COULEURS_MODES[m])); c.style.setProperty("--mc-sur", surCouleur(COULEURS_MODES[m])); return c; }));
   // bandeau du mode choisi par l'hôte (vu par les autres joueurs)
   const bNom = h("div.n"), bRegle = h("div.r");
   const bandeau = h("div.bandeau-mode", {}, h("div.caps", {}, "Mode de jeu"), bNom, bRegle);
@@ -1847,7 +1885,7 @@ function salon() {
   function majModes() {
     for (const [m, c] of Object.entries(cartes)) c.sel(m === modeActif);
     const coul = COULEURS_MODES[modeActif] || COULEURS_MODES.CLASSIQUE;
-    panneauPartie.style.setProperty("--mc", coul);
+    panneauPartie.style.setProperty("--mc", coul); panneauPartie.style.setProperty("--mc-t", teinteLisible(coul));
     bNom.textContent = NOM_MODE[modeActif] || modeActif; bRegle.textContent = regle.textContent = REGLES_MODES[modeActif] || "";
     const rush = RUSHS.includes(modeActif);
     cRounds.classList.toggle("cache", rush); panneauPartie.classList.toggle("rush", rush);
@@ -1877,12 +1915,12 @@ function salon() {
     const cj = nom && /^#[0-9a-fA-F]{6}$/.test(couleur || "") ? couleur : couleurAvatar(i);
     slot.className = "joueur" + (nom ? " plein" : ""); slot.innerHTML = ""; slot.style.setProperty("--jc", cj); slot.style.boxShadow = nom ? `inset 0 0 0 2px ${cj}` : "";
     const avatar = (n, t, k) => { const e = window.avatar(n, t, k); e.style.background = cj; e.style.color = contraste(cj); return e; };
-    const lienAction = action ? h("button.lien.action-place", { style: { color: "var(--mal)", fontWeight: 600, fontSize: "14px", marginLeft: "auto" }, onclick: action[1] }, action[0]) : null;
-    if (!nom) { slot.append(h("div.avatar", { style: { width: "36px", height: "36px", background: "var(--vide)" } }), h("span.n", { style: { color: "var(--texte-absent)" } }, "Place libre"), lienAction || ""); return; }
+    const lienAction = action ? h("button.lien.action-place", { style: { color: "var(--mal-t)", fontWeight: 600, fontSize: "14px", marginLeft: "auto" }, onclick: action[1] }, action[0]) : null;
+    if (!nom) { slot.append(h("div.avatar", { style: { width: "36px", height: "36px", background: "var(--vide)" } }), h("span.n", { style: { color: "var(--texte-absent-t)" } }, "Place libre"), lienAction || ""); return; }
     if (lienAction && !hote && !donner && !deco) { slot.append(avatar(nom, 36, i), h("span.n", {}, capitaliser(nom) + (moi ? " (vous)" : "")), lienAction); return; }
     slot.append(...[avatar(nom, 36, i), h("span.n", {}, capitaliser(nom) + (moi ? " (vous)" : "")),
-      donner ? h("button.lien.r.donner-hote", { style: { color: "var(--mal)", fontWeight: 600, fontSize: "14px" }, onclick: donner }, "Donner l'hôte") :
-      deco ? h("span.r", { style: { color: "var(--danger)", fontWeight: 400 } }, "Déconnecté") : hote ? h("span.r.ligne", { style: { color: "var(--mal)", gap: "6px" }, html: `<svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round">${SVG.couronne}</svg>Hôte` }) : null].filter(Boolean));
+      donner ? h("button.lien.r.donner-hote", { style: { color: "var(--mal-t)", fontWeight: 600, fontSize: "14px" }, onclick: donner }, "Donner l'hôte") :
+      deco ? h("span.r", { style: { color: "var(--danger)", fontWeight: 400 } }, "Déconnecté") : hote ? h("span.r.ligne", { style: { color: "var(--mal-t)", gap: "6px" }, html: `<svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round">${SVG.couronne}</svg>Hôte` }) : null].filter(Boolean));
   }
   // l'hôte passe son rôle à un autre joueur du salon (après confirmation)
   async function donnerHote(pid, nom) {
@@ -2005,7 +2043,7 @@ async function partie() {
   const kh = hauteurFenetre() >= 760 ? 50 : 40, large = window.innerWidth > 900 || spect;
   let hautTel = null;  // téléphone : hauteur laissée à ma grille par les adversaires (en haut) et le clavier (en bas), mesurée par ajusterTel
   const tailleMoi = () => Math.floor(Math.max(large ? 24 : 18, Math.min(70, Math.min(58, (hautTel === null ? hauteurFenetre() - 250 - 3 * (kh + 8) : hautTel) / (conf.essais || 6) - (large ? 8 : 5), (large ? (Math.min(window.innerWidth - 330, 640) - 30) / Math.max(G.mot.length, 5) - 8 : (Math.min(window.innerWidth, 640) - 24) / Math.max(G.mot.length, 5) - 5)) * (lireConfig().user_zoom || 1))));
-  const info = h("div.milieu"), sM = stat("Manche", "1"), sT = stat("Temps", "00:00"), sS = stat("Score", nombre(M.score), "var(--mal)");
+  const info = h("div.milieu"), sM = stat("Manche", "1"), sT = stat("Temps", "00:00"), sS = stat("Score", nombre(M.score), "var(--mal-t)");
   const sCode = stat("Salon", M.lobby, "var(--texte2)");  // 9.1 : le code, pour le donner à quelqu'un qui veut regarder
   sM.set(String(G.round), null, ` / ${conf.rounds || 1}`);
   const zoneMoi = h("div", { style: { marginTop: "16px" } }); let gMoi = grille(conf.essais || 6, G.mot.length, tailleMoi()); zoneMoi.append(gMoi);
@@ -2027,7 +2065,7 @@ async function partie() {
     const g = grille(conf.essais || 6, longueur, G.tAdv || tAdv, true);
     if (!adv[pid]) {
       const f = !large ? [12, 12, 10] : denseAdv ? [14, 15, 12] : [17, 22, 14];
-      const nm = h("div.gras", { style: { fontSize: f[0] + "px" } }, nom), sc = h("div.chiffres", { style: { fontSize: f[1] + "px", color: "var(--mal)" } }, "0"), et = h("div.t2", { style: { fontSize: f[2] + "px" } }), mm = h("div.gras", { style: { fontSize: (denseAdv ? 12 : 14) + "px", color: "var(--mal)", marginTop: denseAdv ? "0" : "4px" } });
+      const nm = h("div.gras", { style: { fontSize: f[0] + "px" } }, nom), sc = h("div.chiffres", { style: { fontSize: f[1] + "px", color: "var(--mal-t)" } }, "0"), et = h("div.t2", { style: { fontSize: f[2] + "px" } }), mm = h("div.gras", { style: { fontSize: (denseAdv ? 12 : 14) + "px", color: "var(--mal-t)", marginTop: denseAdv ? "0" : "4px" } });
       const slot = h("div");
       const bloc = !large ? h("div.adv", {}, h("div.ligne", { style: { gap: "6px", alignItems: "baseline", justifyContent: "center" } }, nm, sc), slot, et, mm)  // téléphone : cadre compact
         : denseAdv ? h("div", { style: { display: "flex", flexDirection: "column", gap: "3px" } }, h("div.ligne", { style: { gap: "8px", alignItems: "baseline" } }, nm, sc), slot, et, mm)
@@ -2145,7 +2183,7 @@ async function partie() {
     if (moi) {
       gMoi.cases.flat().forEach(x => x.taille(t));
       advZone.prepend(h("div.adv.adv-moi", {}, h("div.ligne", { style: { gap: "6px", alignItems: "baseline", justifyContent: "center" } },
-        h("div.gras", { style: { fontSize: "12px" } }, capitaliser(pseudo()) + " (toi)"), (G.scMoi = h("div.chiffres", { style: { fontSize: "12px", color: "var(--mal)" } }, nombre(M.score)))), gMoi));
+        h("div.gras", { style: { fontSize: "12px" } }, capitaliser(pseudo()) + " (toi)"), (G.scMoi = h("div.chiffres", { style: { fontSize: "12px", color: "var(--mal-t)" } }, nombre(M.score)))), gMoi));
     }
   }
   function maj() {
@@ -2630,7 +2668,7 @@ async function partie() {
           t += elim.length ? `\nÉliminé${elim.length > 1 ? "s" : ""} : ${elim.map(x => capitaliser((p[x] || {}).name || "?")).join(", ")}` : "\nPersonne n'est éliminé";
           derniere = derniere || vivants.length <= 1;
         }
-        msg.textContent = t; msg.style.color = "var(--mal)";
+        msg.textContent = t; msg.style.color = "var(--mal-t)";
         if (M.estHote && suivant.classList.contains("cache")) { suivant.textContent = derniere ? "Voir les résultats" : "Manche suivante"; suivant.classList.remove("cache"); }
       } else { msg.textContent = (G.elimine ? "Tu es éliminé : tu regardes la fin de la partie\n" : "") + `En attente des autres joueurs (${fc}/${actifs.length})`; msg.style.color = "var(--texte2)"; }
     }
@@ -2680,7 +2718,7 @@ async function resultats() {
   const icoHote = pid => h("span.ico-hote", { "data-pid": pid }, pid === s.host_id ? "(hôte)" : "");
   const hauteurs = [150, 110, 84];  // indexées par le rang : ex aequo = même marche
   const podium = h("div.podium", {}, ordre.map(k => { const [pid, v] = classement[k]; const premier = rang[pid] === 0;
-    return h("div.centre", {}, premier ? h("div", { style: { color: "var(--mal)" }, html: `<svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:round">${SVG.couronne}</svg>` }) : null,
+    return h("div.centre", {}, premier ? h("div", { style: { color: "var(--mal-t)" }, html: `<svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:round">${SVG.couronne}</svg>` }) : null,
       h("div.gras.nom-podium", { style: { fontSize: "17px", margin: "6px 0 12px" } }, capitaliser(v.name), icoHote(pid)),
       h("div.marche", { style: { height: hauteurs[rang[pid]] + "px", background: premier ? "var(--mal)" : "var(--tuile)", color: premier ? "var(--sur-mal)" : "var(--texte)" } }, h("div.rang", {}, String(rang[pid] + 1)), h("div.gras", { style: { fontSize: "16px" } }, `${nombre(v.score || 0)} pt${(v.score || 0) > 1 ? "s" : ""}`))); }));
   const tab = h("div.tableau", {}, h("div.r.h", {}, h("span", { style: { width: "62px" } }, "#"), h("span", {}, "Joueur"), h("span.p", {}, "Points")),

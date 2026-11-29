@@ -11,7 +11,7 @@ def _appel_tk_sur(self, *args):
     return _appel_tk(self, *args)
 tk.CallWrapper.__call__ = _appel_tk_sur
 
-VERSION_APP = "9.21"
+VERSION_APP = "9.22"
 URL_WEB = "https://vicovert.github.io/SMOUT/"
 
 def mot_graine(liste_triee, graine, index=0):
@@ -47,8 +47,38 @@ def luminance(h):
     except Exception:
         return 0
 
+def luminance_rel(h):
+    """Luminance WCAG d'une couleur (9.22)."""
+    def f(v):
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = hex_rgb(h)
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+def rapport(a, b):
+    """Rapport de contraste WCAG entre deux couleurs : de 1 (identiques) à 21."""
+    x, y = luminance_rel(a), luminance_rel(b)
+    return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+
 def contraste(h, clair="#ffffff", fonce="#16130a"):
-    return fonce if luminance(h) > 0.6 else clair
+    """9.22 : la couleur de texte (claire ou foncée) qui se détache le mieux de ce fond (identique à contraste du site)."""
+    return fonce if rapport(h, fonce) > rapport(h, clair) else clair
+
+def lisible(c, fonds, mini=5):
+    """9.22 : la couleur (même teinte) assombrie ou éclaircie juste ce qu'il faut pour se lire sur tous ces fonds (identique à lisible du site)."""
+    def bon(x): return all(rapport(x, f) >= mini for f in fonds)
+    if bon(c): return c
+    h, l, s = colorsys.rgb_to_hls(*[v / 255 for v in hex_rgb(c)]); meilleur, ecart = None, 9
+    for sens in (1, -1):
+        ll = l
+        for _ in range(50):
+            ll = max(0, min(1, ll + sens * 0.02)); x = rgb_hex([v * 255 for v in colorsys.hls_to_rgb(h, ll, s)])
+            if bon(x):
+                if abs(ll - l) < ecart: ecart, meilleur = abs(ll - l), x
+                break
+            if ll <= 0 or ll >= 1: break
+    if meilleur: return meilleur
+    return "#000000" if sum(luminance_rel(f) for f in fonds) / len(fonds) > 0.3 else "#ffffff"
 
 def eclaircir(h, f):
     """f > 1 éclaircit, f < 1 assombrit (en gardant la teinte)."""
@@ -145,6 +175,20 @@ def calculer_palette(t):
     p["survol"] = melanger(p["panneau"], texte, 0.06)
     p["sombre"] = sombre
     p["valider"] = couleur_valider(p); p["sur_valider"] = contraste(p["valider"])
+    # 9.22 : variantes « texte » des couleurs du thème (même teinte, juste assez sombre ou claire pour se lire sur le fond, les panneaux et les tuiles)
+    fonds = [p["fond"], p["panneau"], p["tuile"]]
+    p["texte2"] = lisible(p["texte2"], fonds, 4.5)
+    p["mal_t"] = lisible(p["mal"], fonds); p["bien_t"] = lisible(p["bien"], fonds); p["accent_t"] = lisible(p["accent"], fonds); p["bleu_t"] = lisible("#4CC9F0", fonds)
+    p["texte_absent_t"] = lisible(p["texte_absent"], fonds, 3)
+    p["texte_absent"] = lisible(p["texte_absent"], [p["absent"], p["vide"]], 3.2)  # lettre d'une tuile « absent » ou « vide » lisible sur sa tuile
+    p["texte"] = lisible(p["texte"], fonds, 4.5); p["danger"] = lisible(p["danger"], fonds, 5.5); p["succes"] = lisible(p["succes"], fonds, 5.5)
+    # carte principale : dégradé de « bien » vers un mélange bien / mal, resserré jusqu'à ce que le texte s'y lise partout
+    cl, fo = "#ffffff", "#16130a"; fin, claire = p["bien"], True
+    for k in range(9, -1, -1):
+        fin = melanger(p["bien"], p["mal"], k * 0.05); rc = min(rapport(p["bien"], cl), rapport(fin, cl)); rf = min(rapport(p["bien"], fo), rapport(fin, fo))
+        claire = rc >= rf
+        if max(rc, rf) >= 4.5: break
+    p["hero_fin"] = fin; p["sur_hero"] = cl if claire else fo
     return p
 
 
@@ -187,8 +231,16 @@ def fond_parent(w):
     try: return w["bg"]
     except Exception: return P.get("fond", "#0B1226")
 
+def teinte(c, fonds=None, mini=4.5):
+    """9.22 : une couleur de texte (accent, mode de jeu…) lisible sur ces fonds (par défaut fond, panneau, tuile) : même teinte, juste assez sombre ou claire."""
+    try:
+        if not (isinstance(c, str) and len(c) == 7 and c[0] == "#"): return c
+        return lisible(c, [f for f in (fonds or [P["fond"], P["panneau"], P["tuile"]]) if isinstance(f, str) and len(f) == 7], mini)
+    except Exception: return c
+
 def etiquette(parent, texte, role="texte", taille=15, couleur=None, gras=None, **kw):
-    return tk.Label(parent, text=texte, font=police(role, taille, gras), fg=couleur or P["texte"], bg=fond_parent(parent), **kw)
+    bg = fond_parent(parent)
+    return tk.Label(parent, text=texte, font=police(role, taille, gras), fg=teinte(couleur, [bg]) if couleur else P["texte"], bg=bg, **kw)
 
 # ---------------------------------------------------------------- composants
 class Tuile(tk.Canvas):
@@ -273,7 +325,7 @@ class Bouton(tk.Canvas):
         acc = self.couleur or P["accent"]
         v = self.variante
         if v == "principal": fill, out, fg = acc, "", contraste(acc)
-        elif v == "secondaire": fill, out, fg = P["fond"] if fond_parent(self) == P["fond"] else fond_parent(self), acc, acc
+        elif v == "secondaire": fill, out, fg = P["fond"] if fond_parent(self) == P["fond"] else fond_parent(self), acc, teinte(acc, [fond_parent(self)])
         elif v == "tuile": fill, out, fg = P["tuile"], "", P["texte"]
         else: fill, out, fg = fond_parent(self), P["bordure"], P["texte"]
         if self.survol and self.actif:
@@ -515,8 +567,8 @@ class Avatar(tk.Canvas):
             w = tkfont.Font(font=f).measure(txt) + (32 if img else 18); h = 20
             x2, y2 = t + self.marge[0] - 1, t + self.marge[1] - 1; x1, y1 = x2 - w, y2 - h
             arrondi(self, x1, y1, x2, y2, h / 2, fill=P["panneau"], outline=P["mal"], width=1.5)
-            if img: self.create_image(x1 + 7, (y1 + y2) / 2, image=img, anchor="w"); self.create_text(x2 - 7, (y1 + y2) / 2, text=txt, font=f, fill=P["mal"], anchor="e")
-            else: self.create_text((x1 + x2) / 2, (y1 + y2) / 2, text="🔥 " + txt, font=f, fill=P["mal"])
+            if img: self.create_image(x1 + 7, (y1 + y2) / 2, image=img, anchor="w"); self.create_text(x2 - 7, (y1 + y2) / 2, text=txt, font=f, fill=teinte(P["mal"], [P["panneau"]], 5), anchor="e")
+            else: self.create_text((x1 + x2) / 2, (y1 + y2) / 2, text="🔥 " + txt, font=f, fill=teinte(P["mal"], [P["panneau"]], 5))
 
 
 class Logo(tk.Canvas):
@@ -588,7 +640,7 @@ class CarteChoix(tk.Canvas):
         self.delete("all")
         sel, mc = self.selection, self.couleur
         fill = (mc or P["mal"]) if sel else fond_parent(self); out = "" if sel else P["bordure"]
-        fg1 = (contraste(mc) if mc else P["sur_mal"]) if sel else (mc or P["texte"]); fg2 = melanger(fg1, fill, 0.2) if sel else P["texte2"]
+        fg1 = (contraste(mc) if mc else P["sur_mal"]) if sel else teinte(mc, [fond_parent(self)]) if mc else P["texte"]; fg2 = melanger(fg1, fill, 0.2) if sel else P["texte2"]
         if not self.actif and not sel: fg1 = melanger(fg1, fill, 0.35)
         arrondi(self, 1, 1, self.l - 1, self.h - 1, 12, fill=fill, outline=out, width=1.2 if out else 0)
         if mc and not sel: arrondi(self, 5, 10, 9, self.h - 10, 2, fill=mc, outline="")  # liseré de couleur du mode

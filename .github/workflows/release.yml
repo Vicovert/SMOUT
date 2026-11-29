@@ -25,6 +25,10 @@ jobs:
           - { nom: base-pc, groupe: base-pc }
           - { nom: base-web, groupe: base-web }
           - { nom: parcours, groupe: parcours }
+          - { nom: themes-1, groupe: themes, themes_part: '0/4' }
+          - { nom: themes-2, groupe: themes, themes_part: '1/4' }
+          - { nom: themes-3, groupe: themes, themes_part: '2/4' }
+          - { nom: themes-4, groupe: themes, themes_part: '3/4' }
           - { nom: parties-1, tranche: '0' }
           - { nom: parties-2, tranche: '1' }
           - { nom: parties-3, tranche: '2' }
@@ -52,6 +56,7 @@ jobs:
           GROUPE: ${{ matrix.groupe }}
           TRANCHE: ${{ matrix.tranche }}
           NB_TRANCHES: '6'
+          THEMES_PART: ${{ matrix.themes_part }}
         run: tests/lancer_tests.sh || (mkdir -p /tmp/essai1 && cp -r /tmp/t*.txt /tmp/sc /tmp/fb_refus.log /tmp/essai1/ 2>/dev/null; echo "Nouvel essai…" && tests/lancer_tests.sh)
       - name: Journaux en cas d'échec
         if: failure()

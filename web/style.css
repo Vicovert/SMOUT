@@ -43,7 +43,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .btn { border: 0; cursor: pointer; border-radius: 12px; height: 46px; padding: 0 22px; font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; justify-content: center;
        background: var(--accent); color: var(--sur-accent); transition: filter .12s, background .12s; white-space: nowrap; }
 .btn:hover { filter: brightness(1.1); }
-.btn.secondaire { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.btn.secondaire { background: transparent; color: var(--accent-t); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .btn.discret { background: transparent; color: var(--texte); box-shadow: inset 0 0 0 1.5px var(--bordure); }
 .btn.discret:hover, .btn.secondaire:hover { filter: none; background: color-mix(in srgb, var(--texte) 7%, transparent); }
 .btn.tuile-b { background: var(--tuile); color: var(--texte); }
@@ -73,13 +73,13 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .carte-menu.multi { background: var(--mal); color: var(--sur-mal); }
 .carte-menu.mdj { background: #4CC9F0; color: #14182A; }  /* couleur propre au Mot du jour (même que COULEUR_MDJ de main.py) */
 .carte-menu.solo:hover, .carte-menu.multi:hover, .carte-menu.mdj:hover { filter: brightness(1.08); }
-.carte-menu.solo .chevron, .carte-menu.multi .chevron, .carte-menu.mdj .chevron { color: inherit; opacity: .7; }
+.carte-menu.solo .chevron, .carte-menu.multi .chevron, .carte-menu.mdj .chevron { color: inherit; opacity: .85; }
 .carte-menu.solo .s, .carte-menu.multi .s, .carte-menu.mdj .s, .carte-menu.mdj .d { color: inherit; opacity: .8; }
 /* Menu Solo */
 .titre-solo { gap: 8px; margin-bottom: 4px; }
 .carte-menu .ico { width: 56px; height: 56px; border-radius: 16px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; flex: none; margin-right: 20px; }
 .carte-menu .ico svg { width: 30px; height: 30px; }
-.carte-menu.hero { height: 170px; padding: 0 34px; background: linear-gradient(135deg, var(--bien), color-mix(in srgb, var(--bien) 55%, var(--mal))); color: var(--sur-bien); }
+.carte-menu.hero { height: 170px; padding: 0 34px; background: linear-gradient(135deg, var(--bien), var(--hero-fin)); color: var(--sur-hero); }
 .carte-menu.hero .ico { width: 88px; height: 88px; border-radius: 50%; margin-right: 26px; }
 .carte-menu.hero .ico svg { width: 48px; height: 48px; }
 .carte-menu.hero .t { font-size: 38px; }
@@ -94,7 +94,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .menu-ligne.petites .carte-menu { height: 96px; padding: 0 22px; }
 .carte-menu .t { font-family: var(--f-titre); font-size: 26px; font-weight: 700; }
 .carte-menu .s { color: var(--texte2); font-size: 16px; margin-top: 4px; }
-.carte-menu .d { margin-left: auto; color: var(--mal); font-weight: 600; }
+.carte-menu .d { margin-left: auto; color: var(--mal-t); font-weight: 600; }
 .chevron { margin-left: auto; color: var(--texte2); }
 .avatar { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; color: #16130a; flex: none; }
 .logo { display: flex; gap: 14px; }
@@ -173,7 +173,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .tableau .r:last-child { border-bottom: 0; }
 .tableau .r.h { height: 40px; font-size: 12px; color: var(--texte2); letter-spacing: .12em; text-transform: uppercase; }
 .tableau .r.moi { background: var(--tuile); }
-.tableau .r .p { margin-left: auto; color: var(--mal); }
+.tableau .r .p { margin-left: auto; color: var(--mal-t); }
 .tableau .r.h .p { color: var(--texte2); }
 
 .podium { display: flex; align-items: flex-end; gap: 16px; justify-content: center; }
@@ -234,9 +234,9 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .grille-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, 22%), 1fr)); gap: 8px; }
 .choix.mode { position: relative; padding: 11px 12px 11px 18px; overflow: hidden; }
 .choix.mode::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--mc); }
-.choix.mode .t { color: var(--mc); font-size: 16px; }
-.choix.mode.sel { background: var(--mc); color: #14182a; }
-.choix.mode.sel .t, .choix.mode.sel .d { color: #14182a; }
+.choix.mode .t { color: var(--mc-t, var(--mc)); font-size: 16px; }
+.choix.mode.sel { background: var(--mc); color: var(--mc-sur, #14182a); }
+.choix.mode.sel .t, .choix.mode.sel .d { color: var(--mc-sur, #14182a); }
 .choix.mode.sel::before { background: rgba(0,0,0,.18); }
 .bandeau-mode { background: var(--mc); color: #14182a; border-radius: 14px; padding: 16px 18px; }
 .bandeau-mode .caps { color: rgba(20,24,42,.65); }
@@ -263,7 +263,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .choix { position: relative; }
 .choix .ico { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); display: inline-flex; }
 .choix .ico svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.choix.mode:not(.sel) .ico { color: var(--mc); }
+.choix.mode:not(.sel) .ico { color: var(--mc-t, var(--mc)); }
 .action { min-height: 170px; }
 
 /* salon épuré : curseurs, pastilles de modes */
@@ -281,7 +281,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .curseur .duo .piste { position: absolute; left: 11px; right: 11px; top: 50%; height: 8px; margin-top: -4px; border-radius: 4px; background: var(--tuile); }
 .curseur .duo .rempli { position: absolute; top: 0; bottom: 0; left: var(--pa, 0%); right: calc(100% - var(--pb, 100%)); background: var(--pc); border-radius: 4px; }
 .curseur .duo input { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
-.salon-partie .regle { color: var(--mc); font-weight: 600; font-size: 14px; margin: 4px 0 14px; }
+.salon-partie .regle { color: var(--mc-t, var(--mc)); font-weight: 600; font-size: 14px; margin: 4px 0 14px; }
 .grille-modes .choix.mode { padding: 11px 12px 11px 18px; }
 .grille-modes .choix .d:empty { display: none; }
 .choix.mode .t { font-size: 15px; }
@@ -319,7 +319,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .tuile-reglage .v { font-family: var(--f-chiffres); font-weight: 700; font-size: 24px; min-width: 2ch; text-align: center; white-space: nowrap; }
 .tuile-reglage .a { color: var(--texte2); }
 .tuile-reglage .pas { width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; flex: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-  background: color-mix(in srgb, var(--mc, var(--mal)) 20%, transparent); color: var(--mc, var(--mal)); }
+  background: color-mix(in srgb, var(--mc, var(--mal)) 20%, transparent); color: var(--mc-t, var(--mc, var(--mal-t))); }
 .tuile-reglage .pas:hover:not(:disabled) { background: color-mix(in srgb, var(--mc, var(--mal)) 40%, transparent); }
 .tuile-reglage .pas:disabled { opacity: .35; cursor: default; }
 .tuile-reglage .pas svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2.4; fill: none; stroke-linecap: round; }
@@ -356,7 +356,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 
 /* 9.0 : bouton de l'hôte « Lobby » (retour de tous au salon) en haut à gauche (partie et fin de partie) */
 .entete .gauche { gap: 8px; flex: none; }
-.btn-salon { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; border-radius: 18px; border: 1.5px solid var(--mal); background: transparent; color: var(--mal); font-family: var(--f-texte); font-weight: 700; font-size: 14px; cursor: pointer; white-space: nowrap; flex: none; }
+.btn-salon { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; border-radius: 18px; border: 1.5px solid var(--mal); background: transparent; color: var(--mal-t); font-family: var(--f-texte); font-weight: 700; font-size: 14px; cursor: pointer; white-space: nowrap; flex: none; }
 .btn-salon:hover { background: var(--mal); color: var(--sur-mal); }
 .btn-salon .ico { display: inline-flex; }
 .btn-salon svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -378,7 +378,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .recap-piege .qui .fl { color: var(--texte2); }
 .recap-piege .mot { display: flex; gap: 3px; }
 .recap-piege .res { font-weight: 700; white-space: nowrap; display: flex; align-items: baseline; gap: 8px; }
-.recap-piege .res.ok { color: var(--bien); }
+.recap-piege .res.ok { color: var(--bien-t); }
 .recap-piege .res.ko { color: var(--texte2); }
 .recap-piege .res .auto { font-size: 11px; font-weight: 400; color: var(--texte2); }
 @media (max-width: 560px) {
@@ -393,7 +393,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 /* 9.1 : fenêtres maison, spectateurs, demandes pour regarder une partie en cours */
 .dialogue .titre { line-height: 1.15; }
 .cloche { position: relative; }
-.cloche.active { color: var(--mal); }
+.cloche.active { color: var(--mal-t); }
 .cloche .badge { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; border-radius: 9px; background: var(--danger); color: #fff; font: 700 11px var(--f-texte); display: flex; align-items: center; justify-content: center; padding: 0 4px; }
 .tiroir { position: fixed; top: 0; right: 0; bottom: 0; width: min(340px, 86vw); background: var(--panneau); border-left: 1px solid var(--bordure); box-shadow: -12px 0 30px rgba(0,0,0,.35); padding: 18px 16px; z-index: 50; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 .tiroir .tete-tiroir { display: flex; justify-content: space-between; align-items: center; font: 700 18px var(--f-texte); }
@@ -413,7 +413,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .ami .act { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
 .ami .btn { height: 36px; font-size: 14px; }
 .code-ami { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 14px; border: 1.5px dashed var(--mal); }
-.code-ami .c { font-family: var(--f-chiffres); font-size: 30px; color: var(--mal); letter-spacing: .12em; }
+.code-ami .c { font-family: var(--f-chiffres); font-size: 30px; color: var(--mal-t); letter-spacing: .12em; }
 .sect { margin: 22px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--texte2); }
 .bandeau-inv { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 20px)); z-index: 60; background: var(--panneau); border: 1.5px solid var(--mal); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4); padding: 12px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .bandeau-inv .txt { flex: 1; min-width: 160px; font-size: 15px; } .bandeau-inv .btn { height: 38px; font-size: 14px; }
@@ -428,17 +428,17 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .cl-l:hover { background: var(--tuile); }
 .cl-l .r { width: 22px; font-family: var(--f-chiffres); color: var(--texte2); text-align: right; flex: none; }
 .cl-l .n { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cl-l .v { font-family: var(--f-chiffres); font-weight: 700; color: var(--mal); }
+.cl-l .v { font-family: var(--f-chiffres); font-weight: 700; color: var(--mal-t); }
 .cl-l.moi { background: var(--tuile); box-shadow: inset 3px 0 0 var(--mal); position: sticky; top: 0; bottom: 0; z-index: 1; }
 .cl-corps { max-height: calc(5 * 34px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }  /* 9.8 : 5 lignes visibles, le reste en défilant */
-.cl-l.top1 .r { color: var(--mal); }
+.cl-l.top1 .r { color: var(--mal-t); }
 .cl-l svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
 .cl-sep { text-align: center; color: var(--texte2); font-size: 12px; line-height: 10px; }
 .classement-mdj { width: 420px; }  /* 9.6 : colonnes série max / aujourd'hui */
 .cl-tete { display: flex; gap: 10px; padding: 0 8px 4px; font-size: 11px; color: var(--texte2); font-weight: 600; white-space: nowrap; } .cl-tete .n { flex: 1; }
 .cl-c1 { width: 62px; text-align: right; flex: none; } .cl-cm { width: 70px; text-align: right; flex: none; } .cl-c2 { width: 84px; text-align: right; flex: none; }
 .puce { display: inline-block; font-family: var(--f-chiffres); font-weight: 700; font-size: 13px; border-radius: 999px; padding: 3px 9px; text-align: center; white-space: nowrap; }
-.p-serie, .p-moyen { background: color-mix(in srgb, var(--mal) 16%, transparent); color: var(--mal); }
+.p-serie, .p-moyen { background: color-mix(in srgb, var(--mal) 16%, transparent); color: var(--mal-t); }
 .p-ok { background: color-mix(in srgb, var(--succes) 18%, transparent); color: var(--succes); } .p-rate { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); } .p-pas { background: var(--tuile); color: var(--texte2); font-weight: 400; }
 .cl-note { font-size: 12px; color: var(--texte2); margin-top: 8px; min-height: 14px; }
 .page.avec-cl { position: relative; }
@@ -472,13 +472,13 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .classement-mdj .det { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 760px) { .classement-mdj .cl-tete { white-space: normal; align-items: flex-end; line-height: 1.15; font-size: 10.5px; } }
 /* 9.12 : série 🔥 en petite pastille à droite du pseudo ; « Mots » en pastille bleue (couleur du Mot du jour) */
-.flamme { display: inline-flex; align-items: center; font-family: var(--f-chiffres); font-weight: 700; font-size: 12px; color: var(--mal); background: color-mix(in srgb, var(--mal) 16%, transparent); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+.flamme { display: inline-flex; align-items: center; font-family: var(--f-chiffres); font-weight: 700; font-size: 12px; color: var(--mal-t); background: color-mix(in srgb, var(--mal) 16%, transparent); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
 .flamme.zero { color: var(--texte2); background: var(--tuile); font-weight: 600; }
 .flamme.grande { font-size: 16px; padding: 2px 10px; margin-left: 8px; vertical-align: 4px; }
 
 .avatar-accueil { position: relative; }
 .flamme.sur-avatar { position: absolute; right: -12px; bottom: -8px; margin: 0; background: var(--panneau); border: 1.5px solid var(--mal); padding: 0 6px; pointer-events: none; }
-.p-mots { background: color-mix(in srgb, #4CC9F0 20%, transparent); color: #4CC9F0; }
+.p-mots { background: color-mix(in srgb, #4CC9F0 20%, transparent); color: var(--bleu-t); }
 /* 9.13 : panneau sur le côté (profil + amis), ouvert par l'avatar ; pastille rouge des demandes d'amis sur l'avatar */
 .bouton-amis { position: relative; }
 .bouton-amis .badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--danger); color: #fff; font: 700 11px var(--f-texte); display: flex; align-items: center; justify-content: center; padding: 0 4px; pointer-events: none; }

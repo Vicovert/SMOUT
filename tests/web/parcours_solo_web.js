@@ -68,6 +68,16 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(C, () => accueil()); await ev(C, async m => { await Compte.connecter(m, "secret1"); }, mel); await sleep(1500);
   ok("C se connecte au compte qui a déjà joué : mot du jour déjà joué, essais en cours effacés", await dejaJoue(C));
   s = await stats(C); ok("C : pas de partie en plus après la connexion", s.parties === 1 && s.vic === 1, JSON.stringify(s));
+  // --- 4b. appareil D (neuf, déconnecté) : quitter le mot du jour puis revenir ne remet pas le chrono à zéro (même sans essai validé, même après un rechargement)
+  const D = await joueur("DAVID");
+  const chrono = p => ev(p, () => { const t = [...document.querySelectorAll(".stat")].find(x => /Temps/i.test(x.textContent)); const [m, s] = t.querySelector(".v").textContent.split(":").map(Number); return m * 60 + s; });
+  await ev(D, () => { solo("mdj"); }); await attendre(D, () => !!document.querySelector(".clavier"), 10000); await sleep(4200);
+  const c1 = await chrono(D); ok("D : le chrono du mot du jour tourne", c1 >= 3, c1);
+  await ev(D, () => accueil()); await sleep(1500); await ev(D, () => { solo("mdj"); }); await attendre(D, () => !!document.querySelector(".clavier"), 10000); await sleep(600);
+  const c2 = await chrono(D); ok("D : quitté sans essai puis revenu : le chrono reprend (pas 00:00)", c2 >= c1, JSON.stringify([c1, c2]));
+  const fx = await motValide(D, 7); await taper(D, fx.slice(1)); await sleep(2200); const c3 = await chrono(D);
+  await D.reload({ waitUntil: "networkidle0" }); await ev(D, () => FB.jeton()); await ev(D, () => { solo("mdj"); }); await attendre(D, () => !!document.querySelector(".clavier"), 10000); await sleep(600);
+  const c4 = await chrono(D); ok("D : page rechargée en cours de mot du jour : le chrono reprend (pas 00:00)", c4 >= c3 && c4 > 0, JSON.stringify([c3, c4]));
   // --- 5. marathon : une partie, une seule entrée dans les statistiques et le classement
   await ev(A, () => { solo("marathon"); }); await attendre(A, () => !!document.querySelector(".clavier"), 10000); await sleep(400);
   const ess = await ev(A, () => configSolo().nb_essais);
