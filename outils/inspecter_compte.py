@@ -1,0 +1,35 @@
+"""Lecture seule : affiche les données de classement et de statistiques d'un joueur (par pseudo), depuis GitHub Actions, pour préparer une correction.
+La clé du compte de service est dans le secret GitHub FIREBASE_SA : jamais dans le dépôt ni dans une conversation.
+Usage : FIREBASE_SA='{...}' python outils/inspecter_compte.py PSEUDO"""
+import json, os, sys
+import requests
+from google.oauth2 import service_account
+from google.auth.transport.requests import Request
+
+BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app/v7"
+cle = os.environ.get("FIREBASE_SA", "").strip()
+if not cle: sys.exit("Secret FIREBASE_SA absent.")
+pseudo = (sys.argv[1] if len(sys.argv) > 1 else "").strip().upper()
+if not pseudo: sys.exit("Usage : inspecter_compte.py PSEUDO")
+cred = service_account.Credentials.from_service_account_info(json.loads(cle), scopes=[
+    "https://www.googleapis.com/auth/firebase.database", "https://www.googleapis.com/auth/userinfo.email"])
+cred.refresh(Request()); h = {"Authorization": f"Bearer {cred.token}"}
+def lire(chemin):
+    r = requests.get(f"{BASE}/{chemin}.json", headers=h, timeout=30)
+    if r.status_code != 200: sys.exit(f"Lecture {chemin} : {r.status_code} {r.text[:200]}")
+    return r.json()
+cl = lire("classements/mdj") or {}
+trouves = {u: v for u, v in cl.items() if isinstance(v, dict) and str(v.get("pseudo", "")).upper() == pseudo}
+print(f"Classement mot du jour : {len(trouves)} entrée(s) au pseudo {pseudo}")
+for u, v in trouves.items():
+    print(f"- uid {u[:6]}… : {json.dumps(v, ensure_ascii=False)}")
+    compte = lire(f"comptes/{u}") or {}
+    print("  compte : maj =", compte.get("maj"), "| données présentes :", bool(compte.get("donnees")))
+    try: d = json.loads(compte.get("donnees") or "{}")
+    except Exception: d = {}
+    st = d.get("stats") or {}; mdj = st.get("mdj") or {}
+    print("  stats mot du jour :", json.dumps({k: mdj.get(k) for k in ("parties", "victoires", "repartition", "serie", "meilleure_serie", "temps_total", "temps_nb")}, ensure_ascii=False))
+    print("  config :", json.dumps({k: d.get(k) for k in ("last_mdj", "mdj_serie", "mdj_dernier_gagne")}, ensure_ascii=False))
+    print("  historique mot du jour (du plus récent au plus ancien) :")
+    for x in (st.get("historique") or []):
+        if x.get("g") == "mdj": print("   ", x.get("d"), "gagné" if x.get("v") else "perdu", "en", x.get("e"), "essai(s)")

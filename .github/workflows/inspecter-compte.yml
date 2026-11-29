@@ -1,0 +1,23 @@
+# Lecture seule des données d'un joueur (classement et statistiques du mot du jour), à la demande, pour préparer une correction.
+# Clé du compte de service : secret FIREBASE_SA. Rien n'est écrit.
+name: Inspecter un compte
+on:
+  workflow_dispatch:
+    inputs:
+      pseudo:
+        description: Pseudo du joueur
+        required: true
+jobs:
+  inspecter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install google-auth requests
+      - name: Lire
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          PSEUDO: ${{ github.event.inputs.pseudo }}
+        run: python outils/inspecter_compte.py "$PSEUDO"
