@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 28/11/2026**
 
 ## En ligne
-- Version : **9.19** (release Windows seule `SMOUT.9.19.exe`, 28/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour). Élimination : les éliminés ne le restent plus dans les parties suivantes ; téléphone : la partie multi se remet à jour au retour sur la page. 9.17 : mot du jour joué avant de se connecter. (Pas de release 9.18 : incluse dans la 9.19.)
+- Version : **9.20** (release Windows seule `SMOUT.9.20.exe`, 29/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour). Anti-triche à la reprise d'une partie (essais, manche gagnée et mot en cours conservés) ; téléphone : ta grille reste visible en fin de manche. 9.19 : éliminés et retour sur la page (téléphone). En attente : vue spectateur omnisciente + fin de manche anticipée en Élimination (branche `claude/awesome-cerf-cfp96h`), test « parcours ».
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
