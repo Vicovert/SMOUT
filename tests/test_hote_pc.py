@@ -71,6 +71,8 @@ ok("l'hôte rendu par BOB : ALICE a de nouveau la main", attendre(lambda: m.is_h
 pump(1); lob.lancer(); pump(3)
 J = m.frames["PageJeu"]
 ok("9.0 : l'hôte voit « Lobby » en haut à gauche, à côté de la flèche", attendre(lambda: J.btn_salon.winfo_ismapped(), 8) and J.btn_salon.texte == "Lobby" and J.btn_salon.winfo_rootx() < J.winfo_rootx() + J.winfo_width() / 2)
+J.tape = list(J.mot); J.valider(); pump(1.5)
+ok("9.20 : ALICE trouve le mot : 1 point", J.fini_local and m.current_score == 1, m.current_score)
 J.quitter_jeu(); pump(0.5)
 ok("retour en partie : fenêtre « Quitter la partie ? »", J.fen_quitter.winfo_ismapped())
 J.fen_quitter.cacher(); J.mettre_en_pause(); pump(1.5)
@@ -80,6 +82,9 @@ acc = m.frames["PageAccueil"]
 ok("en pause : « Reprendre » proposé sur l'accueil du multijoueur", bool(acc.zone_reprise.winfo_children()))
 acc.reprendre(design.lire_config()["partie_en_cours"]); pump(3)
 ok("« Reprendre » ramène dans la partie en cours", m.lobby_code == code and J.active_sync)
+ok("9.20 : reprise : la manche reste gagnée, le mot ne repart pas à zéro", J.fini_local and "".join(c.cget("text") for c in J.labels_moi[0]) == J.mot, "".join(c.cget("text") for c in J.labels_moi[0]))
+J.tape = list(J.mot); J.valider(); pump(1)
+ok("9.20 : reprise : impossible de regagner le point", m.current_score == 1 and db()["v7"]["lobbies"][code]["players"][moi]["score"] == 1, m.current_score)
 k0 = int(J.clavier.canvas["A"]["height"]); J.adjust_zoom(0.2); pump(0.3); k1 = int(J.clavier.canvas["A"]["height"]); J.adjust_zoom(-0.2); pump(0.3)
 ok("en partie : « + » agrandit aussi le clavier", k1 > k0 and int(J.clavier.canvas["A"]["height"]) == k0, (k0, k1))
 

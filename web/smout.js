@@ -1298,7 +1298,7 @@ const M = {
     return false;
   },
   // garde le salon en mémoire : si la page se ferme ou plante, « Reprendre » permet d'y revenir
-  memoriser() { if (this.lobby && !this.spectateur) majConfig({ partie_en_cours: { code: this.lobby, mdp: this.reglages.password || "", t: Date.now() / 1000, score: this.score } }); },
+  memoriser() { if (this.lobby && !this.spectateur) majConfig({ partie_en_cours: { code: this.lobby, mdp: this.reglages.password || "", t: Date.now() / 1000, score: this.score, ...(this.G && this.G.rush ? { rush: this.G.rush, graine: this.reglages.rush_seed } : {}) } }); },
   oublier() { majConfig({ partie_en_cours: null }); },
   // hôte : tout le monde retourne au salon (partie annulée, scores remis à zéro) ; les clients le voient au prochain rafraîchissement
   async ramenerAuSalon() {
@@ -1956,7 +1956,14 @@ async function partie() {
   const reprise = M.reprise; M.reprise = false;
   if (G.round === 1 && !reprise) { M.score = 0; G.scoresBlast = new Set(); FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: 0 }); }
   M._scoresBlast = G.scoresBlast;
-  if (RUSHS.includes(mode)) FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { rush_index: 0 });
+  // 9.20 : en reprenant une partie quittée, on retrouve où on en était (mot en cours, essais, manche finie) : plus de mot remis à zéro ni de point regagné
+  const dejaMoi = (((dm || {}).players || {})[FB.uid]) || {}, dejaFini = !!(((dm || {}).fini_states || {})[FB.uid]);
+  if (RUSHS.includes(mode)) {
+    const pc = lireConfig().partie_en_cours || {}, memo = pc.code === M.lobby && pc.graine === conf.rush_seed ? Number(pc.rush) || 0 : 0;  // la page a pu se fermer (fiche du joueur effacée)
+    const ri0 = reprise ? Math.max(memo, Number.isInteger(dejaMoi.rush_index) ? dejaMoi.rush_index : 0) : 0, ri = ri0 > 0 && ri0 < motsRush.length ? ri0 : 0;
+    if (ri) { G.rush = ri; G.mot = M.dernierMot = motsRush[ri]; G.tape = [G.mot[0]]; }
+    else FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { rush_index: 0 });
+  }
   G.elimine = mode === "ELIMINATION" && (conf.elimines || []).includes(FB.uid);
   if (mode === "ELIMINATION" && G.round > 1 && !G.elimine) { M.score = G.round - 1; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: M.score }); }  // 1 point par manche survécue
   G.coopN = 0; G.coopAttente = []; G.coopMd = {}; G.coopSig = "";
@@ -2053,7 +2060,7 @@ async function partie() {
   if (!large) zoneMoi.style.marginTop = "6px";
   // téléphone : ma grille prend la hauteur qui reste entre les adversaires et le clavier
   function ajusterTel() {
-    if (large || !zoneMoi.isConnected) return;
+    if (large || !zoneMoi.isConnected || G.agrandi) return;
     const bas = kb.getBoundingClientRect().bottom + window.scrollY + 6, prise = bas - zoneMoi.offsetHeight;
     const h0 = Math.max(120, hauteurFenetre() - prise);
     if (hautTel !== null && Math.abs(h0 - hautTel) < 4) return;
@@ -2105,9 +2112,15 @@ async function partie() {
   function agrandirAdv() {
     G.agrandi = true; if (large || !opp.length) return;
     zoneMoi.classList.add("cache"); kb.parentNode && kb.parentNode.classList.add("cache");
-    const [cols, t] = dispositionAdv(opp.length, conf.essais || 6, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth, 640) - 24, hauteurFenetre() - 230, 44);
+    const moi = gMoi instanceof Element && gMoi.cases.length;  // 9.20 : ma grille reste visible, en premier, à la taille des autres
+    const [cols, t] = dispositionAdv(opp.length + (moi ? 1 : 0), conf.essais || 6, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth, 640) - 24, hauteurFenetre() - 230, 44);
     G.tAdv = t; advZone.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`; advZone.classList.add("adv-grand");
     Object.values(adv).forEach(a => a.g && a.g.cases.flat().forEach(x => x.taille(t)));
+    if (moi) {
+      gMoi.cases.flat().forEach(x => x.taille(t));
+      advZone.prepend(h("div.adv.adv-moi", {}, h("div.ligne", { style: { gap: "6px", alignItems: "baseline", justifyContent: "center" } },
+        h("div.gras", { style: { fontSize: "12px" } }, capitaliser(pseudo()) + " (toi)"), (G.scMoi = h("div.chiffres", { style: { fontSize: "12px", color: "var(--mal)" } }, nombre(M.score)))), gMoi));
+    }
   }
   function maj() {
     piegeFrappe();
@@ -2175,6 +2188,28 @@ async function partie() {
         G.ligne = essais - 1; G.tape = [G.mot[0]]; maj();
       } else finirRound(false);
     } else { G.ligne++; G.tape = [G.mot[0]]; maj(); }
+  }
+  // 9.20 : mes essais déjà joués dans cette manche (partie quittée puis reprise) ; manche déjà finie → on ne rejoue pas
+  function restaurer() {
+    if (!reprise || spect || piege || G.elimine) return;  // seulement en reprenant une partie quittée
+    let lignes = ((dm || {}).match_data || {})[FB.uid] || {};
+    lignes = Array.isArray(lignes) ? lignes.map((v, i) => [i, v]) : Object.entries(lignes).filter(([k]) => /^\d+$/.test(k)).map(([k, v]) => [Number(k), v]);
+    lignes = lignes.filter(([i, v]) => v && typeof v === "object" && Array.isArray(v.c) && i < (conf.essais || 6) && (!RUSHS.includes(mode) || v.w_idx === G.rush)).sort((a, b) => a[0] - b[0]);
+    if (mode === "COOP") G.coopN = lignes.length ? lignes[lignes.length - 1][0] + 1 : 0;
+    else for (const [i, v] of lignes) {
+      const res = v.c.map(deCode), l = (v.l || []).map(String);
+      gMoi.cases[i].forEach((t, j) => l[j] === "?" ? t.maj("?", "", false) : t.maj(l[j] || "", res[j] || "", false));
+      majStatuts(G.statut, mode === "MYSTERE" ? l.slice(1) : l, mode === "MYSTERE" ? res.slice(1) : res);
+    }
+    for (const ch of ALPHABET) kb.setCouleur(ch, G.statut[ch]);
+    const essais = conf.essais || 6, trouve = lignes.some(([, v]) => v.c.slice(mode === "MYSTERE" ? 1 : 0).every(x => x === "B"));
+    if (mode !== "COOP" && lignes.length) { G.ligne = Math.min(lignes[lignes.length - 1][0] + 1, essais - 1); G.tape = mode === "MYSTERE" ? [] : [G.mot[0]]; }
+    if (dejaFini || (!RUSHS.includes(mode) && mode !== "COOP" && (trouve || lignes.length >= essais))) {
+      G.fini = true; G.agrandi = false; (gMoi.cases[Math.min(G.ligne, gMoi.cases.length - 1)] || []).forEach(t => t.classList.remove("curseur"));
+      if (!dejaFini) FB.put(`lobbies/${M.lobby}/fini_states/${FB.uid}`, true);
+      msg.textContent = trouve ? "Tu as déjà trouvé ce mot" : "Manche terminée"; msg.style.color = trouve ? "var(--succes)" : "var(--texte2)";
+      lienDef.classList.remove("cache");
+    }
   }
   /* coopératif : une grille commune remplie par tous les joueurs */
   function validerCoop() {
@@ -2513,6 +2548,7 @@ async function partie() {
     btnSalon.classList.toggle("cache", !M.estHote);
     sM.set(String(s.current_round || 1), null, ` / ${s.rounds || 1}`);
     const moi = p[FB.uid] || {}; sS.set(nombre(Math.max(M.score, typeof moi.score === "number" ? moi.score : 0)));
+    if (G.scMoi) G.scMoi.textContent = nombre(Math.max(M.score, typeof moi.score === "number" ? moi.score : 0));
     if (RUSHS.includes(mode)) info.textContent = `Mot n° ${G.rush + 1}`;
     const fs = d.fini_states || {}, md = d.match_data || {};
     if (mode === "COOP") { G.coopMd = md; rendreCoop(); }
@@ -2593,6 +2629,7 @@ async function partie() {
     if (G.reste <= 0) { if (!G.fini) finirRound(false); G.minuteur = false; }
   }, 500);
   nettoyageEcran.push(() => clearInterval(minuteur));
+  restaurer();
   maj();
   if (G.elimine) {  // spectateur jusqu'à la fin de la partie
     G.fini = true; kb.remove(); gMoi.cases[0].forEach(t => t.classList.remove("curseur"));
