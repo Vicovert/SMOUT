@@ -203,8 +203,10 @@ class PageJeu(tk.Frame):
 
     def reprendre_mdj(self):
         """Mot du jour quitté avant d'avoir vu le mot : on retrouve ses essais, son score et son temps (jamais une grille vierge avec les indices en poche)."""
-        sauve = design.lire_config().get("mdj_en_cours") or {}
-        if sauve.get("date") != datetime.date.today().isoformat() or not sauve.get("lignes"): return
+        sauve = design.lire_config().get("mdj_en_cours") or {}; tps = design.lire_config().get("mdj_temps") or {}; auj = datetime.date.today().isoformat()
+        ecoule = max(int(sauve.get("ecoule") or 0) if sauve.get("date") == auj else 0, int(tps.get("ecoule") or 0) if tps.get("date") == auj else 0)
+        if ecoule: self.debut_temps = time.time() - ecoule; self.s_temps.set(mmss(ecoule))  # même sans essai validé : le chrono ne repart pas de zéro
+        if sauve.get("date") != auj or not sauve.get("lignes"): return
         for tentative in sauve["lignes"][:self.nb_essais_partie - 1]:
             if len(tentative) != len(self.mot): continue
             self.mot_tape = list(tentative)
@@ -212,7 +214,6 @@ class PageJeu(tk.Frame):
             self.appliquer_essai(tentative)
             self.ligne_actuelle += 1; self.mot_tape = [self.mot[0]]
         self.penalite_dict = int(sauve.get("penalite") or 0)
-        self.debut_temps = time.time() - int(sauve.get("ecoule") or 0)
         self.s_essai.set(str(self.ligne_actuelle + 1)); self.maj_affichage()
 
     def sauver_mdj(self):
@@ -248,6 +249,7 @@ class PageJeu(tk.Frame):
     def update_loop(self, gen):
         if self.timer_actif and gen == self.timer_gen:
             ecoule = int(time.time() - self.debut_temps)
+            if ecoule > 0 and self.controller.mode == "mdj": design.maj_config(mdj_temps={"date": datetime.date.today().isoformat(), "ecoule": ecoule})  # 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
             self.s_temps.set(mmss(ecoule))
             self.s_score.set(nombre(self.score_actuel(ecoule))); self.after(1000, lambda: self.update_loop(gen))
 
@@ -315,7 +317,7 @@ class PageJeu(tk.Frame):
         self.winfo_toplevel().unbind("<Key>")
         if mode == "mdj":
             ctl.config["last_mdj"] = datetime.date.today().isoformat(); ctl.sauver_parametres()
-            design.maj_config(mdj_en_cours=None)  # le mot est vu : plus rien à reprendre
+            design.maj_config(mdj_en_cours=None, mdj_temps=None)  # le mot est vu : plus rien à reprendre
             design.enregistrer_resultat_mdj(victoire)
         essais_txt = f"{essais_n} / {self.nb_essais_partie}" if victoire else f"– / {self.nb_essais_partie}"
         design.enregistrer_partie({"libre": "solo", "mdj": "mdj"}[mode], victoire, essais_n, score, self.mot)

@@ -821,7 +821,7 @@ async function solo(mode = "libre") {
       b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - marathon.score + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
   }
   aide = fenetreAide();  // après ecran() : sinon le nettoyage de l'écran la supprimerait
-  const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); }, 1000);
+  const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
   nettoyageEcran.push(() => clearInterval(minuteur));
   sS.set(nombre(score(0)));
   if (mode === "mdj") reprendreMdj();
@@ -856,7 +856,9 @@ async function solo(mode = "libre") {
   function sauverMdj() { majConfig({ mdj_en_cours: { date: auj, lignes: S.lignes.map(([t]) => t), penalite: S.penalite, ecoule: Math.floor((Date.now() - S.debut) / 1000) } }); }
   // Mot du jour quitté avant d'avoir vu le mot : on retrouve ses essais, son score et son temps (jamais une grille vierge avec les indices en poche)
   function reprendreMdj() {
-    const sauve = lireConfig().mdj_en_cours || {};
+    const sauve = lireConfig().mdj_en_cours || {}, tps = lireConfig().mdj_temps || {};
+    const ecoule = Math.max(sauve.date === auj ? Number(sauve.ecoule) || 0 : 0, tps.date === auj ? Number(tps.ecoule) || 0 : 0);
+    if (ecoule) { S.debut = Date.now() - ecoule * 1000; sT.set(mmss(ecoule)); }  // même sans essai validé : le chrono ne repart pas de zéro
     if (sauve.date !== auj || !Array.isArray(sauve.lignes) || !sauve.lignes.length) return;
     for (const t of sauve.lignes.slice(0, essais - 1)) {
       if (typeof t !== "string" || t.length !== mot.length) continue;
@@ -866,7 +868,7 @@ async function solo(mode = "libre") {
       S.ligne++;
     }
     for (const ch of ALPHABET) kb.setCouleur(ch, S.statut[ch]);
-    S.tape = [mot[0]]; S.penalite = Number(sauve.penalite) || 0; S.debut = Date.now() - (Number(sauve.ecoule) || 0) * 1000;
+    S.tape = [mot[0]]; S.penalite = Number(sauve.penalite) || 0;
     sE.set(String(S.ligne + 1)); maj();
   }
   function fin(victoire) {
@@ -887,7 +889,7 @@ async function solo(mode = "libre") {
       partage = `SMOUT · Marathon · ${m.mots} mot${m.mots > 1 ? "s" : ""} · ${nombre(m.score)} pts` + (difficile ? " · difficile" : "") + `\n${D.url_web}`;
       rejouer = () => { marathon = null; solo("marathon"); }; marathon = null;
     } else {
-      if (mode === "mdj") { majConfig({ last_mdj: aujourdhui(), mdj_en_cours: null }); enregistrerResultatMdj(victoire); }
+      if (mode === "mdj") { majConfig({ last_mdj: aujourdhui(), mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire); }
       const essaisTxt = victoire ? `${nEssais} / ${essais}` : `– / ${essais}`;
       enregistrerPartie({ libre: "solo", mdj: "mdj" }[mode], victoire, nEssais, sc, mot);
       if (mode === "mdj") {
