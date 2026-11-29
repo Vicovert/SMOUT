@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 28/11/2026**
 
 ## En ligne
-- Version : **9.24** (release Windows seule `SMOUT.9.24.exe`, 29/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour ; règles Firebase publiées : champ `temps` du classement). 9.24 : colonne « Temps moy. » au classement du mot du jour. 9.23 : thèmes lisibles sur toutes les pages, parcours qui comparent tout ce qui se voit. 9.22 : 40 thèmes lisibles, chrono du mot du jour conservé. 9.21 : réparation des mots du jour en double, banc « parcours ». En attente : correction des données de Joris (outil de lecture seule prêt sur la branche `claude/awesome-cerf-cfp96h`, attend l'accord de Victor) ; vue spectateur omnisciente + fin de manche anticipée en Élimination (même branche) ; vérification complète à étendre (Mot piégé, spectateur).
+- Version : **9.24** (release Windows seule `SMOUT.9.24.exe`, 29/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour ; règles Firebase publiées : champ `temps` du classement). 9.24 : colonne « Temps moy. » au classement du mot du jour. 9.23 : thèmes lisibles sur toutes les pages, parcours qui comparent tout ce qui se voit. 9.22 : 40 thèmes lisibles, chrono du mot du jour conservé. 9.21 : réparation des mots du jour en double, banc « parcours ». Joris : données lues le 29/11 (outil `inspecter-compte.yml`, lecture seule) : 3 mots du jour sur 3 jours différents, aucun doublon, classement = stats = 3 : déjà réparé, rien à corriger. En attente : vue spectateur omnisciente + fin de manche anticipée en Élimination (même branche) ; vérification complète à étendre (Mot piégé, spectateur).
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
