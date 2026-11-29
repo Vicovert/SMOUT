@@ -69,4 +69,16 @@ if croise:
     ok("compte créé sur le web : connexion sur PC", compte.connecter(croise, "croise1") is None)
     cfg = design.lire_config()
     ok("compte créé sur le web : avancement retrouvé sur PC (pseudo, série, thème)", cfg.get("pseudo") == "ALICE" and cfg.get("mdj_serie") == 9 and cfg.get("theme") == "AURORE", str(cfg)[:160])
+# 9.21 : mot du jour compté deux fois le même jour (joué avant puis après la création du compte) : réparation
+import datetime
+appareil(); j = [(datetime.date.today() - datetime.timedelta(days=n)).isoformat() for n in range(3)]
+h = [{"d": j[0], "g": "mdj", "m": "B", "v": True, "e": 2, "s": 0, "x": ""}, {"d": j[0], "g": "mdj", "m": "B", "v": False, "e": 6, "s": 0, "x": ""},
+     {"d": j[1], "g": "mdj", "m": "A", "v": True, "e": 3, "s": 0, "x": ""}, {"d": j[2], "g": "mdj", "m": "Z", "v": True, "e": 4, "s": 0, "x": ""}, {"d": j[0], "g": "solo", "m": "S", "v": True, "e": 3, "s": 500, "x": ""}]
+design.maj_config(stats={"mdj": {"parties": 4, "victoires": 3, "repartition": {"2": 1, "3": 1, "4": 1}, "serie": 1, "meilleure_serie": 3, "meilleur_score": 0},
+                         "solo": {"parties": 1, "victoires": 1, "repartition": {"3": 1}, "serie": 1, "meilleure_serie": 1, "meilleur_score": 500}, "historique": h}, mdj_serie=1, mdj_dernier_gagne=j[0])
+n = design.reparer_doublons_mdj(); st = design.lire_stats(); cfg = design.lire_config()
+ok("9.21 : un doublon retiré ; 1re partie du jour gardée (3 parties, 2 victoires)", n == 1 and st["mdj"]["parties"] == 3 and st["mdj"]["victoires"] == 2, (n, st["mdj"]))
+ok("9.21 : répartition corrigée, solo intact", "2" not in st["mdj"]["repartition"] and st["solo"]["parties"] == 1 and len(st["historique"]) == 4)
+ok("9.21 : série du jour recalculée (2, dernier gagné = hier)", cfg.get("mdj_serie") == 2 and cfg.get("mdj_dernier_gagne") == j[1], (cfg.get("mdj_serie"), cfg.get("mdj_dernier_gagne")))
+ok("9.21 : deuxième passage sans effet", design.reparer_doublons_mdj() == 0)
 print(f"{sum(res)}/{len(res)} conformes")
