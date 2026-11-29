@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 28/11/2026**
 
 ## En ligne
-- Version : **9.20** (release Windows seule `SMOUT.9.20.exe`, 29/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour). Anti-triche à la reprise d'une partie (essais, manche gagnée et mot en cours conservés) ; téléphone : ta grille reste visible en fin de manche. 9.19 : éliminés et retour sur la page (téléphone). En attente : vue spectateur omnisciente + fin de manche anticipée en Élimination (branche `claude/awesome-cerf-cfp96h`), test « parcours ».
+- Version : **9.24** (release Windows seule `SMOUT.9.24.exe`, 29/11/2026 ; site https://vicovert.github.io/SMOUT/ à jour ; règles Firebase publiées : champ `temps` du classement). 9.24 : colonne « Temps moy. » au classement du mot du jour. 9.23 : thèmes lisibles sur toutes les pages, parcours qui comparent tout ce qui se voit. 9.22 : 40 thèmes lisibles, chrono du mot du jour conservé. 9.21 : réparation des mots du jour en double, banc « parcours ». En attente : correction des données de Joris (outil de lecture seule prêt sur la branche `claude/awesome-cerf-cfp96h`, attend l'accord de Victor) ; vue spectateur omnisciente + fin de manche anticipée en Élimination (même branche) ; vérification complète à étendre (Mot piégé, spectateur).
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
