@@ -78,6 +78,25 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const fx = await motValide(D, 7); await taper(D, fx.slice(1)); await sleep(2200); const c3 = await chrono(D);
   await D.reload({ waitUntil: "networkidle0" }); await ev(D, () => FB.jeton()); await ev(D, () => { solo("mdj"); }); await attendre(D, () => !!document.querySelector(".clavier"), 10000); await sleep(600);
   const c4 = await chrono(D); ok("D : page rechargée en cours de mot du jour : le chrono reprend (pas 00:00)", c4 >= c3 && c4 > 0, JSON.stringify([c3, c4]));
+  // --- 4c. appareil E : mot du jour avec 2 essais, puis sortie / retour / rechargement : TOUT ce qui se voit est identique (essai en cours, grille, clavier, chiffres)
+  const E = await joueur("EVA");
+  const instantane = p => ev(p, () => { const etat = e => ["bien", "mal", "absent"].find(c => e.classList.contains(c)) || "";
+    return { stats: Object.fromEntries([...document.querySelectorAll(".stat")].map(s => [s.querySelector(".caps")?.textContent, (s.querySelector(".v")?.textContent || "") + (s.querySelector(".s")?.textContent || "")])),
+      grille: [...document.querySelector(".grille").querySelectorAll(".tuile")].map(t => (t.textContent || "·") + etat(t)).join(","),
+      clavier: [...document.querySelectorAll(".clavier .touche")].map(k => (k.textContent || "?") + etat(k)).join(","), msg: (document.querySelector(".msg")?.textContent || "").trim() }; });
+  const sec = t => { const m = /^(\d+):(\d+)$/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : null; };
+  const diff = (a, b) => { const d = [];
+    for (const k of new Set([...Object.keys(a.stats), ...Object.keys(b.stats)])) { if (k === "Temps") { const x = sec(a.stats[k]), y = sec(b.stats[k]); if (x !== null && y !== null && y < x - 1) d.push(`Temps ${a.stats[k]} → ${b.stats[k]}`); } else if (a.stats[k] !== b.stats[k]) d.push(`${k} : ${a.stats[k]} → ${b.stats[k]}`); }
+    if (a.grille !== b.grille) d.push(`grille : ${a.grille} → ${b.grille}`); if (a.clavier !== b.clavier) d.push("clavier : couleurs des touches différentes"); return d; };
+  await ev(E, () => { solo("mdj"); }); await attendre(E, () => !!document.querySelector(".clavier"), 10000); await sleep(500);
+  const mdjE = await motDuJour(E), vus = new Set();
+  for (let i = 0; i < 2; i++) { const m = await ev(E, (e, vus) => [...MOTS.banque].find(x => x.length === e.length && x[0] === e[0] && x !== e && !vus.includes(x)), mdjE, [...vus]); vus.add(m); await taper(E, m.slice(1)); }
+  await sleep(2500); const iE = await instantane(E);
+  ok("E : 2 essais joués (essai 3 en cours)", iE.stats.Essai === "3" || /3/.test(JSON.stringify(iE.stats)), JSON.stringify(iE.stats));
+  await ev(E, () => accueil()); await sleep(1200); await ev(E, () => { solo("mdj"); }); await attendre(E, () => !!document.querySelector(".clavier"), 10000); await sleep(800);
+  { const d = diff(iE, await instantane(E)); ok("E : mot du jour quitté puis revenu : tout ce qui se voit est identique (chiffres, grille, clavier)", !d.length, d.join(" ; ")); }
+  await E.reload({ waitUntil: "networkidle0" }); await ev(E, () => FB.jeton()); await ev(E, () => { solo("mdj"); }); await attendre(E, () => !!document.querySelector(".clavier"), 10000); await sleep(800);
+  { const d = diff(iE, await instantane(E)); ok("E : mot du jour : page rechargée : tout ce qui se voit est identique", !d.length, d.join(" ; ")); }
   // --- 5. marathon : une partie, une seule entrée dans les statistiques et le classement
   await ev(A, () => { solo("marathon"); }); await attendre(A, () => !!document.querySelector(".clavier"), 10000); await sleep(400);
   const ess = await ev(A, () => configSolo().nb_essais);

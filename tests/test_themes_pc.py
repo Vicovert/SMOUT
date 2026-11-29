@@ -54,6 +54,7 @@ def mesurer(racine):
                 bb = w.bbox(i)
                 if not bb: continue
                 x1, y1, x2, y2 = bb; pire = None
+                if y2 < 0: continue  # texte hors du canevas (mesure de largeur, jamais affiché)
                 for px, py in ((x1 + 2, (y1 + y2) / 2), ((x1 + x2) / 2, (y1 + y2) / 2), (x2 - 2, (y1 + y2) / 2)):  # un dégradé : on mesure au pire endroit
                     bg = w.cget("bg")
                     for j in w.find_overlapping(px, py, px + 1, py + 1):
@@ -68,11 +69,25 @@ def mesurer(racine):
 res, problemes, faibles = [], collections.defaultdict(list), collections.defaultdict(list)
 pk, pn = [int(x) for x in os.environ.get("THEMES_PART", "0/1").split("/")]  # THEMES_PART=k/n : un thème sur n (répartition entre jobs)
 noms = sys.argv[2:] or [n for i, n in enumerate(n for n in Mn.THEMES if Mn.THEMES[n].get("type") != "PERSO") if i % pn == pk]
+def salon_multi(nom):
+    """Salon multijoueur (faux serveur) : on y est hôte ; la page demandée est affichée."""
+    app.ouvrir_multi(); m = app._multi
+    m.frames["PageAccueil"].champ_pseudo.set("ALICE"); m.assurer_connexion(); m.settings_config.update({"password": "", "visible": True})
+    m.is_host, m.lobby_code = True, ""; m.show_frame("PageLobby"); pump(1.5)
+    if nom == "PageJeu": m.frames["PageLobby"].lancer(); pump(2)
+    elif nom == "PageScoreFinal": m.show_frame("PageScoreFinal"); pump(0.5)
+
 def pages():
     return [("accueil", lambda: app.creer_menu_accueil()), ("solo (menu)", lambda: app.ouvrir_menu_solo()), ("statistiques", lambda: app.ouvrir_stats()),
             ("paramètres", lambda: app.ouvrir_parametres()), ("thèmes", lambda: app.show_skins()), ("solo : partie", lambda: app.ouvrir_solo()), ("marathon : partie", lambda: app.ouvrir_marathon()),
             ("multi (accueil)", lambda: app.ouvrir_multi()), ("multi : rejoindre", lambda: (app.ouvrir_multi(), app._multi.show_frame("PageRejoindre"))),
             ("multi : créer un salon", lambda: (app.ouvrir_multi(), app._multi.show_frame("PageHostSetup"))),
+            ("mot du jour : déjà joué", lambda: (design.maj_config(last_mdj=__import__("datetime").date.today().isoformat()), app.ouvrir_solo(True))),
+            ("mot du jour : partie", lambda: (design.maj_config(last_mdj=""), app.ouvrir_solo(True))),
+            ("solo : fin de partie", lambda: (app.ouvrir_solo(False), pump(0.5), app.container.winfo_children()[0].jeu.gestion_fin("PERDU"))),
+            ("marathon : fin de partie", lambda: (app.ouvrir_marathon(), pump(0.5), app.container.winfo_children()[0].jeu.gestion_fin("PERDU"))),
+            ("solo : mot inconnu", lambda: (app.ouvrir_solo(False), pump(0.5), app.container.winfo_children()[0].jeu.message("Mot inconnu"))),
+            ("multi : salon", lambda: salon_multi("PageLobby")), ("multi : partie", lambda: salon_multi("PageJeu")), ("multi : scores finaux", lambda: salon_multi("PageScoreFinal")),
             ("profil", lambda: (app.creer_menu_accueil(), app.panneau_profil("profil"))), ("amis", lambda: (app.creer_menu_accueil(), app.panneau_profil("amis")))]
 pump(0.6); nb = 0
 for n in noms:

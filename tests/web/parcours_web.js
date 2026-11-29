@@ -41,6 +41,23 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
     return (await attendre(A, () => !!document.querySelector(".clavier") && M.G, 15000)) && (await attendre(C, () => !!document.querySelector(".clavier") && M.G, 15000));
   };
   const etat = p => ev(p, () => ({ ligne: M.G.ligne, fini: !!M.G.fini, score: M.score, mot: M.G.mot, rush: M.G.rush, elimine: !!M.G.elimine, essais: [...document.querySelectorAll(".grille")][0].textContent.replace(/\s/g, "").length }));
+  // Instantané de TOUT ce qui se voit : chiffres du haut (manche, temps, score…), toutes les grilles (lettres et couleurs), clavier (couleur de chaque touche), message, boutons.
+  const instantane = p => ev(p, () => {
+    const etat = e => ["bien", "mal", "absent"].find(c => e.classList.contains(c)) || "";
+    return { stats: Object.fromEntries([...document.querySelectorAll(".stat")].map(s => [s.querySelector(".caps")?.textContent, (s.querySelector(".v")?.textContent || "") + (s.querySelector(".s")?.textContent || "")])),
+      grilles: [...document.querySelectorAll(".grille")].map(g => [...g.querySelectorAll(".tuile")].map(t => (t.textContent || "·") + etat(t)).join(",")),
+      clavier: [...document.querySelectorAll(".clavier .touche")].map(k => (k.textContent || "?") + etat(k)).join(","), msg: (document.querySelector(".msg")?.textContent || "").trim(),
+      boutons: [...document.querySelectorAll("button")].filter(b => b.offsetParent && /^(Manche suivante|Voir les résultats|Définition)/.test(b.textContent.trim())).map(b => b.textContent.trim()).join("|") };
+  });
+  const sec = t => { const m = /^(\d+):(\d+)$/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : null; };
+  // différences entre deux instantanés ; en multijoueur le temps est un compte à rebours : il peut baisser, jamais remonter (ni repartir du début) ; les grilles des autres joueurs peuvent avoir avancé (on ne compare que la 1re : la mienne)
+  const diff = (a, b) => { const d = [];
+    for (const k of new Set([...Object.keys(a.stats), ...Object.keys(b.stats)])) { if (k === "Temps") { const x = sec(a.stats[k]), y = sec(b.stats[k]); if (x !== null && y !== null && y > x + 1) d.push(`Temps ${a.stats[k]} → ${b.stats[k]}`); } else if (a.stats[k] !== b.stats[k]) d.push(`${k} : ${a.stats[k]} → ${b.stats[k]}`); }
+    if (a.grilles[0] !== b.grilles[0]) d.push(`ma grille : ${a.grilles[0]} → ${b.grilles[0]}`);
+    if (a.clavier !== b.clavier) d.push("clavier : couleurs des touches différentes");
+    if (a.msg !== b.msg && !(/Temps|^$/.test(a.msg) && /Temps|^$/.test(b.msg))) d.push(`message : « ${a.msg} » → « ${b.msg} »`);
+    if (a.boutons !== b.boutons) d.push(`boutons : « ${a.boutons} » → « ${b.boutons} »`);
+    return d; };
   const salonDB = async () => (await db()).v7.lobbies[code];
   const retourSalon = async () => { await ev(A, () => M.ramenerAuSalon()); return attendre(C, () => !!document.querySelector(".salon-joueurs") && !M.G?.minuteur, 15000) && attendre(A, () => !!document.querySelector(".salon-partie button.lancer"), 15000); };
   const pauseReprise = async p => {
@@ -66,12 +83,14 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
     const eA = await etat(A);
     ok(`${mode} : mot trouvé par ALICE`, mode === "RUSH" || mode === "CHAINE" ? eA.score >= 1 : eA.fini, JSON.stringify(eA));
     // pause puis reprise de C : on retrouve ses essais
-    const avant = await etat(C);
-    ok(`${mode} : pause puis reprise de CHLOE`, await pauseReprise(C));
+    const avant = await etat(C), iAvant = await instantane(C);
+    ok(`${mode} : pause puis reprise de CHLOE`, await pauseReprise(C)); await sleep(1500);
+    { const d = diff(iAvant, await instantane(C)); ok(`${mode} : après la reprise, tout ce qui se voit est identique (chiffres, grille, clavier, message, boutons)`, !d.length, d.join(" ; ")); }
     const apres = await etat(C);
     ok(`${mode} : après la reprise, CHLOE retrouve ses essais (${avant.essais} lettres) et son score`, apres.essais === avant.essais && apres.score === avant.score && apres.mot === avant.mot, JSON.stringify([avant, apres]));
     // rechargement de la page de C
-    ok(`${mode} : rechargement de la page de CHLOE, puis « Reprendre »`, await recharger(C));
+    ok(`${mode} : rechargement de la page de CHLOE, puis « Reprendre »`, await recharger(C)); await sleep(1500);
+    { const d = diff(iAvant, await instantane(C)); ok(`${mode} : après rechargement, tout ce qui se voit est identique`, !d.length, d.join(" ; ")); }
     const apres2 = await etat(C);
     ok(`${mode} : après rechargement, mêmes essais et même score`, apres2.essais === avant.essais && apres2.score === avant.score && apres2.mot === avant.mot, JSON.stringify([avant, apres2]));
     // retour au salon puis 2e partie : rien ne reste de la précédente

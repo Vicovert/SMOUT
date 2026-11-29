@@ -10,7 +10,7 @@ Site : https://vicovert.github.io/SMOUT/ — Dépôt : Vicovert/SMOUT. **Toujour
 - `database.rules.json` : règles Firebase (chemin `/v7`, `VERSION_JEU`). **Publiées automatiquement** par `.github/workflows/regles.yml` (`outils/publier_regles.py`, secret GitHub `FIREBASE_SA`) à chaque fusion dans `main` qui les modifie : vérifier ensuite que le run « Règles Firebase » est vert (sinon lire son journal) ; republier à la demande avec `actions_run_trigger` (workflow_dispatch). Victor n'a plus à les publier (demandé par Victor le 25/11/2026).
 - `tests/` : banc de test (faux serveur Firebase `fb_regles.py`, robots PC/web, scénarios croisés)
 - `.github/workflows/regles.yml` : publie les règles Firebase (voir ci-dessus).
-- `.github/workflows/release.yml` (push sur `travail-*` → tests en 14 jobs parallèles d'environ 3-7 min (base PC/web, `parcours` = trajets inhabituels d'un joueur, `themes-1..4` = lisibilité des 40 thèmes, 6 tranches de parties croisées) ; push sur `main` → build Windows + release, sans retester) et `pages.yml` (site, publié dès le push sur `main`)
+- `.github/workflows/release.yml` (push sur `travail-*` → tests en 16 jobs parallèles d'environ 3-7 min (base PC/web, `parcours` = trajets inhabituels d'un joueur avec comparaison de tout ce qui se voit, `themes-1..6` = lisibilité des 40 thèmes sur toutes les pages, 6 tranches de parties croisées) ; push sur `main` → build Windows + release, sans retester) et `pages.yml` (site, publié dès le push sur `main`)
 
 ## Règle d'équivalence
 Toute règle ou logique de jeu modifiée côté PC doit l'être à l'identique côté web (modes, `COULEURS_MODES`, `REGLES_MODES`, `RUSHS`, composants `Curseur`/`curseur`, etc.) et inversement.
