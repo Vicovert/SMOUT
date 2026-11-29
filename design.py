@@ -11,7 +11,7 @@ def _appel_tk_sur(self, *args):
     return _appel_tk(self, *args)
 tk.CallWrapper.__call__ = _appel_tk_sur
 
-VERSION_APP = "9.23"
+VERSION_APP = "9.24"
 URL_WEB = "https://vicovert.github.io/SMOUT/"
 
 def mot_graine(liste_triee, graine, index=0):
@@ -1176,7 +1176,7 @@ def texte_partage(titre, etats_lignes, essais_txt, score_txt, lien=""):
 
 # ---------------------------------------------------------------- statistiques (enregistrées sur l'appareil)
 def stats_vides():
-    return {"parties": 0, "victoires": 0, "repartition": {}, "serie": 0, "meilleure_serie": 0, "meilleur_score": 0}
+    return {"parties": 0, "victoires": 0, "repartition": {}, "serie": 0, "meilleure_serie": 0, "meilleur_score": 0, "temps_total": 0, "temps_nb": 0}  # 9.24 : temps_* = durée des mots trouvés (temps moyen du mot du jour)
 
 def lire_stats():
     st = lire_config().get("stats") or {}
@@ -1219,10 +1219,11 @@ def reparer_doublons_mdj():
         maj["mdj_dernier_gagne"] = jours[0]; maj["mdj_serie"] = max(n, cfg.get("mdj_serie", 0) if cfg.get("mdj_dernier_gagne") == jours[0] else 0)
     maj_config(**maj); return len(retirer)
 
-def enregistrer_partie(genre, victoire, essais=0, score=0, mot="", detail=""):
+def enregistrer_partie(genre, victoire, essais=0, score=0, mot="", detail="", temps=0):
     """genre : solo, mdj (une partie) ; pour le marathon, utiliser enregistrer_marathon."""
     st = lire_stats(); s = st[genre]
     s["parties"] += 1
+    if victoire and temps > 0: s["temps_total"] = s.get("temps_total", 0) + int(temps); s["temps_nb"] = s.get("temps_nb", 0) + 1  # 9.24
     if victoire:
         s["victoires"] += 1; s["serie"] += 1
         s["repartition"][str(essais)] = s["repartition"].get(str(essais), 0) + 1

@@ -436,6 +436,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .cl-sep { text-align: center; color: var(--texte2); font-size: 12px; line-height: 10px; }
 .classement-mdj { width: 420px; }  /* 9.6 : colonnes série max / aujourd'hui */
 .cl-tete { display: flex; gap: 10px; padding: 0 8px 4px; font-size: 11px; color: var(--texte2); font-weight: 600; white-space: nowrap; } .cl-tete .n { flex: 1; }
+.cl-ct { width: 74px; text-align: right; flex: none; } .p-temps { background: color-mix(in srgb, var(--texte) 10%, transparent); color: var(--texte); }
 .cl-c1 { width: 62px; text-align: right; flex: none; } .cl-cm { width: 70px; text-align: right; flex: none; } .cl-c2 { width: 84px; text-align: right; flex: none; }
 .puce { display: inline-block; font-family: var(--f-chiffres); font-weight: 700; font-size: 13px; border-radius: 999px; padding: 3px 9px; text-align: center; white-space: nowrap; }
 .p-serie, .p-moyen { background: color-mix(in srgb, var(--mal) 16%, transparent); color: var(--mal-t); }
@@ -451,7 +452,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .page.cl-a-droite > .centre { padding-right: 460px !important; } .page.cl-a-droite .menu-ligne { width: min(796px, calc(100vw - 520px)); }  /* 9.8 : cartes un peu moins larges à côté du classement */ .page.cl-a-gauche > .centre { padding-left: 340px !important; }
 @media (max-width: 760px) {  /* 9.8 : 3 colonnes du mot du jour sur téléphone, le nom garde sa place */
   .classement-mdj .cl-l { gap: 6px; padding: 0 4px; } .classement-mdj .cl-tete { gap: 6px; padding: 0 4px 4px; }
-  .cl-c1 { width: 50px; } .cl-cm { width: 50px; } .cl-c2 { width: 72px; }
+  .cl-c1 { width: 50px; } .cl-cm { width: 50px; } .cl-c2 { width: 72px; } .cl-ct { width: 44px; }
   .classement-mdj .puce { padding: 3px 6px; font-size: 12px; }
 }
 /* 9.10 : classement du marathon sur 2 lignes (pseudo, puis réglages de la meilleure partie), colonnes mots et meilleur */

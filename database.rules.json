@@ -419,6 +419,9 @@
             "trouves": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
             },
+            "temps": {
+              ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 86400"
+            },
             "$autre": {
               ".validate": false
             }

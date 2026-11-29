@@ -320,7 +320,7 @@ class PageJeu(tk.Frame):
             design.maj_config(mdj_en_cours=None, mdj_temps=None)  # le mot est vu : plus rien à reprendre
             design.enregistrer_resultat_mdj(victoire)
         essais_txt = f"{essais_n} / {self.nb_essais_partie}" if victoire else f"– / {self.nb_essais_partie}"
-        design.enregistrer_partie({"libre": "solo", "mdj": "mdj"}[mode], victoire, essais_n, score, self.mot)
+        design.enregistrer_partie({"libre": "solo", "mdj": "mdj"}[mode], victoire, essais_n, score, self.mot, "", ecoule)
         partage = None
         if mode == "mdj":
             t = f"Mot du jour {datetime.date.today().strftime('%d/%m')}"
