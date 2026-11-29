@@ -891,7 +891,7 @@ async function solo(mode = "libre") {
     } else {
       if (mode === "mdj") { majConfig({ last_mdj: aujourdhui(), mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire); }
       const essaisTxt = victoire ? `${nEssais} / ${essais}` : `– / ${essais}`;
-      enregistrerPartie({ libre: "solo", mdj: "mdj" }[mode], victoire, nEssais, sc, mot);
+      enregistrerPartie({ libre: "solo", mdj: "mdj" }[mode], victoire, nEssais, sc, mot, "", ec);
       if (mode === "mdj") {
         const d = new Date(); const t = `Mot du jour ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}` + (difficile ? " (difficile)" : "");
         partage = textePartage(t, S.historique, essaisTxt.replace(/ /g, ""), null, D.url_web);
@@ -936,7 +936,7 @@ function verifierDifficile(tape, lignes) {
 }
 const EMOJI = { bien: "🟥", mal: "🟡", absent: "🟦" };
 const textePartage = (titre, lignes, essais, score, lien = "") => [`SMOUT · ${titre} · ${essais}` + (score === null ? "" : ` · ${score} pts`), ...lignes.map(l => l.map(e => EMOJI[e]).join("")), lien].filter(Boolean).join("\n");
-const statsVides = () => ({ parties: 0, victoires: 0, repartition: {}, serie: 0, meilleure_serie: 0, meilleur_score: 0 });
+const statsVides = () => ({ parties: 0, victoires: 0, repartition: {}, serie: 0, meilleure_serie: 0, meilleur_score: 0, temps_total: 0, temps_nb: 0 });  // 9.24 : temps_* = durée des mots trouvés (temps moyen du mot du jour)
 function lireStats() {
   const st = lireConfig().stats || {};
   for (const k of ["solo", "mdj"]) st[k] = Object.assign(statsVides(), st[k] || {});
@@ -968,9 +968,10 @@ function reparerDoublonsMdj() {
   }
   majConfig(maj); return retirer.length;
 }
-function enregistrerPartie(genre, victoire, essais = 0, score = 0, mot = "", detail = "") {
+function enregistrerPartie(genre, victoire, essais = 0, score = 0, mot = "", detail = "", temps = 0) {
   const st = lireStats(), s = st[genre];
   s.parties++;
+  if (victoire && temps > 0) { s.temps_total = (s.temps_total || 0) + Math.trunc(temps); s.temps_nb = (s.temps_nb || 0) + 1; }  // 9.24
   if (victoire) { s.victoires++; s.serie++; s.repartition[essais] = (s.repartition[essais] || 0) + 1; s.meilleur_score = Math.max(s.meilleur_score, Math.trunc(score)); } else s.serie = 0;
   s.meilleure_serie = Math.max(s.meilleure_serie, s.serie);
   st.historique = [{ d: aujourdhui(), g: genre, m: mot, v: !!victoire, e: essais, s: Math.trunc(score), x: detail }, ...st.historique].slice(0, 30);
@@ -1580,6 +1581,9 @@ const Amis = {
    classements/mdj/<uid> = { pseudo, meilleure, actuelle, maj } ; classements/marathon/<uid> = { pseudo, record, maj }.
    Seuls les comptes y écrivent (leur ligne). Même logique que classements.py côté PC. */
 // 9.8 : moyenne d'essais au mot du jour (raté = 8), arrondie au centième ; null si aucune partie (identique à moyenne_mdj de classements.py)
+/* 9.24 : temps moyen des mots du jour trouvés, en secondes (null si aucun) ; « 1:42 » (identique à temps_moyen_mdj / texte_temps de classements.py) */
+function tempsMoyenMdj(s) { const n = Number(s.temps_nb) || 0; return n > 0 && s.temps_total > 0 ? Math.round(s.temps_total / n) : null; }
+const texteTemps = t => t === null || t === undefined ? "–" : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 function moyenneMdj(s) {
   let total = 0, trouves = 0; for (const [e, c] of Object.entries(s.repartition || {})) { total += Number(e) * Number(c); trouves += Number(c); }
   const rates = Math.max(0, (Number(s.parties) || 0) - (Number(s.victoires) || 0)), n = trouves + rates;  // parties connues seulement
@@ -1618,7 +1622,7 @@ const Classements = {
   async lire(type) {
     const d = await FB.get(`classements/${type}`) || {};
     return Object.entries(d).filter(([, v]) => v && typeof v === "object").map(([uid, v]) => ({ uid, pseudo: v.pseudo || "?", valeur: Number(type === "mdj" ? v.trouves : v.score) || 0, actuelle: Number(v.actuelle) || 0,  // 9.11 : mot du jour classé par mots trouvés
-      jour: v.jour === aujourdhui() ? Math.max(0, Number(v.essais) || 0) : null, moy: typeof v.moyenne === "number" && v.moyenne > 0 ? v.moyenne : null,
+      jour: v.jour === aujourdhui() ? Math.max(0, Number(v.essais) || 0) : null, moy: typeof v.moyenne === "number" && v.moyenne > 0 ? v.moyenne : null, temps: typeof v.temps === "number" && v.temps > 0 ? v.temps : null,
       det: type === "marathon" && typeof v.mots === "number" ? { mots: v.mots, essais: v.essais, lmin: v.lmin, lmax: v.lmax, difficile: !!v.difficile } : null }))  // 9.10 : mots et réglages de la meilleure partie  // 9.6 : essais du mot du jour d'aujourd'hui (0 = raté, null = pas joué)
       .filter(e => e.valeur > 0).sort((a, b) => b.valeur - a.valeur || (a.moy ?? 9) - (b.moy ?? 9) || String(a.pseudo).localeCompare(String(b.pseudo)));  // 9.11 : égalité de mots trouvés → moyenne d'essais la plus basse
   },
@@ -1628,6 +1632,7 @@ const Classements = {
     const st = lireStats(), serie = serieMotDuJour()[0], m = Math.max(st.mdj.meilleure_serie || 0, serie);
     const auj = aujourdhui(), dj = lireConfig().last_mdj === auj ? st.historique.find(x => x.g === "mdj" && x.d === auj) : null;  // 9.6 : résultat du jour (depuis les stats)
     const jour = dj ? { jour: auj, essais: dj.v ? Math.min(8, Number(dj.e) || 1) : 0 } : {};
+    const tps = tempsMoyenMdj(st.mdj); if (tps) jour.temps = Math.min(86400, tps);  // 9.24 : temps moyen
     const moy = moyenneMdj(st.mdj); if (moy) jour.moyenne = moy;  // 9.8 : moyenne d'essais (raté = 8)
     const trouves = Math.max(0, Math.trunc(Number(st.mdj.victoires) || 0));  // 9.11 : nombre total de mots du jour trouvés
     const lignes = { mdj: m > 0 || dj || trouves > 0 ? Object.assign({ pseudo: pseudo(), meilleure: m, actuelle: Math.min(serie, m), trouves: Math.min(100000, trouves), maj: SV }, jour) : null, marathon: st.marathon.meilleur_points > 0 ? Object.assign({ pseudo: pseudo(), record: Math.min(500, st.marathon.record), score: Math.min(10000000, st.marathon.meilleur_points), maj: SV }, detailMarathon(st.marathon.meilleur_detail)) : null };
@@ -1647,7 +1652,7 @@ const Classements = {
 function classementBloc(type, live = null) {
   const titre = type === "mdj" ? "Mot du jour" : "Marathon", sous = live ? "en direct" : type === "mdj" ? "meilleure série" : "meilleur score";
   const corps = h("div.cl-corps", {}, h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Chargement…")), note = h("div.cl-note");
-  const tete = type === "mdj" && !live ? h("div.cl-tete", {}, h("span.n", {}), h("span.cl-tr", {}, "Mots"), h("span.cl-cm", {}, "Moyenne"))  // 9.12
+  const tete = type === "mdj" && !live ? h("div.cl-tete", {}, h("span.n", {}), h("span.cl-tr", {}, "Mots"), h("span.cl-cm", {}, "Moyenne"), h("span.cl-ct", {}, "Temps moy."))  // 9.12
     : !live ? h("div.cl-tete", {}, h("span.n", {}), h("span.cl-mots", {}, "mots"), h("span.cl-meil", {}, "meilleur")) : null;  // 9.10 : marathon
   const moyTxt = m => m === null || m === undefined ? ["–", "pas"] : [m.toFixed(1).replace(".", ","), m <= 3.5 ? "ok" : m <= 4.5 ? "moyen" : "rate"];  // 9.8 : vert ≤ 3,5, jaune ≤ 4,5, rouge au-delà
   const b = h("div.classement.classement-" + type, {}, h("div.tt", {}, h("span", { html: svg(type === "mdj" ? "stats" : "infini", 18) }), titre, tete ? null : h("span.s", {}, sous)), tete, corps, note);
@@ -1658,7 +1663,7 @@ function classementBloc(type, live = null) {
     h("span.cl-mots", {}, h("span.puce.p-neutre", {}, e.det ? String(e.det.mots) : "–")), h("span.cl-meil", {}, h("span.puce.p-serie", {}, nombre(e.valeur))));
   const ligneMdj = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 9.11 : « Aujourd'hui » sous le pseudo
     h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo), flamme(e.actuelle)), h("span.det.j-" + jourTxt(e)[1], {}, "Aujourd'hui : " + jourTxt(e)[0])),
-    h("span.cl-tr", {}, h("span.puce.p-mots", {}, String(e.valeur))), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])));  // 9.12 : série 🔥 à droite du pseudo
+    h("span.cl-tr", {}, h("span.puce.p-mots", {}, String(e.valeur))), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-ct", {}, h("span.puce.p-temps", {}, texteTemps(e.temps))));  // 9.12 : série 🔥 à droite du pseudo
   const ligne = (e, rang, moi) => mdj ? ligneMdj(e, rang, moi) : type === "marathon" && !live ? ligneMarathon(e, rang, moi) : h("div.cl-l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },
     h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("span.n", {}, moi && live ? "Toi" : capitaliser(e.pseudo)),
     ...(mdj ? [h("span.cl-c1", {}, h("span.puce.p-serie", {}, "🔥 " + e.valeur)), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-c2", {}, h("span.puce.p-" + jourTxt(e)[1], {}, jourTxt(e)[0]))] : [h("span.v", {}, nombre(e.valeur))]));

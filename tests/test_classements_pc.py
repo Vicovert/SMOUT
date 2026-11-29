@@ -24,10 +24,11 @@ def inscrire(): return json.loads(urllib.request.urlopen(urllib.request.Request(
 uz = inscrire()
 req("PUT", f"v7/classements/marathon/{uz}", uz, {"pseudo": "ZEBULON", "record": 58, "score": 58000, "maj": SV}); req("PUT", f"v7/classements/mdj/{uz}", uz, {"pseudo": "ZEBULON", "meilleure": 40, "trouves": 55, "maj": SV})
 req("PUT", f"v7/profils/{uz}", uz, {"pseudo": "ZEBULON", "code": "", "vu": SV, "salon": "", "cree": 1790000000000})
-design.maj_config(pseudo="ZOE", stats={"mdj": {"parties": 9, "victoires": 9, "repartition": {}, "serie": 0, "meilleure_serie": 6, "meilleur_score": 0}, "marathon": {"parties": 2, "record": 11, "record_score": 0, "mots": 20, "meilleur_points": 11000}})
+design.maj_config(pseudo="ZOE", stats={"mdj": {"parties": 9, "victoires": 9, "repartition": {}, "serie": 0, "meilleure_serie": 6, "meilleur_score": 0, "temps_total": 918, "temps_nb": 9}, "marathon": {"parties": 2, "record": 11, "record_score": 0, "mots": 20, "meilleur_points": 11000}})
 ok("compte créé", compte.creer(f"zoe{int(time.time())}@test.fr", "secret1") is None)
 classements.pousser(); moi = compte.auth().uid; d = db()["v7"]["classements"]
 ok("envoyé à la base (mot du jour 6, 9 trouvés, marathon 11)", d["mdj"][moi]["meilleure"] == 6 and d["mdj"][moi].get("trouves") == 9 and d["marathon"][moi]["record"] == 11 and d["marathon"][moi].get("score") == 11000)
+ok("9.24 : temps moyen envoyé à la base (102 s) et relu", d["mdj"][moi].get("temps") == 102 and next(e for e in classements.lire("mdj") if e["uid"] == moi)["temps"] == 102 and classements.texte_temps(102) == "1:42" and classements.texte_temps(None) == "–")
 l = classements.lire("marathon")
 ok("lecture triée", [e["valeur"] for e in l] == sorted([e["valeur"] for e in l], reverse=True) and l[0]["valeur"] >= 58)
 app = Mn.MenuPrincipal()

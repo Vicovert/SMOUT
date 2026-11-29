@@ -2,6 +2,10 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 9.24
+- Classement du mot du jour : colonne « Temps moy. » (demandée par Victor ; maquette validée sur pages complètes) à droite de « Moyenne » : temps moyen des mots du jour trouvés, au format `1:42`, « – » si aucun. Le temps de chaque mot du jour trouvé est cumulé dans les statistiques (`temps_total`, `temps_nb`, synchronisés avec le compte ; seuls les mots trouvés à partir de la 9.24 comptent), envoyé au classement (`classements/mdj/<uid>/temps`, 1 à 86 400 s ; règles Firebase mises à jour) et relu. PC et web (`tempsMoyenMdj` / `temps_moyen_mdj`, `texteTemps` / `texte_temps`).
+- Tests : `test_regles` 150, `classements_web` et `test_classements_pc` (temps 1:42 envoyé et affiché).
+
 ## 9.23
 - Test des thèmes étendu (demandé par Victor : « toutes les pages, pas seulement l'accueil ») : web 26 pages (mot du jour déjà joué / en cours, fins de partie solo et marathon, mot inconnu, bandeau d'invitation, fenêtre « quitter la partie »…) × 40 thèmes = 1 040 pages, PC 20 pages (salon, partie multi, scores finaux, fins de partie, mot inconnu…) × 40 thèmes. Résultat : web 0 texte caché ; PC : 6 textes cachés trouvés sur les pages multijoueur (« Hôte », « Donner l'hôte », règle du mode, scores finaux, bouton inactif) corrigés (`design.teinte`), 0 ensuite. CI : 6 jobs `themes-1..6`.
 - Vérification de tout ce qui est visible (demandé par Victor : « lance la vérification de tout ce qui est visible ») : les parcours comparent avant / après chaque sortie, pause, retour et rechargement un instantané complet (chiffres du haut, grilles, couleur de chaque touche du clavier, message, boutons) pour les 8 modes multi et le mot du jour (web) ; mot du jour PC (grille, clavier, essai). Texte de fin de manche gagnée rétabli identique à la reprise (« Bien joué ! »). Le chrono en multi est un compte à rebours (ne doit jamais remonter).

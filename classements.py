@@ -10,6 +10,17 @@ SV = {".sv": "timestamp"}
 ENVOYE = {}
 
 
+def temps_moyen_mdj(s):
+    """9.24 : temps moyen des mots du jour trouvés, en secondes ; None si aucun (identique à tempsMoyenMdj du site)."""
+    n = int(s.get("temps_nb") or 0)
+    return int(s["temps_total"] / n + 0.5) if n > 0 and (s.get("temps_total") or 0) > 0 else None
+
+
+def texte_temps(t):
+    """9.24 : « 1:42 » (identique à texteTemps du site)."""
+    return "–" if t is None else f"{t // 60}:{t % 60:02d}"
+
+
 def moyenne_mdj(s):
     """9.8 : moyenne d'essais au mot du jour (raté = 8), arrondie au centième ; None si aucune partie (identique à moyenneMdj du site)."""
     total = trouves = 0
@@ -37,6 +48,7 @@ def lire(type_):
     l = [{"uid": u, "pseudo": v.get("pseudo") or "?", "valeur": int(v.get("trouves" if type_ == "mdj" else "score") or 0),  # 9.11 : mot du jour classé par mots trouvés "actuelle": int(v.get("actuelle") or 0),
           "jour": max(0, int(v.get("essais") or 0)) if v.get("jour") == auj else None,
           "moy": v["moyenne"] if isinstance(v.get("moyenne"), (int, float)) and v["moyenne"] > 0 else None,
+          "temps": int(v["temps"]) if isinstance(v.get("temps"), (int, float)) and v["temps"] > 0 else None,  # 9.24
           "det": {"mots": v["mots"], "essais": v.get("essais"), "lmin": v.get("lmin"), "lmax": v.get("lmax"), "difficile": bool(v.get("difficile"))}
                  if type_ == "marathon" and isinstance(v.get("mots"), (int, float)) else None}  # 9.10  # 9.6 : essais du mot du jour d'aujourd'hui (0 = raté, None = pas joué)
          for u, v in d.items() if isinstance(v, dict)]
@@ -53,6 +65,8 @@ def pousser():
     auj = datetime.date.today().isoformat()  # 9.6 : résultat du jour (depuis les stats)
     dj = next((x for x in st["historique"] if x.get("g") == "mdj" and x.get("d") == auj), None) if design.lire_config().get("last_mdj") == auj else None
     jour = {"jour": auj, "essais": min(8, int(dj.get("e") or 1)) if dj.get("v") else 0} if dj else {}
+    tps = temps_moyen_mdj(st["mdj"])
+    if tps: jour["temps"] = min(86400, tps)  # 9.24 : temps moyen
     moy = moyenne_mdj(st["mdj"])
     if moy: jour["moyenne"] = moy  # 9.8 : moyenne d'essais (raté = 8)
     trouves = max(0, int(st["mdj"].get("victoires") or 0))  # 9.11 : nombre total de mots du jour trouvés
@@ -85,7 +99,8 @@ class PanneauClassement(tk.Frame):
         if self.deux:
             etiq = t.winfo_children()[-1]; etiq.pack_forget()
             tt = tk.Frame(self.p.interieur, bg=P["panneau"]); tt.pack(fill="x", pady=(4, 0))
-            etiquette(tt, "Moyenne", "texte", 11, P["texte2"], True, width=9, anchor="e").pack(side="right", padx=(0, 4))  # 9.12
+            etiquette(tt, "Temps moy.", "texte", 11, P["texte2"], True, width=9, anchor="e").pack(side="right", padx=(0, 4))  # 9.24
+            etiquette(tt, "Moyenne", "texte", 11, P["texte2"], True, width=8, anchor="e").pack(side="right", padx=(0, 4))  # 9.12
             etiquette(tt, "Mots", "texte", 11, P["texte2"], True, width=7, anchor="e").pack(side="right")
         self.mar = type_ == "marathon" and live is None  # 9.10 : 2 lignes (pseudo puis réglages), colonnes « mots » et « meilleur »
         if self.mar:
@@ -141,6 +156,7 @@ class PanneauClassement(tk.Frame):
             if self.deux:
                 m = e.get("moy")  # 9.12 : mots trouvés (bleu) et moyenne  # 9.8 : vert ≤ 3,5, jaune ≤ 4,5, rouge au-delà
                 mc = P["texte2"] if m is None else P["succes"] if m <= 3.5 else P["mal"] if m <= 4.5 else P["danger"]
+                puce(f, texte_temps(e.get("temps")), P["texte"], 64, gras=e.get("temps") is not None).pack(side="right", padx=(4, 2))  # 9.24 : temps moyen
                 puce(f, "–" if m is None else f"{m:.1f}".replace(".", ","), mc, 64, gras=m is not None).pack(side="right", padx=(4, 2))
                 puce(f, str(e["valeur"]), BLEU_MDJ, 56).pack(side="right", padx=4)
             elif self.mar:
