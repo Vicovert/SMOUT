@@ -11,7 +11,7 @@ def _appel_tk_sur(self, *args):
     return _appel_tk(self, *args)
 tk.CallWrapper.__call__ = _appel_tk_sur
 
-VERSION_APP = "9.20"
+VERSION_APP = "9.21"
 URL_WEB = "https://vicovert.github.io/SMOUT/"
 
 def mot_graine(liste_triee, graine, index=0):
@@ -1132,6 +1132,40 @@ def lire_stats():
     st["marathon"] = dict({"parties": 0, "record": 0, "record_score": 0, "mots": 0, "meilleur_points": 0}, **(st.get("marathon") or {}))
     st.setdefault("historique", [])
     return st
+
+def reparer_doublons_mdj():
+    """9.21 : réparation des mots du jour comptés deux fois le même jour (bug d'avant la 9.17 : partie jouée avant la connexion au compte, puis rejouée).
+    On garde la 1re partie du jour, on retire les suivantes des statistiques et on recalcule les séries. Sans effet s'il n'y a pas de doublon
+    (identique à reparerDoublonsMdj du site). Renvoie le nombre de parties retirées."""
+    st = lire_stats(); h = st["historique"]; vus, retirer = set(), []
+    for i in range(len(h) - 1, -1, -1):
+        if h[i].get("g") == "mdj":
+            if h[i].get("d") in vus: retirer.append(i)
+            else: vus.add(h[i].get("d"))
+    if not retirer: return 0
+    s = st["mdj"]; gagnes = 0
+    for i in retirer:
+        x = h[i]; s["parties"] = max(0, s["parties"] - 1)
+        if x.get("v"):
+            gagnes += 1; s["victoires"] = max(0, s["victoires"] - 1); k = str(x.get("e"))
+            if s["repartition"].get(k):
+                s["repartition"][k] -= 1
+                if s["repartition"][k] <= 0: del s["repartition"][k]
+    st["historique"] = [x for i, x in enumerate(h) if i not in retirer]
+    mdj = [x for x in st["historique"] if x.get("g") == "mdj"]  # du plus récent au plus ancien
+    en_tete = 0
+    while en_tete < len(mdj) and mdj[en_tete].get("v"): en_tete += 1
+    s["serie"] = max(en_tete, s["serie"] - gagnes) if en_tete == len(mdj) else en_tete  # historique limité à 30 parties
+    s["meilleure_serie"] = max(s["serie"], s["meilleure_serie"] - gagnes)
+    jours = sorted({x.get("d") for x in mdj if x.get("v")}, reverse=True); maj = {"stats": st}
+    if jours:
+        n = 1
+        for i in range(1, len(jours)):
+            if datetime.date.fromisoformat(jours[i]) == datetime.date.fromisoformat(jours[i - 1]) - datetime.timedelta(days=1): n += 1
+            else: break
+        cfg = lire_config()
+        maj["mdj_dernier_gagne"] = jours[0]; maj["mdj_serie"] = max(n, cfg.get("mdj_serie", 0) if cfg.get("mdj_dernier_gagne") == jours[0] else 0)
+    maj_config(**maj); return len(retirer)
 
 def enregistrer_partie(genre, victoire, essais=0, score=0, mot="", detail=""):
     """genre : solo, mdj (une partie) ; pour le marathon, utiliser enregistrer_marathon."""

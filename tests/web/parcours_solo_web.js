@@ -1,0 +1,80 @@
+// 9.21 « parcours » solo (web, faux serveur) : mot du jour joué déconnecté puis connecté, sur un autre appareil, rechargé en cours de partie ;
+// jamais deux mots du jour le même jour, jamais compté deux fois dans les statistiques ni le classement.
+const puppeteer = require("puppeteer-core");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/";
+const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i && !c ? "  — " + i : "")); };
+const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {};
+(async () => {
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
+  const err = [];
+  async function joueur(nom) {
+    const p = await (await b.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 860 });
+    p.on("pageerror", e => err.push(nom + ": " + e.message)); p.on("dialog", d => d.accept());
+    await p.setRequestInterception(true);
+    p.on("request", async r => { const u = r.url(); let c = null;
+      if (u.includes("firebasedatabase.app")) c = BASE + "/" + u.split(".app/")[1]; else if (u.includes("securetoken")) c = BASE + "/token"; else if (u.includes("identitytoolkit")) c = BASE + "/signup";
+      if (!c) return r.continue();
+      if (r.method() === "OPTIONS") return r.respond({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Allow-Headers": "*" } });
+      const x = await fetch(c, { method: r.method(), body: r.postData(), headers: { "Content-Type": r.headers()["content-type"] || "application/json" } });
+      r.respond({ status: x.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: await x.text() }); });
+    await p.evaluateOnNewDocument(n => { if (!sessionStorage.getItem("i")) { localStorage.setItem("smout_config", JSON.stringify({ pseudo: n })); sessionStorage.setItem("i", "1"); } }, nom);
+    await p.goto(SITE, { waitUntil: "networkidle0" }); await p.evaluate(() => FB.jeton()); return p;
+  }
+  const ev = (p, f, ...a) => p.evaluate(f, ...a);
+  const attendre = async (p, f, t = 15000, ...a) => { const fin = Date.now() + t; while (Date.now() < fin) { try { if (await ev(p, f, ...a)) return true; } catch (e) {} await sleep(250); } return false; };
+  
+  const mel = `parcours${Date.now()}@test.fr`;
+  const motDuJour = p => ev(p, async () => { await MOTS.pret; return motGraine(trier(MOTS.liste), "mdj:" + aujourdhui()); });
+  const taper = async (p, m) => { await p.keyboard.type(m, { delay: 25 }); await p.keyboard.press("Enter"); await sleep(700); };
+  const motValide = (p, essais) => ev(p, e => { const t = [...document.querySelector(".grille").querySelectorAll(".tuile")], c = t.length / e, i = t[0].textContent; return [...MOTS.banque].find(m => m.length === c && m[0] === i) || null; }, essais);
+  const lettres = p => ev(p, () => [...document.querySelector(".grille").querySelectorAll(".tuile")].map(t => t.textContent).join("").length);
+  const dejaJoue = async p => { await ev(p, () => { solo("mdj"); }); return attendre(p, () => /Déjà joué aujourd'hui/.test(document.body.innerText), 6000); };
+  const stats = p => ev(p, () => { const s = lireStats(); return { parties: s.mdj.parties, vic: s.mdj.victoires, hist: s.historique.filter(x => x.g === "mdj").length, last: lireConfig().last_mdj === aujourdhui() }; });
+  const classement = async uid => ((await db()).v7.classements?.mdj || {})[uid];
+
+  // --- 1. appareil A, déconnecté : mot du jour gagné du premier coup
+  const A = await joueur("ALICE");
+  const mot = await motDuJour(A);
+  await ev(A, () => { solo("mdj"); }); await attendre(A, () => !!document.querySelector(".clavier"), 10000); await sleep(400);
+  await taper(A, mot.slice(1));
+  ok("A déconnecté : mot du jour gagné", await attendre(A, () => /Bravo/.test(document.body.innerText), 6000));
+  let s = await stats(A);
+  ok("A : une seule partie comptée", s.parties === 1 && s.vic === 1 && s.hist === 1 && s.last, JSON.stringify(s));
+  ok("A déconnecté : impossible de rejouer", await dejaJoue(A));
+  // --- 2. A recharge la page, puis crée son compte
+  await A.reload({ waitUntil: "networkidle0" }); await ev(A, () => FB.jeton());
+  ok("A rechargé : toujours « Déjà joué »", await dejaJoue(A));
+  await ev(A, async m => { await Compte.creer(m, "secret1"); }, mel); await sleep(1500);
+  ok("A connecté (compte créé après avoir joué) : impossible de rejouer", await dejaJoue(A));
+  s = await stats(A); ok("A connecté : toujours une seule partie comptée", s.parties === 1 && s.vic === 1, JSON.stringify(s));
+  const uA = await ev(A, () => FB.uid); await ev(A, () => accueil()); await sleep(2500);
+  const cl = await classement(uA);
+  ok("classement : 1 mot trouvé (pas 2)", cl && cl.trouves === 1, JSON.stringify(cl));
+  // --- 3. appareil B (neuf), connecté au même compte : le compte dit « déjà joué »
+  const B = await joueur("ALICE");
+  await ev(B, async m => { await Compte.connecter(m, "secret1"); }, mel); await sleep(1500);
+  ok("B (autre appareil) : mot du jour déjà joué sur le compte", await dejaJoue(B));
+  s = await stats(B); ok("B : statistiques du compte retrouvées (1 partie)", s.parties === 1 && s.vic === 1, JSON.stringify(s));
+  // --- 4. appareil C (neuf, déconnecté) : joue le mot du jour, puis se connecte au compte qui l'a déjà joué
+  const C = await joueur("ALICE");
+  await ev(C, () => { solo("mdj"); }); await attendre(C, () => !!document.querySelector(".clavier"), 10000); await sleep(400);
+  const faux = await motValide(C, 7), vierge = await lettres(C);
+  await taper(C, faux.slice(1));
+  ok("C déconnecté : un essai joué sur le mot du jour", await lettres(C) > vierge);
+  await C.reload({ waitUntil: "networkidle0" }); await ev(C, () => FB.jeton());
+  await ev(C, () => { solo("mdj"); }); await attendre(C, () => !!document.querySelector(".clavier"), 10000); await sleep(700);
+  ok("C rechargé en cours de mot du jour : ses essais sont retrouvés (pas de grille vierge)", await lettres(C) > vierge);
+  await ev(C, () => accueil()); await ev(C, async m => { await Compte.connecter(m, "secret1"); }, mel); await sleep(1500);
+  ok("C se connecte au compte qui a déjà joué : mot du jour déjà joué, essais en cours effacés", await dejaJoue(C));
+  s = await stats(C); ok("C : pas de partie en plus après la connexion", s.parties === 1 && s.vic === 1, JSON.stringify(s));
+  // --- 5. marathon : une partie, une seule entrée dans les statistiques et le classement
+  await ev(A, () => { solo("marathon"); }); await attendre(A, () => !!document.querySelector(".clavier"), 10000); await sleep(400);
+  const ess = await ev(A, () => configSolo().nb_essais);
+  for (let i = 0; i < ess; i++) { const m = await motValide(A, ess); if (!m) break; await taper(A, m.slice(1)); if (/Marathon terminé/.test(await ev(A, () => document.body.innerText))) break; }
+  ok("marathon : terminé", await attendre(A, () => /Marathon terminé/.test(document.body.innerText), 8000));
+  const st = await ev(A, () => lireStats().marathon.parties);
+  ok("marathon : une seule partie comptée", st === 1, st);
+  ok("aucune erreur JavaScript", !err.length, err.join(" | "));
+  console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);
+})().catch(e => { console.log("EXCEPTION", e); process.exit(1); });

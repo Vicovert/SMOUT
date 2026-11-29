@@ -29,7 +29,13 @@ etape "Amis (PC)"; xpy "$ICI/test_amis_pc.py" "$DEPOT" 2>&1 | tee /tmp/t_amis_pc
 etape "Spectateurs et demandes pour regarder (PC)"; xpy "$ICI/test_spectateur_pc.py" "$DEPOT" 2>&1 | tee /tmp/t_spect_pc.txt | grep -E "ÉCHEC|conformes|Traceback"; verifier /tmp/t_spect_pc.txt
 fi
 if groupe base-web; then
-for t in solo_web solo72_web hors_ligne captures_multi clavier_tel jeu_tel spectateur_web amis_web frappe_web classements_web retour_tel horloge_decalee reveil_tel reprise_web; do etape "Web : $t"; (cd "$ICI/web" && timeout 400 node $t.js) 2>&1 | tee /tmp/t_$t.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_$t.txt; done
+for t in solo_web solo72_web hors_ligne captures_multi clavier_tel jeu_tel spectateur_web amis_web frappe_web classements_web retour_tel horloge_decalee reveil_tel reprise_web repar_mdj; do etape "Web : $t"; (cd "$ICI/web" && timeout 400 node $t.js) 2>&1 | tee /tmp/t_$t.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_$t.txt; done
+fi
+if groupe parcours; then
+# Parcours : les trajets inhabituels d'un joueur (2e partie dans le même salon, pause, rechargement, mot du jour avant/après connexion…) pour chaque mode et fonctionnalité
+etape "Parcours solo : mot du jour (déconnecté, connecté, autre appareil), marathon"; (cd "$ICI/web" && timeout 400 node parcours_solo_web.js) 2>&1 | tee /tmp/t_pso.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_pso.txt
+etape "Parcours multi : 4 modes"; (cd "$ICI/web" && timeout 500 node parcours_web.js CLASSIQUE BLAST PRECISION MYSTERE) 2>&1 | tee /tmp/t_pm1.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_pm1.txt
+etape "Parcours multi : 4 autres modes"; (cd "$ICI/web" && timeout 500 node parcours_web.js RUSH CHAINE COOP ELIMINATION) 2>&1 | tee /tmp/t_pm2.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_pm2.txt
 fi
 S="$ICI/scenario.sh"
 if bloc croise-a; then

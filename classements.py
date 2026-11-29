@@ -47,6 +47,7 @@ def lire(type_):
 def pousser():
     """Nos valeurs (compte seulement), quand elles ont changé."""
     if not compte.email() or not compte.auth().jeton(): return
+    design.reparer_doublons_mdj()  # 9.21 : mots du jour comptés en double
     st = design.lire_stats(); serie = design.serie_mot_du_jour()[0]; m = max(st["mdj"].get("meilleure_serie", 0), serie)
     ps = amis.pseudo(); u = amis.uid()
     auj = datetime.date.today().isoformat()  # 9.6 : résultat du jour (depuis les stats)

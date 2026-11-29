@@ -905,6 +905,31 @@ function lireStats() {
   st.marathon = Object.assign({ parties: 0, record: 0, record_score: 0, mots: 0, meilleur_points: 0 }, st.marathon || {});
   st.historique = st.historique || []; return st;
 }
+/* 9.21 : réparation des mots du jour comptés deux fois le même jour (bug d'avant la 9.17 : partie jouée avant la connexion au compte, puis rejouée).
+   On garde la 1re partie du jour, on retire les suivantes des statistiques et on recalcule les séries. Sans effet s'il n'y a pas de doublon
+   (identique à reparer_doublons_mdj de design.py). Renvoie le nombre de parties retirées. */
+function reparerDoublonsMdj() {
+  const st = lireStats(), h = st.historique, vus = new Set(), retirer = [];
+  for (let i = h.length - 1; i >= 0; i--) if (h[i].g === "mdj") { if (vus.has(h[i].d)) retirer.push(i); else vus.add(h[i].d); }
+  if (!retirer.length) return 0;
+  const s = st.mdj; let gagnes = 0;
+  for (const i of retirer) {
+    const x = h[i]; s.parties = Math.max(0, s.parties - 1);
+    if (x.v) { gagnes++; s.victoires = Math.max(0, s.victoires - 1); const k = String(x.e); if (s.repartition[k]) { s.repartition[k]--; if (s.repartition[k] <= 0) delete s.repartition[k]; } }
+  }
+  st.historique = h.filter((_, i) => !retirer.includes(i));
+  const mdj = st.historique.filter(x => x.g === "mdj");  // du plus récent au plus ancien
+  let enTete = 0; while (enTete < mdj.length && mdj[enTete].v) enTete++;
+  s.serie = enTete === mdj.length ? Math.max(enTete, s.serie - gagnes) : enTete;  // historique limité à 30 parties : si tout est gagné, la série peut être plus longue
+  s.meilleure_serie = Math.max(s.serie, s.meilleure_serie - gagnes);
+  // série du jour : jours consécutifs gagnés jusqu'au dernier mot du jour gagné
+  const jours = [...new Set(mdj.filter(x => x.v).map(x => x.d))].sort().reverse(), maj = { stats: st };
+  if (jours.length) {
+    let n = 1; for (let i = 1; i < jours.length; i++) { const a = new Date(jours[i - 1] + "T12:00:00"); a.setDate(a.getDate() - 1); const veille = `${a.getFullYear()}-${String(a.getMonth() + 1).padStart(2, "0")}-${String(a.getDate()).padStart(2, "0")}`; if (jours[i] === veille) n++; else break; }
+    maj.mdj_dernier_gagne = jours[0]; maj.mdj_serie = Math.max(n, lireConfig().mdj_dernier_gagne === jours[0] ? lireConfig().mdj_serie || 0 : 0);
+  }
+  majConfig(maj); return retirer.length;
+}
 function enregistrerPartie(genre, victoire, essais = 0, score = 0, mot = "", detail = "") {
   const st = lireStats(), s = st[genre];
   s.parties++;
@@ -1561,6 +1586,7 @@ const Classements = {
   },
   async pousser() {  // nos valeurs (compte seulement), quand elles ont changé
     if (!Compte.email() || !FB.uid) return;
+    reparerDoublonsMdj();  // 9.21 : mots du jour comptés en double
     const st = lireStats(), serie = serieMotDuJour()[0], m = Math.max(st.mdj.meilleure_serie || 0, serie);
     const auj = aujourdhui(), dj = lireConfig().last_mdj === auj ? st.historique.find(x => x.g === "mdj" && x.d === auj) : null;  // 9.6 : résultat du jour (depuis les stats)
     const jour = dj ? { jour: auj, essais: dj.v ? Math.min(8, Number(dj.e) || 1) : 0 } : {};

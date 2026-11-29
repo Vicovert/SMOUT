@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 9.21
+- Réparation des mots du jour comptés en double (signalé par Victor : un ami a joué avant et après la création de son compte, avant la 9.17) : au démarrage (envoi des classements), `reparerDoublonsMdj` / `reparer_doublons_mdj` repèrent dans l'historique les jours avec plusieurs mots du jour, gardent la 1re partie et retirent les suivantes des statistiques (parties, victoires, répartition) ; séries et « dernier gagné » recalculés ; le classement se met à jour tout seul. Sans effet s'il n'y a pas de doublon. PC et web.
+- Nouveau banc « parcours » (job `parcours` du CI, `tests/web/parcours_web.js`, `parcours_solo_web.js`) : les trajets inhabituels d'un joueur que les parties normales ne couvrent pas. Multi, pour chaque mode (sauf Mot piégé) : partie → retour au salon → 2e partie dans le même salon (scores, grilles, éliminés remis à zéro), pause puis reprise, rechargement de la page puis « Reprendre ». Solo : mot du jour déconnecté / connecté / autre appareil / rechargé en cours de partie, marathon (jamais 2 parties comptées).
+- Outil `tests/web/themes_contraste.js` : mesure, pour les 40 thèmes et 19 pages, le contraste de chaque texte et icône avec son fond réel (semi-transparences et dégradés compris). Premier passage : 39 thèmes sur 40 ont au moins un texte sous 3:1 (surtout les thèmes clairs : texte jaune `mal` des scores, couleurs des modes, pastilles). Correction prévue en 9.22 (validation de Victor sur des captures avant/après).
+
 ## 9.20
 - Anti-triche (signalé par Victor : en quittant puis en revenant dans une partie, le mot repartait à zéro et on pouvait regagner un point) : à la reprise d'une partie (pause puis « Reprendre »), on retrouve ses essais de la manche, la manche déjà gagnée ou perdue reste finie (« Tu as déjà trouvé ce mot ») et, en Rush / Chaîne, le mot en cours (`rush_index`, aussi retenu dans `partie_en_cours` si la fiche du joueur a été effacée). PC et web (`restaurer`).
 - Téléphone : en fin de manche, ma grille reste affichée (en premier, « (toi) ») à la taille des grilles des autres, au lieu de disparaître.
