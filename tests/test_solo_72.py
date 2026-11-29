@@ -86,6 +86,16 @@ j.controller.retour_accueil(); pump(0.3)
 ok("mot du jour quitté en cours : pas compté comme joué", D.serie_mot_du_jour()[1] is False and D.lire_config().get("last_mdj") != __import__("datetime").date.today().isoformat())
 app.ouvrir_solo(True); pump(0.5); j = jeu()
 ok("mot du jour repris avec son essai déjà fait", j.ligne_actuelle == 1 and "".join(c.cget("text") for c in j.grille_labels[0]) == essai and len(j.historique_complet) == 1)
+# 9.22 : tout ce qui se voit est identique après sortie / retour : grille (lettres et couleurs), couleurs du clavier, numéro d'essai
+def instantane(j):
+    return {"grille": [[(c.cget("text"), c.cget("bg")) for c in l] for l in j.grille_labels], "clavier": dict(j.statut_lettres), "essai": j.s_essai.lbl.cget("text"), "ligne": j.ligne_actuelle}
+D.maj_config(last_mdj="", mdj_en_cours=None, mdj_temps=None)
+app.ouvrir_solo(True); pump(); j = jeu(); vus = []
+for _ in range(2):
+    essai2 = [m for m in sorted(j.controller.banque_verif) if len(m) == len(j.mot) and m[0] == j.mot[0] and m != j.mot and m not in vus][0]; vus.append(essai2); [j.ajouter_lettre(ch) for ch in essai2[1:]]; j.valider(); pump(0.4)  # vraies frappes : les lettres s'affichent comme en jeu
+avant = instantane(j); j.controller.retour_accueil(); pump(0.3); app.ouvrir_solo(True); pump(0.6); j = jeu(); apres = instantane(j)
+ok("9.22 : mot du jour quitté puis revenu : tout ce qui se voit est identique (grille, clavier, essai)", avant == apres and avant["ligne"] == 2, [(i, a, b) for i, (a, b) in enumerate(zip(avant["grille"], apres["grille"])) if a != b][:2])
+D.maj_config(last_mdj="", mdj_en_cours=None, mdj_temps=None)
 # 9.22 : le chrono ne repart pas de zéro quand on quitte puis revient (même sans essai validé)
 import time as _t
 D.maj_config(last_mdj="", mdj_en_cours=None, mdj_temps=None)

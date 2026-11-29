@@ -91,6 +91,13 @@ const SCAN = () => {
     ["solo : partie", async () => { await solo("libre"); }], ["marathon : partie", async () => { await solo("marathon"); }],
     ["multi (accueil)", () => multiAccueil()], ["créer un salon", () => creerSalon()],
     ["salon", () => salon()], ["multi : partie", async () => { await partie(); }], ["multi : résultats", async () => { await resultats(); }],
+    ["mot du jour : déjà joué", () => { solo("mdj"); }],
+    ["mot du jour : partie", async () => { majConfig({ last_mdj: "" }); await solo("mdj"); }],
+    ["solo : fin de partie", async () => { await solo("libre"); await new Promise(r => setTimeout(r, 600)); [...document.querySelectorAll("button.lien")].find(x => x.textContent === "Abandonner").click(); }],
+    ["marathon : fin de partie", async () => { await solo("marathon"); await new Promise(r => setTimeout(r, 600)); [...document.querySelectorAll("button.lien")].find(x => x.textContent === "Abandonner").click(); }],
+    ["solo : mot inconnu", async () => { await solo("libre"); await new Promise(r => setTimeout(r, 500)); const l = document.querySelector(".grille").querySelectorAll(".tuile").length / (configSolo().nb_essais); for (const ch of "ZQXWVJKB".slice(0, l - 1)) document.dispatchEvent(new KeyboardEvent("keydown", { key: ch })); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" })); }],
+    ["bandeau invitation", async () => { accueil(); const b = h("div.bandeau-inv", {}, avatar("Zebulon", 34, 1), h("div.txt", {}, h("b", {}, "Zebulon"), " t'invite dans son salon"), h("button.btn", {}, "Rejoindre")); document.body.append(b); }],
+    ["multi : quitter la partie", async () => { await partie(); for (let i = 0; i < 20 && !document.querySelector('button.icone[aria-label="Quitter"]'); i++) await new Promise(r => setTimeout(r, 300)); document.querySelector('button.icone[aria-label="Quitter"]').click(); }],
     ["fenêtre info", () => { accueil(); informer("Message de test pour vérifier la lisibilité du texte.", "Information"); }],
     ["fenêtre choix", () => { accueil(); dialogue("Quitter ?", "Veux-tu vraiment quitter cette partie en cours ?", [["Annuler", false, "discret"], ["Quitter", true]]); }],
   ];
@@ -111,7 +118,7 @@ const SCAN = () => {
           if (x.r < SEUIL) (problemes[`${nom} · ${x.el} · « ${x.texte} »`] ||= []).push([n, x.r, x.fg, x.bg]);
           else if (x.r < FAIBLE) (faibles[`${nom} · ${x.el} · « ${x.texte} »`] ||= []).push([n, x.r]);
         }
-        await ev(A, () => { document.querySelectorAll(".voile:not(.cache) .dlg-non, .voile:not(.cache) button").forEach((x, i) => { if (!i) x.click(); }); });
+        await ev(A, () => { document.querySelectorAll(".bandeau-inv").forEach(x => x.remove()); majConfig({ last_mdj: new Date().toISOString().slice(0, 10) }); document.querySelectorAll(".voile:not(.cache) .dlg-non, .voile:not(.cache) button").forEach((x, i) => { if (!i) x.click(); }); });
       } catch (e) { sansEcran.add(`${nom} : ${String(e && e.stack || e).slice(0, 300)}`); }
     }
     await ev(A, () => { if (M.lobby === "") return; }); 

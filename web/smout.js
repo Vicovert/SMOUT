@@ -2271,7 +2271,7 @@ async function partie() {
     if (dejaFini || (!RUSHS.includes(mode) && mode !== "COOP" && (trouve || lignes.length >= essais))) {
       G.fini = true; G.agrandi = false; (gMoi.cases[Math.min(G.ligne, gMoi.cases.length - 1)] || []).forEach(t => t.classList.remove("curseur"));
       if (!dejaFini) FB.put(`lobbies/${M.lobby}/fini_states/${FB.uid}`, true);
-      msg.textContent = trouve ? "Tu as déjà trouvé ce mot" : "Manche terminée"; msg.style.color = trouve ? "var(--succes)" : "var(--texte2)";
+      msg.textContent = trouve ? "Bien joué !" : "Manche terminée"; msg.style.color = trouve ? "var(--succes)" : "var(--texte2)";
       lienDef.classList.remove("cache");
     }
   }

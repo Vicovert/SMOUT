@@ -11,7 +11,7 @@ def _appel_tk_sur(self, *args):
     return _appel_tk(self, *args)
 tk.CallWrapper.__call__ = _appel_tk_sur
 
-VERSION_APP = "9.22"
+VERSION_APP = "9.23"
 URL_WEB = "https://vicovert.github.io/SMOUT/"
 
 def mot_graine(liste_triee, graine, index=0):
@@ -332,7 +332,7 @@ class Bouton(tk.Canvas):
             fill = eclaircir(fill, 1.12) if v == "principal" else melanger(fill, P["texte"], 0.07)
         if not self.actif:
             fill = melanger(fill, P["fond"], 0.55) if fill else fill
-            fg = melanger(fg, P["fond"], 0.5); out = melanger(out, P["fond"], 0.5) if out else out
+            fg = teinte(melanger(fg, P["fond"], 0.5), [fill or fond_parent(self)], 3.2); out = melanger(out, P["fond"], 0.5) if out else out  # bouton inactif : estompé mais lisible
         return fill, out, fg
 
     def _dessiner(self):
@@ -793,7 +793,7 @@ class Stat(tk.Frame):
         self.suffixe = etiquette(self.f, "", "chiffres", taille * 0.55, P["texte2"]); self.suffixe.pack(side="left", anchor="s", pady=(0, taille * 0.12))
     def set(self, valeur, couleur=None, suffixe=None):
         self.lbl.config(text=valeur)
-        if couleur: self.lbl.config(fg=couleur)
+        if couleur: self.lbl.config(fg=teinte(couleur, [self.lbl.cget("bg")]))
         if suffixe is not None: self.suffixe.config(text=suffixe)
 
 

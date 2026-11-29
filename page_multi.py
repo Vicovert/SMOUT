@@ -858,7 +858,7 @@ class PageLobby(tk.Frame):
         if getattr(self, "_sig_bandeau", None) == sig: return
         self._sig_bandeau = sig
         rush = mode in RUSHS
-        self.lbl_regle.config(text=REGLES_MODES.get(mode, ""), fg=mc)
+        self.lbl_regle.config(text=REGLES_MODES.get(mode, ""), fg=design.teinte(mc, [P["fond"]]))
         self._placer_tuiles(rush)
         self.s_time.set_libelle("Temps de jeu" if rush else "Temps pour deviner" if mode == "PIEGE" else "Temps par manche")
         self.c_rounds.set_libelle("Manches max" if mode == "ELIMINATION" else "Manches")
@@ -946,7 +946,7 @@ class PageLobby(tk.Frame):
         action (9.1) : (texte, fonction) → « Passer spectateur » sur sa propre ligne, « Prendre la place » sur une place libre (spectateur)."""
         c.delete("all"); w, h = 292, 48
         def lien(texte, f):
-            c.create_text(w - 12, h / 2, text=texte, anchor="e", fill=P["mal"], font=police("texte", 13, True), tags="action")
+            c.create_text(w - 12, h / 2, text=texte, anchor="e", fill=design.teinte(P["mal"], [c.cget("bg")], 5), font=police("texte", 13, True), tags="action")
             c.tag_bind("action", "<ButtonRelease-1>", lambda e=None: f())
             c.tag_bind("action", "<Enter>", lambda e=None: c.config(cursor="hand2")); c.tag_bind("action", "<Leave>", lambda e=None: c.config(cursor=""))
         if nom is None:
@@ -964,13 +964,13 @@ class PageLobby(tk.Frame):
         aff = nom.capitalize() + (" (vous)" if moi else "")
         c.create_text(56, h / 2, text=aff, anchor="w", fill=P["texte"], font=police("texte", 16, True), width=110 if (donner or action) else 160)
         if donner:  # l'hôte peut passer la main à ce joueur
-            c.create_text(w - 12, h / 2, text="Donner l'hôte", anchor="e", fill=P["mal"], font=police("texte", 13, True), tags="donner")
+            c.create_text(w - 12, h / 2, text="Donner l'hôte", anchor="e", fill=design.teinte(P["mal"], [melanger(P["tuile"], coul, 0.16)], 5), font=police("texte", 13, True), tags="donner")
             c.tag_bind("donner", "<ButtonRelease-1>", lambda e=None: donner())
             c.tag_bind("donner", "<Enter>", lambda e=None: c.config(cursor="hand2")); c.tag_bind("donner", "<Leave>", lambda e=None: c.config(cursor=""))
         if action and not donner and not hote: lien(*action); return
         if deco and not donner: c.create_text(w - 14, h / 2, text="Déconnecté", anchor="e", fill=P["danger"], font=police("texte", 14))
         elif hote:
-            c.create_text(w - 14, h / 2, text="Hôte", anchor="e", fill=P["mal"], font=police("texte", 15, True))
+            c.create_text(w - 14, h / 2, text="Hôte", anchor="e", fill=design.teinte(P["mal"], [melanger(P["tuile"], coul, 0.16)], 5), font=police("texte", 15, True))
             x = w - 66; y = h / 2
             c.create_line(x - 9, y + 5, x - 9, y - 4, x - 4, y + 1, x, y - 6, x + 4, y + 1, x + 9, y - 4, x + 9, y + 5, x - 9, y + 5, fill=P["mal"], width=1.8, joinstyle="round")
 
@@ -1430,7 +1430,7 @@ class PageJeu(tk.Frame):
             self.fini_local = True; self.winfo_toplevel().unbind("<Key>")
             for case in self.labels_moi[min(self.ligne, len(self.labels_moi) - 1)]: case.set_curseur(False)
             if not self._deja_fini: self.controller.fb_put(f"lobbies/{self.controller.lobby_code}/fini_states/{self.controller.player_id}", True)
-            self.lbl_msg.config(text="Tu as déjà trouvé ce mot" if trouve else "Manche terminée", fg=P["succes"] if trouve else P["texte2"])
+            self.lbl_msg.config(text="Bien joué !" if trouve else "Manche terminée", fg=P["succes"] if trouve else P["texte2"])
             if not self.btn_def.winfo_ismapped(): self.btn_def.pack(side="left")
 
     def recreer_grille_adv(self, pid, word_len):
@@ -1620,7 +1620,7 @@ class PageJeu(tk.Frame):
                     noms = ", ".join(p.get(x, {}).get("name", "?").capitalize() for x in elim)
                     msg_text += f"\nÉliminé{'s' if len(elim) > 1 else ''} : {noms}" if elim else "\nPersonne n'est éliminé"
                     derniere = derniere or len(vivants) <= 1
-                if self.lbl_msg.cget("text") != msg_text: self.lbl_msg.config(text=msg_text, fg=P["mal"])
+                if self.lbl_msg.cget("text") != msg_text: self.lbl_msg.config(text=msg_text, fg=design.teinte(P["mal"], [P["fond"]]))
                 if self.controller.is_host and not self.btn_next.winfo_ismapped():
                     self.btn_next.set_text("Voir les résultats" if derniere else "Manche suivante")
                     self.btn_next.pack(pady=(4, 10), before=self.zone_clavier)
@@ -2497,7 +2497,7 @@ class PageScoreFinal(tk.Frame):
             cv.create_text(28, y, text=vals[0], anchor="w", fill=c1, font=f)
             tn = cv.create_text(90, y, text=vals[1], anchor="w", fill=c1, font=f)
             if pid: self.couronne(cv, cv.bbox(tn)[2] + 8, y, pid, hid, 15)
-            cv.create_text(692, y, text=vals[2], anchor="e", fill=P["texte2"] if entete else P["mal"], font=f)
+            cv.create_text(692, y, text=vals[2], anchor="e", fill=P["texte2"] if entete else design.teinte(P["mal"], [fr["bg"]], 5), font=f)
             if not entete: tk.Frame(ti, bg=P["bordure"], height=1).pack(fill="x")
         ligne(["#", espacer("Joueur"), espacer("Points")], entete=True)
         tk.Frame(ti, bg=P["bordure"], height=1).pack(fill="x")

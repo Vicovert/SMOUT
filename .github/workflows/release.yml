@@ -25,10 +25,12 @@ jobs:
           - { nom: base-pc, groupe: base-pc }
           - { nom: base-web, groupe: base-web }
           - { nom: parcours, groupe: parcours }
-          - { nom: themes-1, groupe: themes, themes_part: '0/4' }
-          - { nom: themes-2, groupe: themes, themes_part: '1/4' }
-          - { nom: themes-3, groupe: themes, themes_part: '2/4' }
-          - { nom: themes-4, groupe: themes, themes_part: '3/4' }
+          - { nom: themes-1, groupe: themes, themes_part: '0/6' }
+          - { nom: themes-2, groupe: themes, themes_part: '1/6' }
+          - { nom: themes-3, groupe: themes, themes_part: '2/6' }
+          - { nom: themes-4, groupe: themes, themes_part: '3/6' }
+          - { nom: themes-5, groupe: themes, themes_part: '4/6' }
+          - { nom: themes-6, groupe: themes, themes_part: '5/6' }
           - { nom: parties-1, tranche: '0' }
           - { nom: parties-2, tranche: '1' }
           - { nom: parties-3, tranche: '2' }
