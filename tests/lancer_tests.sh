@@ -37,6 +37,11 @@ etape "Parcours solo : mot du jour (déconnecté, connecté, autre appareil), ma
 etape "Parcours multi : 4 modes"; (cd "$ICI/web" && timeout 500 node parcours_web.js CLASSIQUE BLAST PRECISION MYSTERE) 2>&1 | tee /tmp/t_pm1.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_pm1.txt
 etape "Parcours multi : 4 autres modes"; (cd "$ICI/web" && timeout 500 node parcours_web.js RUSH CHAINE COOP ELIMINATION) 2>&1 | tee /tmp/t_pm2.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_pm2.txt
 fi
+if groupe themes; then
+# Lisibilité des 40 thèmes : aucun texte ne doit se perdre dans son fond, sur chaque page (web puis PC) ; THEMES_PART=k/n répartit les thèmes entre jobs
+etape "Thèmes lisibles (web)"; (cd "$ICI/web" && timeout 900 node themes_contraste.js) 2>&1 | tee /tmp/t_th_web.txt | grep -E "^ÉCHEC|RÉSULTAT|EXCEPTION|Pages non mesurées"; verifier /tmp/t_th_web.txt
+etape "Thèmes lisibles (PC)"; xpy "$ICI/test_themes_pc.py" "$DEPOT" 2>&1 | tee /tmp/t_th_pc.txt | grep -E "^ÉCHEC|RÉSULTAT|Traceback"; verifier /tmp/t_th_pc.txt
+fi
 S="$ICI/scenario.sh"
 if bloc croise-a; then
 etape "Croisé : Précision, hôte PC protégé, joueur web (mauvais puis bon mot de passe)"

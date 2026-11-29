@@ -199,10 +199,10 @@ def pastille_flamme(parent, n, grande=False):
     f = police("chiffres", 16 if grande else 12, True); txt = str(n); img = image_flamme() if n else None
     w = tkfont.Font(font=f).measure(txt) + (34 if img else 18); h = 30 if grande else 20
     c = tk.Canvas(parent, width=w, height=h, bg=parent["bg"], highlightthickness=0, bd=0)
-    coul = P["mal"] if n else P["texte2"]
-    arrondi(c, 0, 0, w, h, h / 2, fill=melanger(parent["bg"], coul, 0.18), outline="")
-    if img: c.create_image(7, h / 2, image=img, anchor="w"); c.create_text(w - 8, h / 2, text=txt, font=f, fill=coul, anchor="e")
-    else: c.create_text(w / 2, h / 2, text=txt, font=f, fill=coul)
+    coul = P["mal"] if n else P["texte2"]; fond = melanger(parent["bg"], coul, 0.18); txt_c = design.teinte(coul, [parent["bg"], fond], 5)
+    arrondi(c, 0, 0, w, h, h / 2, fill=fond, outline="")
+    if img: c.create_image(7, h / 2, image=img, anchor="w"); c.create_text(w - 8, h / 2, text=txt, font=f, fill=txt_c, anchor="e")
+    else: c.create_text(w / 2, h / 2, text=txt, font=f, fill=txt_c)
     return c
 
 
@@ -214,9 +214,10 @@ def puce(parent, texte, couleur, largeur, gras=True, flamme=False):
     img = image_flamme() if flamme else None
     if flamme and not img: texte = "🔥 " + texte
     tw = tkfont.Font(font=f).measure(texte) + 18 + (18 if img else 0); x2 = largeur - 1; x1 = max(0, x2 - tw)
-    arrondi(c, x1, 1, x2, h - 1, 11, fill=melanger(fond, couleur, 0.18), outline="")
-    if img: c.create_image(x1 + 9, h / 2, image=img, anchor="w"); c.create_text(x1 + 9 + 18, h / 2, text=texte, font=f, fill=couleur, anchor="w")
-    else: c.create_text((x1 + x2) / 2, h / 2, text=texte, font=f, fill=couleur)
+    fond_p = melanger(fond, couleur, 0.18); coul_t = design.teinte(couleur, [fond, fond_p], 5)
+    arrondi(c, x1, 1, x2, h - 1, 11, fill=fond_p, outline="")
+    if img: c.create_image(x1 + 9, h / 2, image=img, anchor="w"); c.create_text(x1 + 9 + 18, h / 2, text=texte, font=f, fill=coul_t, anchor="w")
+    else: c.create_text((x1 + x2) / 2, h / 2, text=texte, font=f, fill=coul_t)
     return c
 
 

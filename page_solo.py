@@ -382,7 +382,7 @@ class PageMenuSolo(tk.Frame):
             t = Tuile(titre, 60); t.config(text=ch, bg=P[e]); t.pack(side="left", padx=4)
         etiquette(centre, "À votre rythme", "texte", 18, P["texte2"]).pack(pady=(6, 14))
         CarteMenu(centre, "Jouer", "Partie normale · un mot, à votre rythme", lambda: controller.ouvrir_solo(False), largeur=796, hauteur=170,
-                  couleur=P["bien"], texte=P["sur_bien"], degrade=melanger(P["bien"], P["mal"], 0.45), icone="jouer", rond=True, grand=True).pack()
+                  couleur=P["bien"], texte=P["sur_hero"], degrade=P["hero_fin"], icone="jouer", rond=True, grand=True).pack()
         ligne = tk.Frame(centre, bg=P["fond"]); ligne.pack(pady=(14, 0))
         CarteMenu(ligne, "Marathon", f"Record {nombre(rec)} pts" if rec else "Jusqu'à l'erreur", controller.ouvrir_marathon, largeur=390, hauteur=96,
                   couleur=COULEUR_MARATHON, texte="#14182A", icone="infini").pack(side="left", padx=(0, 16))

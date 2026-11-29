@@ -379,7 +379,7 @@ class PageSkins(tk.Frame):
         c.create_text(90, 30, text=design.espacer("Temps"), fill=pal["texte2"], font=police("texte", 11, True))
         c.create_text(90, 58, text="01:42", fill=pal["texte"], font=police("chiffres", 28))
         c.create_text(204, 30, text=design.espacer("Score"), fill=pal["texte2"], font=police("texte", 11, True))
-        c.create_text(204, 58, text="2 450", fill=pal["mal"], font=police("chiffres", 28))
+        c.create_text(204, 58, text="2 450", fill=pal.get("mal_t", pal["mal"]), font=police("chiffres", 28))
         dessiner_apercu(c, pal, 22, 96, 46, 7)
         actuel = self.choix == self.controller.current_theme_name
         self.btn_appliquer.set_text("Thème actuel ✓" if actuel else "Appliquer ce thème")

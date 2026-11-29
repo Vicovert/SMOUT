@@ -74,7 +74,8 @@ const SCAN = () => {
   const A = await joueur("ALICE", process.env.TEL === "1"), B = await joueur("BOB", false);
   await ev(A, async m => { await Compte.creer(m, "secret1"); }, `alice${t0}@test.fr`); await sleep(800);
   const noms = await ev(A, () => Object.keys(THEMES).filter(n => THEMES[n].type !== "PERSO"));
-  const choisis = process.argv.slice(2).length ? process.argv.slice(2) : noms;
+  const [pk, pn] = (process.env.THEMES_PART || "0/1").split("/").map(Number);  // THEMES_PART=k/n : un thème sur n (répartition entre jobs)
+  const choisis = process.argv.slice(2).length ? process.argv.slice(2) : noms.filter((_, i) => i % pn === pk);
   const problemes = {}, faibles = {}; let nbPages = 0; const sansEcran = new Set();
   const theme = async n => { for (const p of [A, B]) await ev(p, n => changerTheme(n), n); };
   // salon à deux joueurs
