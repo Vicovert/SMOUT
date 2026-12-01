@@ -34,7 +34,7 @@ const SCAN = () => {
   };
   const racine = document.querySelector(".voile:not(.cache)") || document.body;  // fenêtre ouverte : on ne mesure qu'elle (le reste est assombri derrière)
   for (const e of racine.querySelectorAll("*")) {
-    if (e.closest(".cache, script, style, noscript") || e.disabled || !visible(e)) continue;
+    if (e.closest('.cache, script, style, noscript, [aria-disabled="true"]') || e.disabled || !visible(e)) continue;  // 10.0 : réglages grisés (inactifs) exclus, comme les boutons désactivés
     const tag = e.tagName.toLowerCase();
     if (tag === "svg") { const s = getComputedStyle(e); const c = s.stroke !== "none" ? s.stroke : s.fill !== "none" ? s.fill : null; if (c) noter(e, "[icône]", c); continue; }
     if (e.closest("svg")) continue;

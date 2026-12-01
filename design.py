@@ -913,20 +913,21 @@ def dessiner_icone_reglage(c, nom, x, y, taille, couleur, ep=2):
 
 class Bascule(tk.Canvas):
     """Interrupteur à bascule (rg-sw du site). .valeur, basculer(), set_valeur()."""
-    def __init__(self, parent, valeur=False, callback=None):
-        super().__init__(parent, width=50, height=30, bg=fond_parent(parent), highlightthickness=0, cursor="hand2")
-        self.valeur, self.callback = bool(valeur), callback
+    def __init__(self, parent, valeur=False, callback=None, actif=True):
+        super().__init__(parent, width=50, height=30, bg=fond_parent(parent), highlightthickness=0, cursor="hand2" if actif else "")
+        self.valeur, self.callback, self.actif = bool(valeur), callback, actif
         self.bind("<ButtonRelease-1>", lambda e: self.basculer()); self._dessiner()
     def basculer(self):
+        if not self.actif: return
         self.valeur = not self.valeur; self._dessiner()
         if self.callback: self.callback(self.valeur)
     def set_valeur(self, v): self.valeur = bool(v); self._dessiner()
     def _dessiner(self):
-        self.delete("all")
+        self.delete("all"); g = (lambda c: c) if self.actif else (lambda c: melanger(fond_parent(self), c, 0.4))  # grisé : inactif
         if self.valeur:
-            arrondi(self, 0, 0, 50, 30, 15, fill=P["mal"], outline=""); self.create_oval(23, 3, 47, 27, fill=P["sur_mal"], outline="")
+            arrondi(self, 0, 0, 50, 30, 15, fill=g(P["mal"]), outline=""); self.create_oval(23, 3, 47, 27, fill=g(P["sur_mal"]), outline="")
         else:
-            arrondi(self, 1, 1, 49, 29, 14, fill=P["tuile"], outline=P["bordure"], width=1.5); self.create_oval(3, 3, 27, 27, fill=P["texte2"], outline="")
+            arrondi(self, 1, 1, 49, 29, 14, fill=g(P["tuile"]), outline=g(P["bordure"]), width=1.5); self.create_oval(3, 3, 27, 27, fill=g(P["texte2"]), outline="")
 
 
 class Segments(tk.Canvas):
@@ -988,17 +989,19 @@ class PasPlage(tk.Canvas):
 
 class ChoixHeure(tk.Canvas):
     """Petit menu « 19 h ⌄ » (heure du rappel, comme le menu déroulant du site)."""
-    def __init__(self, parent, valeur, callback=None, mini=8, maxi=22):
-        super().__init__(parent, width=88, height=36, bg=fond_parent(parent), highlightthickness=0, cursor="hand2")
-        self.valeur, self.callback, self.choix = valeur, callback, list(range(mini, maxi + 1))
+    def __init__(self, parent, valeur, callback=None, mini=8, maxi=22, actif=True):
+        super().__init__(parent, width=88, height=36, bg=fond_parent(parent), highlightthickness=0, cursor="hand2" if actif else "")
+        self.valeur, self.callback, self.choix, self.actif = valeur, callback, list(range(mini, maxi + 1)), actif
         self.bind("<ButtonRelease-1>", self._menu); self._dessiner()
     def get(self): return self.valeur
     def _dessiner(self):
-        self.delete("all"); c = P["mal_t"]
-        arrondi(self, 0, 0, 88, 36, 10, fill=P["fond"], outline="")
+        g = (lambda x: x) if self.actif else (lambda x: melanger(fond_parent(self), x, 0.4))
+        self.delete("all"); c = g(P["mal_t"])
+        arrondi(self, 0, 0, 88, 36, 10, fill=g(P["fond"]), outline="")
         self.create_text(14, 18, text=f"{self.valeur} h", anchor="w", fill=c, font=police("chiffres", 16))
         self.create_line(66, 15, 70, 19, 74, 15, fill=c, width=2, capstyle="round", joinstyle="round")
     def _menu(self, e):
+        if not self.actif: return
         m = tk.Menu(self, tearoff=0, bg=P["panneau"], fg=P["texte"], activebackground=P["mal"], activeforeground=P["sur_mal"], font=police("chiffres", 14), bd=0)
         for n in self.choix: m.add_command(label=f"{n} h", command=lambda n=n: self._choisir(n))
         try: m.tk_popup(self.winfo_rootx(), self.winfo_rooty() + 38)
@@ -1010,10 +1013,11 @@ class ChoixHeure(tk.Canvas):
 
 class CarteReglages(tk.Frame):
     """Groupe de lignes de réglages : titre en petites capitales, puis carte arrondie. ligne(icone, nom, controle, desc, dessous)."""
-    def __init__(self, parent, titre, largeur=560):
-        super().__init__(parent, bg=fond_parent(parent)); self.l, self.n = largeur, 0
-        etiquette(self, espacer(titre), "texte", 11, P["texte2"], True).pack(anchor="w", padx=6, pady=(22, 8))
+    def __init__(self, parent, titre, largeur=560, grise=False):
+        super().__init__(parent, bg=fond_parent(parent)); self.l, self.n, self.grise = largeur, 0, grise
+        tk.Label(self, text=espacer(titre), font=police("texte", 11, True), bg=self["bg"], fg=self._g(P["texte2"], self["bg"])).pack(anchor="w", padx=6, pady=(22, 8))
         self.p = Panneau(self, padding=6, rayon=16, largeur=largeur); self.p.pack(anchor="w")
+    def _g(self, c, fond): return melanger(fond, c, 0.4) if self.grise else c  # grisé (inactif) : couleurs fondues dans le fond
     def ligne(self, icone, nom, controle, desc=None, dessous=False):
         """controle : fonction (parent, largeur disponible) → widget. Renvoie l'étiquette de la description (modifiable)."""
         i = self.p.interieur; L = self.l - 12
@@ -1022,10 +1026,11 @@ class CarteReglages(tk.Frame):
         f = tk.Frame(i, bg=i["bg"], width=L); f.pack(fill="x")
         haut = tk.Frame(f, bg=i["bg"]); haut.pack(fill="x", padx=10, pady=(10, 10 if not dessous else 0))
         ic = tk.Canvas(haut, width=36, height=36, bg=i["bg"], highlightthickness=0); ic.pack(side="left")
-        arrondi(ic, 0, 0, 36, 36, 10, fill=melanger(i["bg"], P["mal"], 0.18), outline="")
-        if icone in ICONES_REGLAGES: dessiner_icone_reglage(ic, icone, 8.5, 8.5, 19, P["mal_t"], 1.8)
+        arrondi(ic, 0, 0, 36, 36, 10, fill=self._g(melanger(i["bg"], P["mal"], 0.18), i["bg"]), outline="")
+        if icone in ICONES_REGLAGES: dessiner_icone_reglage(ic, icone, 8.5, 8.5, 19, self._g(P["mal_t"], i["bg"]), 1.8)
         t = tk.Frame(haut, bg=i["bg"]); t.pack(side="left", padx=(14, 0), fill="x", expand=True)
-        etiquette(t, nom, "texte", 16, None, True).pack(anchor="w")
+        if self.grise: tk.Label(t, text=nom, font=police("texte", 16, True), bg=i["bg"], fg=self._g(P["texte"], i["bg"])).pack(anchor="w")
+        else: etiquette(t, nom, "texte", 16, None, True).pack(anchor="w")
         d = etiquette(t, desc or "", "texte", 13, P["texte2"], wraplength=L - 160, justify="left")
         if desc: d.pack(anchor="w")
         if dessous:

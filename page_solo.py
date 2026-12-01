@@ -486,12 +486,16 @@ class PageReglages(tk.Frame):
                     desc="Avec un compte seulement")
             return
         g = CarteReglages(corps, "Cet appareil"); g.pack(anchor="w")
-        g.ligne("cloche", "Notifications Windows", lambda p, L: self._mem("i_win", Bascule(p, bool(design.lire_config().get("notifs_windows", True)), lambda v: self.save())))
-        g = CarteReglages(corps, "Me prévenir pour"); g.pack(anchor="w")
+        on = bool(design.lire_config().get("notifs_windows", True))
+        g.ligne("cloche", "Notifications Windows", lambda p, L: self._mem("i_win", Bascule(p, on, self.basculer_appareil)))
+        g = CarteReglages(corps, "Me prévenir pour", grise=not on); g.pack(anchor="w")  # notifications coupées sur cet appareil : choix grisés
         pr = amis.prefs_notifs(); self.notifs = {}
         for k, t, ic in amis.TYPES_NOTIFS:
-            g.ligne(ic, t, lambda p, L, k=k: self.notifs.setdefault(k, Bascule(p, bool(pr[k]), lambda v: self.save())))
-        g.ligne("horloge", "Heure du rappel", lambda p, L: self._mem("c_heure", ChoixHeure(p, max(8, min(22, int(pr.get("heure") or 19))), lambda v: self.save())))
+            g.ligne(ic, t, lambda p, L, k=k: self.notifs.setdefault(k, Bascule(p, bool(pr[k]), lambda v: self.save(), actif=on)))
+        g.ligne("horloge", "Heure du rappel", lambda p, L: self._mem("c_heure", ChoixHeure(p, max(8, min(22, int(pr.get("heure") or 19))), lambda v: self.save(), actif=on)))
+
+    def basculer_appareil(self, v):
+        self.save(); self.after(10, self.controller.ouvrir_reglages)  # redessinée : choix grisés ou non
 
     def _mem(self, nom, w): setattr(self, nom, w); return w
 

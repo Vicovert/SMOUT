@@ -145,6 +145,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .rg-titre { font-family: var(--f-titre); font-weight: 700; font-size: 34px; letter-spacing: -0.01em; margin: 4px 4px 4px; }
 .rg-gt { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 600; color: var(--texte2); margin: 24px 6px 8px; }
 .rg-carte { background: var(--panneau); border-radius: 16px; overflow: hidden; }
+.rg-gt.grise, .rg-carte.grise { opacity: .4; pointer-events: none; transition: opacity .2s; }
 .rg-l { display: flex; align-items: center; gap: 14px; padding: 13px 16px; min-height: 62px; }
 .rg-l.dessous { flex-direction: column; align-items: stretch; gap: 12px; }
 .rg-r { display: flex; align-items: center; gap: 14px; }

@@ -1127,13 +1127,15 @@ function reglages() {
     page.append(...groupeReglages("Notifications", ligneReglage("cloche", "Notifications", h("button.rg-puce", { type: "button", onclick: () => panneauProfil("profil") }, "Créer un compte"), { desc: "Avec un compte seulement" })));
     return;
   }
-  const appareil = h("div.rg-carte"), prevenir = h("div.rg-carte");
-  page.append(h("div.rg-gt", {}, "Cet appareil"), appareil, h("div.rg-gt", {}, "Me prévenir pour"), prevenir);
+  const appareil = h("div.rg-carte"), tPrev = h("div.rg-gt", {}, "Me prévenir pour"), prevenir = h("div.rg-carte");
+  page.append(h("div.rg-gt", {}, "Cet appareil"), appareil, tPrev, prevenir);
+  const griser = g => [tPrev, prevenir].forEach(x => { x.classList.toggle("grise", g); x.setAttribute("aria-disabled", String(g)); });  // notifications coupées sur l'appareil : choix inactifs
   const dessinerAppareil = async () => {
     const raison = !Notifs.possible() ? (Notifs.iosNavigateur() ? "Sur iPhone : ajoute SMOUT à l'écran d'accueil (Partager → « Sur l'écran d'accueil »)" : "Ce navigateur ne les reçoit pas")
       : Notifs.bloquees() ? "Bloquées : autorise-les pour ce site dans les réglages du navigateur" : null;
-    if (raison) return appareil.replaceChildren(ligneReglage("cloche", "Notifications", h("span"), { desc: raison }));
-    appareil.replaceChildren(ligneReglage("cloche", "Notifications", interrupteur(await Notifs.actives(), async v => {
+    if (raison) { griser(true); return appareil.replaceChildren(ligneReglage("cloche", "Notifications", h("span"), { desc: raison })); }
+    const on = await Notifs.actives(); griser(!on);
+    appareil.replaceChildren(ligneReglage("cloche", "Notifications", interrupteur(on, async v => {
       const err = v ? await Notifs.activer() : (await Notifs.desactiver(), null);
       if (err) informer(err, "Notifications"); dessinerAppareil();
     })));

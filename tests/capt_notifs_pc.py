@@ -28,4 +28,7 @@ os.system(f"import -window root {sortie}/notifs-pc.png 2>/dev/null")
 p = [w for w in app.container.winfo_children()][-1]
 p.notifs["accepte"].basculer(); pump(1.5)
 import amis; print("préférences relues :", amis.lire(f"push/{compte.auth().uid}/prefs"))
+app.ouvrir_reglages(); pump(1); p = app.container.winfo_children()[-1]; p.i_win.basculer(); pump(1.5)
+os.system(f"import -window root {sortie}/notifs-pc-off.png 2>/dev/null")
+p = app.container.winfo_children()[-1]; print("grisé :", not p.notifs["ami"].actif)
 app.destroy()
