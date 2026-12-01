@@ -624,7 +624,7 @@ class PageRejoindre(tk.Frame):
             if age > DELAI_ABANDON_MS + 10000:  # salon abandonné : n'importe quel joueur le supprime
                 threading.Thread(target=self.controller.supprimer_salon, args=(code,), daemon=True).start(); continue
             if val.get("visible") and val.get("status") == "waiting" and val.get("version") == VERSION_JEU and age < 30000:
-                titre = f"Salon de {val.get('hote', 'ANONYME').capitalize()}"
+                titre = design.salon_de(val.get('hote', 'ANONYME').capitalize())
                 sous = f"Code {code}" + ("  ·  mot de passe" if val.get("prive") else "")
                 CarteSalon(self.lf, titre, sous, f"{val.get('nb', 1)}/{MAX_JOUEURS}", lambda c=code: self.tenter_join(c)).pack(pady=(0, 12), anchor="w")
                 n += 1
@@ -998,7 +998,7 @@ class PageLobby(tk.Frame):
             self.controller.is_host = (s.get("host_id") == self.controller.player_id)
             self.controller.nb_joueurs, self.controller.statut_salon = len(p), d.get("status", "waiting")
             hote_nom = p.get(hid, {}).get("name", "")
-            self.lbl_titre.config(text=f"Salon de {hote_nom.capitalize()}" if hote_nom else "Salon")
+            self.lbl_titre.config(text=design.salon_de(hote_nom.capitalize()) if hote_nom else "Salon")
             if self.controller.spectateur: self.btn_inviter.pack_forget()
             elif not self.btn_inviter.winfo_ismapped(): self.btn_inviter.pack(side="right", anchor="n", padx=(0, 14), pady=(18, 0), after=self.boite_code)
             self.lbl_role.config(text="Tu es spectateur" if self.controller.spectateur else "Vous êtes l'hôte" if self.controller.is_host else "L'hôte règle la partie")

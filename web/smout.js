@@ -908,7 +908,7 @@ async function solo(mode = "libre") {
       if (mode === "mdj") rejouer = null;
     }
     const tt = Math.max(26, Math.min(56, Math.floor((Math.min(window.innerWidth, 700) - 30) / mot.length) - 8));
-    const tl = h("div.ligne", { style: { gap: "8px", margin: "10px 0 20px" } }, [...mot].map(ch => { const t = tuile(tt); t.maj(ch, victoire ? "bien" : "absent"); return t; }));
+    const tl = h("div.ligne", { style: { gap: "8px", margin: "10px 0 20px" } }, [...mot].map(ch => { const t = tuile(tt); t.maj(ch, victoire ? "bien" : ""); return t; }));
     const hist = h("div.col", { style: { gap: "4px", marginBottom: "20px", alignItems: "center" } }, S.historique.slice(-8).map(l => h("div.ligne", { style: { gap: "4px" } }, l.map(e => { const t = tuile(22, true); t.maj("", e); return t; }))));
     const msgCopie = h("div.gras", { style: { color: "var(--succes)", minHeight: "22px", fontSize: "14px", marginBottom: "6px", textAlign: "center" } });
     const v = h("div.voile", {}, h("div.centre", {},
@@ -2020,7 +2020,7 @@ async function rejoindreSalon() {
       if (age > DELAI_ABANDON_MS + 10000) { M.supprimerSalon(c); continue; }  // salon abandonné : n'importe quel joueur le supprime
       if (v.visible && v.status === "waiting" && v.version !== VERSION_JEU && age < 30000) autres++;
       if (v.visible && v.status === "waiting" && v.version === VERSION_JEU && age < 30000) {
-        liste.append(h("button.carte-salon", { onclick: () => tenterRejoindre(c) }, h("div", {}, h("div.t", {}, `Salon de ${capitaliser(v.hote || "ANONYME")}`), h("div.s", {}, `Code ${c}` + (v.prive ? "  ·  mot de passe" : ""))), h("div.d", {}, `${v.nb || 1}/4`)));
+        liste.append(h("button.carte-salon", { onclick: () => tenterRejoindre(c) }, h("div", {}, h("div.t", {}, salonDe(capitaliser(v.hote || "ANONYME"))), h("div.s", {}, `Code ${c}` + (v.prive ? "  ·  mot de passe" : ""))), h("div.d", {}, `${v.nb || 1}/4`)));
         n++;
       }
     }
@@ -2166,7 +2166,7 @@ function salon() {
         if (!actifsL.includes(hid)) { hid = successeur(p, null, actifsL); if (hid === FB.uid) FB.patch(`lobbies/${M.lobby}/settings`, { host_id: hid }); }  // hôte parti ou inactif : relais
         M.estHote = s.host_id === FB.uid; M.nbJoueurs = Object.keys(p).length; M.statut = d.status || "waiting";
         const hn = (p[hid] || {}).name;
-        titre.textContent = hn ? `Salon de ${capitaliser(hn)}` : "Salon";
+        titre.textContent = hn ? salonDe(capitaliser(hn)) : "Salon";
         btnInviter.classList.toggle("cache", M.spectateur);
         barre.droite.textContent = M.spectateur ? "Tu es spectateur" : M.estHote ? "Vous êtes l'hôte" : "L'hôte règle la partie";
         if (!M.estHote) {  // l'hôte garde ses propres réglages (la base peut avoir un temps de retard)
@@ -2928,6 +2928,8 @@ async function partie() {
 }
 
 /* ---------- résultats */
+// 10.0 : « Salon d'Alice », « Salon de Bob » (élision devant une voyelle ou un h, comme salon_de de design.py)
+const salonDe = nom => (/^[aeiouyhàâäéèêëîïôöùûü]/i.test(nom) ? "Salon d'" : "Salon de ") + nom;
 async function resultats() {
   const gen = ++M.gen;
   const d = await M.lireSalon();

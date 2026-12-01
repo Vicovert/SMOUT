@@ -70,7 +70,8 @@ class EcranFin(tk.Frame):
         tl = tk.Frame(c, bg=P["fond"]); tl.pack(pady=(10, 22))
         t_tuile = max(30, min(56, 640 // max(1, len(mot)) - 8))
         for ch in mot:
-            t = Tuile(tl, t_tuile); t.config(text=ch, bg=P["bien"] if victoire else P["absent"]); t.pack(side="left", padx=4)
+            # 10.0 : perdu → lettres bien lisibles (comme une lettre tapée), plus en tuiles « absentes » pâles
+            t = Tuile(tl, t_tuile); t.config(text=ch, bg=P["bien"] if victoire else P["tuile"], fg=P["sur_bien"] if victoire else P["texte"]); t.pack(side="left", padx=4)
         etiquette(c, titre, "titre", 46).pack()
         if note: etiquette(c, note, "texte", 17, P["texte2"]).pack(pady=(6, 0))
         st = tk.Frame(c, bg=P["fond"]); st.pack(pady=22)

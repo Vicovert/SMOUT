@@ -25,7 +25,7 @@ const B = "http://127.0.0.1:9000/";
     await p.evaluate(() => rejoindreSalon()); await sleep(2500);
     const t = await p.evaluate(() => document.body.innerText);
     const v = await p.evaluate(() => VERSION_JEU);
-    ok(`${nom} : le salon de même version est dans la liste`, t.includes("Salon de Hote") && t.includes("Code 4242"));
+    ok(`${nom} : le salon de même version est dans la liste`, t.includes("Salon d'Hote") && t.includes("Code 4242"));
     ok(`${nom} : le salon d'une autre version est signalé`, /1 salon d'une autre version/.test(t), `version locale ${v}`);
     await p.close();
   }

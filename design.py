@@ -140,6 +140,10 @@ def police(role, taille, gras=None):
     if gras is None: gras = role in ("titre", "chiffres")
     return (fam, -abs(int(taille)), "bold") if gras else (fam, -abs(int(taille)))
 
+def salon_de(nom):
+    """10.0 : « Salon d'Alice », « Salon de Bob » (élision devant une voyelle ou un h, comme salonDe du site)."""
+    return ("Salon d'" if nom[:1].lower() in "aeiouyhàâäéèêëîïôöùûü" and nom else "Salon de ") + nom
+
 def espacer(texte):
     """Petites capitales espacées (TEMPS, SCORE...)."""
     return " ".join(texte.upper())
