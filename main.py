@@ -481,6 +481,9 @@ class PageCustomTheme(tk.Frame):
             self.controller.show_skins()
 
 
+MDJ_SANS_COMPTE = False  # 10.1 : le mot du jour demande un compte (True seulement dans certains tests hors ligne)
+
+
 class MenuPrincipal(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -621,6 +624,10 @@ class MenuPrincipal(tk.Tk):
         self.vider(); PageParametres(self.container, self).pack(fill="both", expand=True)
 
     def ouvrir_solo(self, mdj=False):
+        if mdj and not compte.email() and not MDJ_SANS_COMPTE:  # 10.1 : le mot du jour se joue avec un compte (comme demanderCompteMdj du site)
+            if design.confirmer(self, "Mot du jour", "Le mot du jour se joue avec un compte : ton résultat compte dans le classement de la semaine et te suit sur tous tes appareils.", "Se connecter"):
+                self.ouvrir_compte()
+            return
         self.vider(); PageSolo(parent=self.container, controller=self, mdj=mdj).pack(fill="both", expand=True)
 
     def ouvrir_marathon(self):

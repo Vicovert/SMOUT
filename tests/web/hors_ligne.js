@@ -5,6 +5,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
 (async () => {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
   const p = await b.newPage(); const err = []; p.on("pageerror", e => err.push(e.message)); p.on("dialog", d => d.dismiss());
+  await p.evaluateOnNewDocument(() => { window.MDJ_SANS_COMPTE = true; });  // 10.1 : mot du jour hors ligne testé sans compte
   await p.goto((process.env.SMOUT_SITE || "http://127.0.0.1:8000/"), { waitUntil: "networkidle0" });
   const man = await p.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
   ok("manifest valide (nom, icônes 192/512, standalone)", man.name === "SMOUT" && man.display === "standalone" && man.icons.some(i => i.sizes === "512x512"));

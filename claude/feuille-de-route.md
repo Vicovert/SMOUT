@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.1
+- Mot du jour réservé aux comptes (demandé par Victor : un ami l'avait joué sans être connecté et restait bloqué une fois connecté) : sans compte, une fenêtre « Le mot du jour se joue avec un compte » propose « Se connecter » (site `demanderCompteMdj`, PC `ouvrir_solo`). Les tests hors ligne utilisent `MDJ_SANS_COMPTE` (site : `window.MDJ_SANS_COMPTE`, PC : `main.MDJ_SANS_COMPTE`).
+- Outil d'administration « Débloquer le mot du jour » (`outils/debloquer_mdj.py`, workflow `debloquer-mdj.yml`, lancé par Victor depuis l'onglet Actions avec le pseudo) : le compte repasse à « pas joué » avec `mdj_deblocage` = le jour bloqué ; l'appareil (10.1 ou plus) oublie alors sa partie de ce jour-là au lieu de re-bloquer le compte (une seule fois, `mdj_debloque_vu`). Efface aussi le rappel du soir (`push/<uid>/joue`).
+- Tests : `parcours_solo_web` réécrit (sans compte → fenêtre ; déblocage administrateur ; D et E avec un compte), `solo_web` 61.
+
 ## 10.0
 - Vraies notifications (demandé par Victor : « vraies notifs pour ceux qui l'ont téléchargé comme appli », et notifications plus rapides) :
   - Serveur `serveur/notifs/worker.js` (Cloudflare Worker gratuit, compte de Victor, `https://smout-notifs.vicdosreis.workers.dev`), déployé par `.github/workflows/notifs.yml` (secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `FIREBASE_SA` passé au Worker sans être affiché). Web Push chiffré (RFC 8291, vérifié avec la bibliothèque de référence `http_ece`) et signé VAPID ; clé VAPID créée au premier appel et gardée dans `v7/serveur/vapid` (illisible par les joueurs).
