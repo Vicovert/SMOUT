@@ -54,6 +54,8 @@ def lignes(lundi):
         if not w["parties"]: continue
         pseudo = ((cl.get(uid) or {}).get("pseudo") or d.get("pseudo") or "?")
         l = {"pseudo": str(pseudo)[:30], "mots": min(7, w["mots"]), "moyenne": max(1, min(8, round(w["essais_total"] / w["parties"], 2)))}
+        L = (d.get("stats") or {}).get("mdj") or {}  # temps des mots du jour trouvés depuis la 9.24 (pas de temps par partie dans l'historique) : seulement pour la semaine en cours
+        if lundi == courante and (L.get("temps_nb") or 0) > 0 and (L.get("temps_total") or 0) > 0 and w["mots"] > 0: l["temps"] = max(1, min(86400, round(L["temps_total"] / L["temps_nb"])))
         if l["pseudo"].upper() in surcharge: l["mots"], l["moyenne"] = min(7, surcharge[l["pseudo"].upper()][0]), surcharge[l["pseudo"].upper()][1]
         out[uid] = (l, jour)
     return out
@@ -71,7 +73,7 @@ def diagnostic():
 def classement(l): return sorted(l.items(), key=lambda kv: (-kv[1][0]["mots"], kv[1][0]["moyenne"], kv[1][0]["pseudo"]))
 for titre, lundi in (("SEMAINE ARCHIVÉE", archive), ("SEMAINE EN COURS", courante)):
     print(f"\n=== {titre} (lundi {lundi})")
-    for i, (u, (l, _)) in enumerate(classement(lignes(lundi)), 1): print(f"  {i}. {l['pseudo']} — {l['mots']} mot(s), moyenne {l['moyenne']}")
+    for i, (u, (l, _)) in enumerate(classement(lignes(lundi)), 1): print(f"  {i}. {l['pseudo']} — {l['mots']} mot(s), moyenne {l['moyenne']}" + (f", temps moyen {l['temps']} s" if l.get("temps") else ", temps moyen inconnu"))
 diagnostic()
 if not appliquer: print("\n(simulation : rien n'a été écrit ; relancer avec « appliquer » pour écrire)"); sys.exit(0)
 # --- écriture
@@ -80,11 +82,13 @@ for u, (l, _) in a:
     if maj or u not in existants: req("PUT", f"classements/hebdo/{archive}/{u}", data=json.dumps(dict(l, maj={".sv": "timestamp"})))
 if a and a[0][1][0]["mots"] > 0 and (maj or req("GET", f"podiums/{archive}") is None):
     p = {"nb": len(a)}
-    for i, (u, (l, _)) in enumerate(a[:3]): p[f"p{i + 1}"] = {"uid": u, "pseudo": l["pseudo"], "mots": l["mots"]}
+    for i, (u, (l, _)) in enumerate(a[:3]): p[f"p{i + 1}"] = dict({"uid": u, "pseudo": l["pseudo"], "mots": l["mots"], "moyenne": l["moyenne"]}, **({"temps": l["temps"]} if l.get("temps") else {}))
     req("PUT", f"podiums/{archive}", data=json.dumps(p)); print("Podium archivé :", [x["pseudo"] for k, x in p.items() if k != "nb"])
 existants = req("GET", f"classements/hebdo/{courante}") or {}
 for u, (l, jour) in lignes(courante).items():
-    if u in existants: continue  # le joueur a déjà envoyé sa ligne (avec son temps) : on ne l'écrase pas
+    if u in existants:  # le joueur a déjà envoyé sa ligne : on ne l'écrase pas ; on y ajoute seulement le temps moyen s'il manque
+        if l.get("temps") and not (existants[u] or {}).get("temps"): req("PATCH", f"classements/hebdo/{courante}/{u}", data=json.dumps({"temps": l["temps"]}))
+        continue
     ligne = dict(l, maj={".sv": "timestamp"}, **jour); serie = (cl.get(u) or {}).get("actuelle")
     if isinstance(serie, (int, float)): ligne["actuelle"] = min(365, int(serie))
     req("PUT", f"classements/hebdo/{courante}/{u}", data=json.dumps(ligne))
