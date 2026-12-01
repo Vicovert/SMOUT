@@ -49,10 +49,22 @@ def lignes(lundi):
         l = {"pseudo": str(pseudo)[:30], "mots": min(7, w["mots"]), "moyenne": max(1, min(8, round(w["essais_total"] / w["parties"], 2)))}
         out[uid] = (l, jour)
     return out
+def diagnostic():
+    """Joueurs dont l'historique (30 dernières parties) est plus court que leur nombre de mots du jour joués : des jours anciens ont pu disparaître."""
+    print("\n=== VÉRIFICATION DE L'HISTORIQUE (parties du mot du jour connues / dans l'historique)")
+    for uid, c in comptes.items():
+        try: d = json.loads((c or {}).get("donnees") or "{}")
+        except Exception: continue
+        st = d.get("stats") or {}; m = st.get("mdj") or {}; hist = [x for x in (st.get("historique") or []) if x.get("g") == "mdj"]
+        dates = sorted({x.get("d") for x in hist})
+        pseudo = ((cl.get(uid) or {}).get("pseudo") or d.get("pseudo") or "?")
+        manque = int(m.get("parties") or 0) - len(dates)
+        print(f"  {pseudo} : {m.get('parties')} partie(s) en tout, {len(dates)} jour(s) dans l'historique ({dates[0] if dates else '–'} → {dates[-1] if dates else '–'})" + (f"  ⚠ {manque} jour(s) plus ancien(s) absent(s)" if manque > 0 else ""))
 def classement(l): return sorted(l.items(), key=lambda kv: (-kv[1][0]["mots"], kv[1][0]["moyenne"], kv[1][0]["pseudo"]))
 for titre, lundi in (("SEMAINE ARCHIVÉE", archive), ("SEMAINE EN COURS", courante)):
     print(f"\n=== {titre} (lundi {lundi})")
     for i, (u, (l, _)) in enumerate(classement(lignes(lundi)), 1): print(f"  {i}. {l['pseudo']} — {l['mots']} mot(s), moyenne {l['moyenne']}")
+diagnostic()
 if not appliquer: print("\n(simulation : rien n'a été écrit ; relancer avec « appliquer » pour écrire)"); sys.exit(0)
 # --- écriture
 a = classement(lignes(archive)); existants = req("GET", f"classements/hebdo/{archive}") or {}
