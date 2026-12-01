@@ -2,6 +2,13 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 9.26
+- Temps moyens de la semaine (signalé par Victor : « n'ont pas été archivés et ont disparu ») : les temps des mots du jour trouvés depuis la 9.24 (`stats.mdj.temps_*`) n'étaient pas repris dans la semaine (l'historique ne garde pas le temps de chaque partie) et la ligne de la semaine, qui remplace l'ancienne ligne à chaque envoi, les perdait. `rattraperTemps` / `rattraper_temps` les ajoutent une seule fois à la semaine en cours (au plus autant que de mots trouvés cette semaine).
+- Pastille 🏆 sur téléphone (signalé par Victor : la 1re de la semaine dernière n'avait pas la pastille) : elle était masquée sur téléphone ; elle s'affiche maintenant en petit sous le numéro de rang (le pseudo restait trop serré avec la flamme).
+- Données : semaine archivée du 23/11 corrigée par `archiver-semaines.yml` (`--surcharge VICTOR=6/4.67 --maj`) : l'historique de Victor avait perdu 2 jours (limite de 30 parties) ; classement YLO 1er (7), VICTOR 2e (6), JO 3e ; podium réécrit. L'outil signale maintenant les comptes dont l'historique est incomplet (seul Victor).
+- Rappel : les dates affichées sont celles de la semaine EN COURS (titre du classement) ; le bloc « Semaine dernière » n'a pas de dates.
+- Tests : `classements_web` 25, `test_classements_pc` 17 (rattrapage des temps).
+
 ## 9.25
 - Classement HEBDOMADAIRE du mot du jour (demandé par Victor), remis à zéro chaque lundi (heure locale, comme le mot du jour) : mots trouvés, moyenne d'essais et temps moyen de la semaine ; tri mots, puis moyenne, puis temps moyen. Données : `classements/hebdo/<lundi>/<uid>` (nouvelles règles Firebase, `mots` 0–7, `moyenne` 1–8, `temps` 1–86 400…) ; le compteur de la semaine est dans les statistiques (`stats.mdj_sem`, synchronisé avec le compte, repris depuis l'historique la 1re fois ; `synchroSemaine` / `synchro_semaine`).
 - Colonne « Sem. dernière » (place de chacun la semaine dernière : 1er, 2e… ou « – ») entre le pseudo et « Mots » (demandée par Victor ; le nom « S-1 » est remplacé).

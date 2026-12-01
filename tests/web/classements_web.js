@@ -64,6 +64,12 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(() => [...document.querySelectorAll(".classement-mdj .cl-l")].find(x => /Yann/.test(x.textContent)).click());
   ok("9.25 : fiche joueur : « Total de mots du jour trouvés » et « Premières places 🏆 1 », plus de « Moyenne »", await attendre(() => { const f = document.querySelector(".fiche-joueur:not(.cache)"); return f && /Total de mots du jour trouvés/i.test(f.textContent) && /Premières places/i.test(f.textContent) && /🏆 1/.test(f.textContent) && !/Moyenne/i.test(f.textContent); }));
   await ev(() => document.querySelector(".fiche-joueur:not(.cache) button")?.click()); await sleep(400);
+  ok("9.26 : temps déjà enregistrés (depuis la 9.24) rattrapés une seule fois dans la semaine", await ev(() => {
+    const mk = (w, L) => ({ mdj_sem: w, mdj: L });
+    const a = mk({ mots: 2, temps_nb: 0, temps_total: 0 }, { temps_nb: 2, temps_total: 180 }), r1 = rattraperTemps(a), r2 = rattraperTemps(a);
+    const b = mk({ mots: 2, temps_nb: 0, temps_total: 0 }, { temps_nb: 3, temps_total: 270 }); rattraperTemps(b);  // 3 temps mais 2 mots cette semaine : 2 comptés
+    const c = mk({ mots: 2, temps_nb: 1, temps_total: 60 }, { temps_nb: 2, temps_total: 180 }); rattraperTemps(c);  // 1 déjà dans la semaine, 1 manquant (moyenne 90)
+    return r1 && !r2 && a.mdj_sem.temps_nb === 2 && a.mdj_sem.temps_total === 180 && b.mdj_sem.temps_nb === 2 && b.mdj_sem.temps_total === 180 && c.mdj_sem.temps_nb === 2 && c.mdj_sem.temps_total === 150; }));
   await ev(() => menuSolo());
   ok("menu Solo : classement du marathon", await attendre(() => document.querySelectorAll(".classement-marathon .cl-l").length >= 3));
   ok("marathon : mots et réglages de ma meilleure partie (9.10)", await ev(() => { const l = document.querySelector(".classement-marathon .cl-l.moi"); return !!l && l.querySelector(".cl-mots")?.textContent === "12" && /6 essais · 6–10 lettres/.test(l.textContent); }));

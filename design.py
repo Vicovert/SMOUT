@@ -11,7 +11,7 @@ def _appel_tk_sur(self, *args):
     return _appel_tk(self, *args)
 tk.CallWrapper.__call__ = _appel_tk_sur
 
-VERSION_APP = "9.25"
+VERSION_APP = "9.26"
 URL_WEB = "https://vicovert.github.io/SMOUT/"
 
 def mot_graine(liste_triee, graine, index=0):
@@ -1212,6 +1212,15 @@ def synchro_semaine(st):
             if x.get("v"): w["mots"] += 1; w["essais_total"] += int(x.get("e") or 8)
             else: w["essais_total"] += 8
     st["mdj_sem"] = w; return True
+
+def rattraper_temps(st):
+    """9.26 : les temps des mots du jour trouvés avant la 9.25 (stats.mdj.temps_*, depuis la 9.24) comptent aussi dans la semaine en cours, une seule fois (identique à rattraperTemps du site). True si modifiée."""
+    w, L = st.get("mdj_sem"), st.get("mdj") or {}
+    if not w or not w.get("mots") or w.get("temps_rattrape") or not (L.get("temps_nb") or 0) > 0 or not (L.get("temps_total") or 0) > 0: return False
+    manque = min(L["temps_nb"] - (w.get("temps_nb") or 0), w["mots"] - (w.get("temps_nb") or 0))
+    if manque <= 0: return False
+    w["temps_total"] = (w.get("temps_total") or 0) + int(L["temps_total"] / L["temps_nb"] * manque + 0.5); w["temps_nb"] = (w.get("temps_nb") or 0) + manque; w["temps_rattrape"] = True
+    return True
 
 def moyenne_semaine(w):
     return max(1, min(8, int(w["essais_total"] / w["parties"] * 100 + 0.5) / 100)) if w and w.get("parties") else None

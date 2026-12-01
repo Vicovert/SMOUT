@@ -442,7 +442,8 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .cl-prec { margin: 2px 0 8px; padding: 8px 10px; border-radius: 12px; background: var(--tuile); font-size: 12px; color: var(--texte); } .cl-prec-t { margin-bottom: 3px; }
 .cl-prec-p { display: flex; gap: 12px; flex-wrap: wrap; color: var(--texte2); font-weight: 600; } .cl-prec-m { margin-top: 3px; }
 .coupe { display: inline-flex; align-items: center; font-family: var(--f-chiffres); font-weight: 700; font-size: 11px; padding: 0 6px; border-radius: 9px; background: color-mix(in srgb, var(--mal) 18%, transparent); color: var(--mal-t); margin-left: 4px; }
-@media (max-width: 760px) { .coupe { display: none; } }  /* téléphone : pseudo trop serré, la pastille reste dans la fiche joueur */
+.coupe-r { display: none; }
+@media (max-width: 760px) { .coupe { display: none; } .classement-mdj .cl-l .r { flex-direction: column; justify-content: center; line-height: 1.05; } .coupe-r { display: block; font-size: 9px; font-weight: 700; color: var(--mal-t); margin-top: 1px; } }  /* 9.26 : téléphone : la pastille 🏆 passe sous le rang (le pseudo est trop serré) */
 .cl-ct { width: 74px; text-align: right; flex: none; } .p-temps { background: color-mix(in srgb, var(--texte) 10%, transparent); color: var(--texte); }
 .cl-c1 { width: 62px; text-align: right; flex: none; } .cl-cm { width: 70px; text-align: right; flex: none; } .cl-c2 { width: 84px; text-align: right; flex: none; }
 .puce { display: inline-block; font-family: var(--f-chiffres); font-weight: 700; font-size: 13px; border-radius: 999px; padding: 3px 9px; text-align: center; white-space: nowrap; }

@@ -955,6 +955,12 @@ function synchroSemaine(st) {
   for (const x of [...(st.historique || [])].reverse()) if (x.g === "mdj" && x.d >= sem && !vus.has(x.d)) { vus.add(x.d); w.parties++; if (x.v) { w.mots++; w.essais_total += Number(x.e) || 8; } else w.essais_total += 8; }
   st.mdj_sem = w; return true;
 }
+// 9.26 : les temps des mots du jour trouvés avant la 9.25 (stats.mdj.temps_*, depuis la 9.24) comptent aussi dans la semaine en cours, une seule fois (identique à rattraper_temps de design.py)
+function rattraperTemps(st) {
+  const w = st.mdj_sem, L = st.mdj || {}; if (!w || !w.mots || w.temps_rattrape || !(L.temps_nb > 0) || !(L.temps_total > 0)) return false;
+  const manque = Math.min(L.temps_nb - (w.temps_nb || 0), w.mots - (w.temps_nb || 0)); if (manque <= 0) return false;
+  w.temps_total = (w.temps_total || 0) + Math.round(L.temps_total / L.temps_nb * manque); w.temps_nb = (w.temps_nb || 0) + manque; w.temps_rattrape = true; return true;
+}
 const moyenneSemaine = w => w && w.parties > 0 ? Math.max(1, Math.min(8, Math.round(w.essais_total / w.parties * 100) / 100)) : null;
 const tempsMoyenSemaine = w => w && w.temps_nb > 0 && w.temps_total > 0 ? Math.min(86400, Math.round(w.temps_total / w.temps_nb)) : null;
 function lireStats() {
@@ -1681,7 +1687,7 @@ const Classements = {
   async pousser() {  // nos valeurs (compte seulement), quand elles ont changé
     if (!Compte.email() || !FB.uid) return;
     reparerDoublonsMdj();  // 9.21 : mots du jour comptés en double
-    { const st0 = lireStats(); if (synchroSemaine(st0)) majConfig({ stats: st0 }); }  // 9.25 : nouvelle semaine → compteurs de la semaine à zéro
+    { const st0 = lireStats(), a = synchroSemaine(st0), b = rattraperTemps(st0); if (a || b) majConfig({ stats: st0 }); }  // 9.25 : nouvelle semaine → compteurs de la semaine à zéro ; 9.26 : temps déjà enregistrés
     const st = lireStats(), serie = serieMotDuJour()[0], m = Math.max(st.mdj.meilleure_serie || 0, serie);
     const auj = aujourdhui(), dj = lireConfig().last_mdj === auj ? st.historique.find(x => x.g === "mdj" && x.d === auj) : null;  // 9.6 : résultat du jour (depuis les stats)
     const jour = dj ? { jour: auj, essais: dj.v ? Math.min(8, Number(dj.e) || 1) : 0 } : {};
@@ -1722,7 +1728,7 @@ function classementBloc(type, live = null) {
     h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo)), h("span.det", {}, texteReglages(e.det))),
     h("span.cl-mots", {}, h("span.puce.p-neutre", {}, e.det ? String(e.det.mots) : "–")), h("span.cl-meil", {}, h("span.puce.p-serie", {}, nombre(e.valeur))));
   const ligneMdj = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 9.11 : « Aujourd'hui » sous le pseudo
-    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo), flamme(e.actuelle), e.coupes ? h("span.coupe", { title: "Semaines gagnées" }, "🏆 " + e.coupes) : null), h("span.det.j-" + jourTxt(e)[1], {}, "Aujourd'hui : " + jourTxt(e)[0])),
+    h("span.r", {}, String(rang), e.coupes ? h("span.coupe-r", { title: "Semaines gagnées" }, "🏆" + e.coupes) : null), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo), flamme(e.actuelle), e.coupes ? h("span.coupe", { title: "Semaines gagnées" }, "🏆 " + e.coupes) : null), h("span.det.j-" + jourTxt(e)[1], {}, "Aujourd'hui : " + jourTxt(e)[0])),
     h("span.cl-sp", {}, e.prec && e.prec <= 3 ? h("span.med", {}, ["🥇", "🥈", "🥉"][e.prec - 1]) : null, e.prec ? (e.prec === 1 ? "1er" : e.prec + "e") : "–"),  // 9.25 : médaille pour les 3 premiers
     h("span.cl-tr", {}, h("span.puce.p-mots", {}, String(e.valeur))), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-ct", {}, h("span.puce.p-temps", {}, texteTemps(e.temps))));  // 9.12 : série 🔥 à droite du pseudo
   const ligne = (e, rang, moi) => mdj ? ligneMdj(e, rang, moi) : type === "marathon" && !live ? ligneMarathon(e, rang, moi) : h("div.cl-l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },

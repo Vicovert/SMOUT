@@ -102,7 +102,7 @@ def pousser():
     if not compte.email() or not compte.auth().jeton(): return
     design.reparer_doublons_mdj()  # 9.21 : mots du jour comptés en double
     st0 = design.lire_stats()
-    if design.synchro_semaine(st0): design.maj_config(stats=st0)  # 9.25 : nouvelle semaine → compteurs de la semaine à zéro
+    if design.synchro_semaine(st0) | design.rattraper_temps(st0): design.maj_config(stats=st0)  # 9.25 : nouvelle semaine → compteurs de la semaine à zéro ; 9.26 : temps déjà enregistrés
     st = design.lire_stats(); serie = design.serie_mot_du_jour()[0]; m = max(st["mdj"].get("meilleure_serie", 0), serie)
     ps = amis.pseudo(); u = amis.uid()
     auj = datetime.date.today().isoformat()  # 9.6 : résultat du jour (depuis les stats)
