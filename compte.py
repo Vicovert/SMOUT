@@ -16,7 +16,7 @@ RACINE = "v7"
 IDENTITE = "https://identitytoolkit.googleapis.com/v1/accounts:"
 # avancement suivi d'un appareil à l'autre (mêmes clés que la configuration du site)
 CLES_SYNCHRO = ("pseudo", "theme", "custom_themes", "daltonien", "user_zoom", "nb_essais", "nb_lettres_min", "nb_lettres_max", "difficile",
-                "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours")
+                "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat")
 ERREURS = {
     "EMAIL_EXISTS": "Cette adresse a déjà un compte : utilise « Se connecter ».",
     "INVALID_EMAIL": "Adresse e-mail invalide.",

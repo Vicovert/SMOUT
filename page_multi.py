@@ -504,20 +504,32 @@ class PageAccueil(tk.Frame):
         super().__init__(parent, bg=P["fond"]); self.controller = controller
         h = tk.Frame(self, bg=P["fond"]); h.pack(fill="x", padx=28, pady=(18, 0))
         BoutonRetour(h, "Accueil", lambda: self.controller.controller.creer_menu_accueil()).pack(side="left")
-        etiquette(h, "Multijoueur", "texte", 19, gras=True).pack(side="left", padx=16)
-        lp = tk.Frame(h, bg=P["fond"]); lp.pack(side="right")
-        # 9.13 : plus de bouton Amis : l'avatar ouvre le panneau profil + amis
-        Avatar(lp, self.controller.pseudo or "?", 36, lambda: self.controller.controller.panneau_profil()).pack(side="left", padx=(0, 14))
-        etiquette(lp, "Pseudo", "texte", 14, P["texte2"]).pack(side="left", padx=(0, 10))
-        self.champ_pseudo = Champ(lp, largeur=200, hauteur=42, mono=True, taille=16)
+        # 10.0 : pastille « avatar + pseudo ✎ » (ouvre le profil), comme le site ; le champ reste pour la logique (non affiché)
+        self.puce = tk.Canvas(h, height=44, bg=P["fond"], highlightthickness=0, cursor="hand2"); self.puce.pack(side="right")
+        self.puce.bind("<ButtonRelease-1>", lambda e=None: self.controller.controller.panneau_profil())
+        self.champ_pseudo = Champ(h, largeur=200, hauteur=42, mono=True, taille=16)
         self.champ_pseudo.set(self.controller.pseudo if self.controller.pseudo != "ANONYME" else "")
-        self.champ_pseudo.var.trace_add("write", self.format_p); self.champ_pseudo.pack(side="left")
+        self.champ_pseudo.var.trace_add("write", self.format_p)
         self.sv_pseudo = self.champ_pseudo.var
-        c = tk.Frame(self, bg=P["fond"]); c.place(relx=0.5, rely=0.46, anchor="center")
+        self.bind("<Map>", lambda e=None: self.maj_puce()); self.maj_puce()
+        c = tk.Frame(self, bg=P["fond"]); c.pack(anchor="n", pady=(4, 0))  # 10.0 : titre à gauche en haut, cartes compactes avec icône
+        etiquette(c, "Multijoueur", "titre", 34).pack(anchor="w", padx=2, pady=(0, 14))
         self.zone_reprise = tk.Frame(c, bg=P["fond"]); self.zone_reprise.pack(fill="x")
         actions = tk.Frame(c, bg=P["fond"]); actions.pack()
-        TuileAction(actions, "Créer un salon", "Choisis le mode et invite tes amis", self.creer, P["mal"], P["sur_mal"], largeur=390, hauteur=170).pack(side="left", padx=(0, 16))
-        TuileAction(actions, "Rejoindre un salon", "Avec un code ou depuis la liste", self.rejoindre_page, P["bien"], P["sur_bien"], largeur=390, hauteur=170).pack(side="left")
+        TuileAction(actions, "Créer un salon", "Choisis le mode et invite tes amis", self.creer, P["mal"], P["sur_mal"], largeur=390, hauteur=140, icone="plus").pack(side="left", padx=(0, 16))
+        TuileAction(actions, "Rejoindre un salon", "Avec un code ou depuis la liste", self.rejoindre_page, P["bien"], P["sur_bien"], largeur=390, hauteur=140, icone="entrer").pack(side="left")
+
+    def maj_puce(self):
+        """Pastille du pseudo (relu à chaque affichage : il peut avoir changé dans le profil)."""
+        p = design.nettoyer_pseudo(design.lire_config().get("pseudo", "") or "").strip()
+        if p and p != "ANONYME" and self.sv_pseudo.get() != p: self.sv_pseudo.set(p)
+        import tkinter.font as tkfont
+        c = self.puce; c.delete("all"); nom = (self.sv_pseudo.get() or "Pseudo ?").capitalize(); f = police("texte", 15, True)
+        w = 44 + tkfont.Font(font=f).measure(nom) + 40; c.config(width=w)
+        arrondi(c, 1, 1, w - 1, 43, 21, fill=P["panneau"], outline="")
+        c.create_oval(6, 6, 38, 38, fill=design.couleur_avatar(0), outline=""); c.create_text(22, 22, text=(nom[:1] or "?").upper(), fill=design.contraste(design.couleur_avatar(0)), font=police("texte", 14, True))
+        c.create_text(48, 22, text=nom, anchor="w", fill=P["texte"], font=f)
+        x = w - 24; c.create_line(x - 5, 27, x + 4, 18, fill=P["texte2"], width=1.8, capstyle="round"); c.create_line(x - 6, 28, x - 6, 25, x - 3, 28, x - 6, 28, fill=P["texte2"], width=1.4)
 
     def format_p(self, *args):
         v = design.nettoyer_pseudo(self.sv_pseudo.get())
@@ -530,7 +542,7 @@ class PageAccueil(tk.Frame):
 
     def pseudo_ok(self):
         if self.sv_pseudo.get().strip(): return True
-        self.champ_pseudo.focus(); self.champ_pseudo.c.itemconfig(1, outline=P["danger"]); return False
+        self.controller.controller.panneau_profil("profil"); return False  # 10.0 : le pseudo se choisit dans le profil
 
     def pseudo_libre(self):
         """9.14 : un pseudo réservé par un autre joueur est refusé."""
@@ -736,28 +748,25 @@ class PageHostSetup(tk.Frame):
         super().__init__(parent, bg=P["fond"]); self.controller = controller
         h = tk.Frame(self, bg=P["fond"]); h.pack(fill="x", padx=28, pady=(18, 0))
         BoutonRetour(h, "Multijoueur", lambda: controller.show_frame("PageAccueil")).pack(side="left")
-        c = tk.Frame(self, bg=P["fond"]); c.pack()
-        etiquette(c, "Créer un salon", "titre", 46).pack(anchor="w", pady=(14, 24))
-        p = Panneau(c, padding=30, largeur=700); p.pack()
-        i = p.interieur
-        etiquette(i, "Visibilité", "texte", 18, gras=True).pack(anchor="w", pady=(0, 12))
-        v = tk.Frame(i, bg=i["bg"]); v.pack(anchor="w")
-        self.c_pub = CarteChoix(v, "Public", "Visible dans la liste des salons", lambda: self.set_vis(True), largeur=306, hauteur=74, couleur=P["succes"]); self.c_pub.pack(side="left")
-        self.c_pri = CarteChoix(v, "Privé", "Seulement avec le code", lambda: self.set_vis(False), largeur=306, hauteur=74, couleur=P["mal"], icone="cadenas"); self.c_pri.pack(side="left", padx=12)
-        self.inter = Interrupteur(i, "Mot de passe", False, self._mdp, largeur=600); self.inter.pack(anchor="w", pady=(26, 10))
-        self.champ_mdp = Champ(i, largeur=632, hauteur=52, texte_aide="Mot de passe")
+        # 10.0 : en liste, comme les Paramètres (visibilité en sélecteur avec cadenas sur « Privé », mot de passe en interrupteur)
+        c = tk.Frame(self, bg=P["fond"]); c.pack(anchor="n", pady=(2, 0))
+        etiquette(c, "Créer un salon", "titre", 34).pack(anchor="w", padx=4)
+        g = design.CarteReglages(c, "Salon"); g.pack(anchor="w")
+        g.ligne("oeil", "Visibilité", lambda p, L: setattr(self, "seg_vis", design.Segments(p, ["Public", "Privé"], "Public", lambda v: self.set_vis(v == "Public"), largeur=230, texte=True, icones={"Privé": "cadenas"})) or self.seg_vis)
+        g.ligne("cadenas", "Mot de passe", lambda p, L: setattr(self, "inter", design.Bascule(p, False, self._mdp)) or self.inter)
+        self.champ_mdp = Champ(c, largeur=560, hauteur=52, texte_aide="Mot de passe")
         self.e_pass = self.champ_mdp.e
-        self.btn = Bouton(i, "Créer le salon", self.valider, largeur=632, hauteur=56, taille=17); self.btn.pack(pady=(24, 0))
+        self.btn = Bouton(c, "Créer le salon", self.valider, largeur=560, hauteur=56, taille=17); self.btn.pack(pady=(22, 0))
         self.set_vis(True)
 
     def _mdp(self, actif):
         if actif:
-            self.champ_mdp.pack(anchor="w", before=self.btn); self.champ_mdp.focus()
+            self.champ_mdp.pack(anchor="w", before=self.btn, pady=(12, 0)); self.champ_mdp.focus()
         else:
             self.champ_mdp.set(""); self.champ_mdp.pack_forget()
 
     def set_vis(self, v):
-        self.is_pub = v; self.c_pub.set_selection(v); self.c_pri.set_selection(not v)
+        self.is_pub = v; self.seg_vis.set_valeur("Public" if v else "Privé")
 
     def valider(self):
         mdp = self.champ_mdp.get().strip() if self.inter.valeur else ""
@@ -941,7 +950,7 @@ class PageLobby(tk.Frame):
         if not self.active_sync or gen != self.lobby_gen: return
         self.controller.lire_salon_async(lambda d: self.traiter_lobby(d, gen))
 
-    def dessiner_joueur(self, c, index, nom=None, hote=False, deco=False, moi=False, donner=None, action=None, couleur=None):
+    def dessiner_joueur(self, c, index, nom=None, hote=False, deco=False, moi=False, donner=None, action=None, couleur=None, libres=1):
         """donner : fonction appelée par « Donner l'hôte » (affiché pour l'hôte sur la ligne des autres joueurs).
         action (9.1) : (texte, fonction) → « Passer spectateur » sur sa propre ligne, « Prendre la place » sur une place libre (spectateur)."""
         c.delete("all"); w, h = 292, 48
@@ -950,8 +959,9 @@ class PageLobby(tk.Frame):
             c.tag_bind("action", "<ButtonRelease-1>", lambda e=None: f())
             c.tag_bind("action", "<Enter>", lambda e=None: c.config(cursor="hand2")); c.tag_bind("action", "<Leave>", lambda e=None: c.config(cursor=""))
         if nom is None:
-            c.create_oval(12, 6, 42, 42, fill=P["vide"], outline="")
-            c.create_text(56, h / 2, text="Place libre", anchor="w", fill=P["texte_absent"], font=police("texte", 16, True))
+            # 10.0 : une seule ligne « + N places libres » (comme le site)
+            arrondi(c, 1, 3, w - 1, h - 3, 12, fill="", outline=P["bordure"], width=1.5, dash=(4, 3))
+            c.create_text(16, h / 2, text=f"+ {libres} place{'s' if libres > 1 else ''} libre{'s' if libres > 1 else ''}", anchor="w", fill=P["texte_absent_t"], font=police("texte", 15))
             if action: lien(*action)
             return
         # 9.16 : couleur du thème du joueur (sa couleur principale publiée en entrant), autour de son nom et sur son avatar
@@ -1023,7 +1033,9 @@ class PageLobby(tk.Frame):
             sp = sum(1 for v in (d.get("spectateurs") or {}).values() if not server_now or server_now - (v or {}).get("last_seen", 0) <= 25000)
             self.lbl_spect.config(text=f"👁  {sp} spectateur{'s' if sp > 1 else ''}" if sp else "")
             libre_vu = False
+            for slot in self.player_slots: slot.pack_forget()
             for i, slot in enumerate(self.player_slots):
+                if i < len(pids) or i == len(pids): slot.pack(pady=2, before=self.lbl_spect)
                 if i < len(pids):
                     pid = pids[i]
                     deco = server_now > 0 and (server_now - p[pid].get("last_seen", 0)) / 1000 > 12
@@ -1033,7 +1045,8 @@ class PageLobby(tk.Frame):
                     self.dessiner_joueur(slot, i, p[pid]["name"], pid == hid, deco, moi, donner, action,
                                          (p[pid].get("theme") or {}).get("c") or (P.get("accent") if moi else None))
                 else:
-                    self.dessiner_joueur(slot, i, action=("Prendre la place", self.prendre_place) if (self.controller.spectateur and not libre_vu) else None); libre_vu = True
+                    if not libre_vu: self.dessiner_joueur(slot, i, action=("Prendre la place", self.prendre_place) if self.controller.spectateur else None, libres=len(self.player_slots) - len(pids))
+                    libre_vu = True
             n = len(p)
             self.lbl_status.config(text=f"En attente des joueurs · {n} sur {MAX_JOUEURS}" + ("  ·  salon privé" if not self.controller.settings_config.get("visible", True) else ""))
             hote = self.controller.is_host

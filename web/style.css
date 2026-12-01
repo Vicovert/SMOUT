@@ -592,5 +592,3 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .mdj-fini .stats { gap: 36px; }
 .mdj-fini .prochain { font-size: 14px; } .mdj-fini .prochain b { color: var(--texte); }
 .mdj-fini .msg-copie { color: var(--succes); font-size: 14px; min-height: 0; }
-.rg .classement-mdj { width: 100%; }
-@media (max-width: 600px) { .rg .classement-mdj { width: auto !important; margin: 0 -16px !important; } }

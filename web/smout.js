@@ -1054,7 +1054,8 @@ function mdjDejaJoue() {
     carte.append(h("div.gras.mdj-titre", {}, r.v ? `Trouvé en ${r.e} essai${r.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"), grille, voir, stats, prochain,
       r.partage ? bouton("Partager le résultat", () => partager(r.partage, msg), { largeur: 260, variante: "secondaire" }) : null, msg);
   } else carte.append(h("div.gras.mdj-titre", {}, "Déjà joué aujourd'hui"), stats, prochain);
-  ecran(entete("", accueil), h("div.rg.page-mdj-fini", {}, h("div.rg-titre", {}, "Mot du jour"), carte, h("div", { style: { height: "20px" } }), classementBloc("mdj")));
+  ecran(entete("", accueil), h("div.rg.page-mdj-fini", {}, h("div.rg-titre", {}, "Mot du jour"), carte), h("div.centre", { style: { padding: "0 0 30px" } }, h("div.cl-place")));
+  placerClassement(classementBloc("mdj"), "droite");  // même place et même largeur que sur l'accueil
 }
 
 /* ------------------------------------------------------------------ statistiques */

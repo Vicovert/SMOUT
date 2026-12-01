@@ -72,7 +72,7 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   ok("série passée à 5", (await p.evaluate(() => serieMotDuJour())).join() === "5,true");
   await p.evaluate(() => accueil()); ok("badge « Série 5 · Joué ✓ »", (await texte(p)).includes("Série 5 · Joué ✓"));
   await p.evaluate(() => solo(true)); await sleep(200);
-  ok("mot du jour déjà joué", (await texte(p)).includes("Déjà joué aujourd'hui") && (await texte(p)).includes("5 jours"));
+  ok("mot du jour déjà joué (10.0 : résultat, série, prochain mot)", (await texte(p)).includes("Prochain mot dans") && (await texte(p)).includes("🔥 5") && !!(await p.$(".mdj-grille")));
   // défaite au mot du jour : série remise à 0
   await p.evaluate(h => majConfig({ mdj_serie: 3, mdj_dernier_gagne: h, last_mdj: "" }), hierStr);
   await p.evaluate(() => solo(true)); await sleep(300);

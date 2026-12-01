@@ -143,14 +143,7 @@ class PageJeu(tk.Frame):
             l = design.lire_config().get("last_mdj") or ""
             if l > (conf.get("last_mdj") or ""): conf["last_mdj"] = l
             if conf.get("last_mdj") == auj:
-                entete(self, "Mot du jour", ctl.retour_accueil, retour_nom="Accueil")
-                c = tk.Frame(self, bg=P["fond"]); c.place(relx=0.5, rely=0.45, anchor="center")
-                etiquette(c, "Déjà joué aujourd'hui", "titre", 44).pack()
-                serie, _ = design.serie_mot_du_jour()
-                msg = (f"Série en cours : {serie} jour" + ("s" if serie > 1 else "") + ". ") if serie else ""
-                etiquette(c, msg + "Revenez demain pour un nouveau mot.", "texte", 18, P["texte2"]).pack(pady=(10, 28))
-                Bouton(c, "Retour à l'accueil", ctl.retour_accueil, largeur=240, hauteur=52).pack()
-                return
+                mdj_deja_joue(self, ctl); return  # 10.0 : résultat du jour, compte à rebours, classement
             self.mot = design.mot_graine(sorted(mots), "mdj:" + auj); self.nb_essais_partie = 7  # même mot sur PC et sur le web
             # la journée ne compte comme jouée que lorsque le mot a été vu (victoire, défaite ou abandon) : en quittant avant, on reprend avec ses essais
         else:
@@ -328,6 +321,9 @@ class PageJeu(tk.Frame):
             t = f"Mot du jour {datetime.date.today().strftime('%d/%m')}"
             if ctl.difficile: t += " (difficile)"
             partage = design.texte_partage(t, etats, essais_txt.replace(" ", ""), None, design.URL_WEB)
+            # 10.0 : grille du jour gardée pour la page « déjà joué » (lettres masquées tant qu'on ne demande pas à les voir)
+            design.maj_config(mdj_resultat={"d": datetime.date.today().isoformat(), "v": bool(victoire), "e": essais_n, "max": self.nb_essais_partie, "t": int(ecoule), "partage": partage,
+                                            "lignes": [["".join(l for l, _ in li), "".join({"bien": "b", "mal": "m"}.get(e, "a") for _, e in li)] for li in self.historique_complet]})
         titre = ("Bravo, mot du jour trouvé !" if mode == "mdj" else "Bravo, mot trouvé !") if victoire else "Perdu…"
         self.overlay_fin.afficher(victoire, self.mot, self.historique_complet, titre,
                                   [("Temps", mmss(ecoule), None), ("Essais", essais_txt, None)] if mode == "mdj" else
@@ -421,8 +417,10 @@ class PageStats(tk.Frame):
                 etiquette(r, str(n), "chiffres", 13, P["texte2"], width=2).pack(side="left")
                 w = 18 + int(200 * v / mx)
                 b = tk.Canvas(r, width=w + 30, height=20, bg=i["bg"], highlightthickness=0); b.pack(side="left")
-                design.arrondi(b, 0, 1, w, 19, 5, fill=P["bien"] if v and v == mx else P["tuile"], outline="")
-                b.create_text(w - 6, 10, text=str(v), anchor="e", fill=P["sur_bien"] if v and v == mx else P["texte"], font=police("chiffres", 11))
+                if not v:  # 10.0 : plus de pastille « 0 », juste un petit trait
+                    design.arrondi(b, 0, 7, 10, 13, 3, fill=P["tuile"], outline=""); continue
+                design.arrondi(b, 0, 1, w, 19, 5, fill=P["bien"] if v == mx else P["tuile"], outline="")
+                b.create_text(w - 6, 10, text=str(v), anchor="e", fill=P["sur_bien"] if v == mx else P["texte"], font=police("chiffres", 11))
         bas = tk.Frame(c, bg=P["fond"]); bas.pack(anchor="w", pady=16)
         m = st["marathon"]; p = Panneau(haut, padding=20, largeur=330); p.grid(row=0, column=2, sticky="n")
         i = p.interieur
@@ -507,3 +505,60 @@ class PageReglages(tk.Frame):
         if self._attente: self.after_cancel(self._attente)
         p = {**{k: c.valeur for k, c in self.notifs.items()}, "heure": self.c_heure.get()}
         self._attente = self.after(300, lambda: amis.enregistrer_prefs(p))
+
+
+def temps_avant_demain():
+    """« 7 h 12 » (ou « 25 min ») jusqu'au prochain mot du jour, comme tempsAvantDemain du site."""
+    m = (datetime.datetime.combine(datetime.date.today() + datetime.timedelta(days=1), datetime.time()) - datetime.datetime.now()).total_seconds() / 60
+    h, mn = int(m // 60), int(m % 60)
+    return f"{h} h {mn:02d}" if h else f"{max(1, mn)} min"
+
+
+def mdj_deja_joue(page, ctl):
+    """10.0 : mot du jour déjà joué (comme mdjDejaJoue du site) : ma grille (lettres cachées par défaut, pour ne pas divulgâcher),
+    temps, essais, série, compte à rebours jusqu'au prochain mot, copie du résultat et classement de la semaine."""
+    import classements
+    from design import Defilant
+    entete(page, "", ctl.retour_accueil, retour_nom="Accueil")
+    zone = Defilant(page, hauteur=200); zone.pack(fill="both", expand=True)
+    corps = tk.Frame(zone.interieur, bg=P["fond"]); corps.pack(anchor="n", pady=(2, 30))
+    etiquette(corps, "Mot du jour", "titre", 34).pack(anchor="w", padx=4, pady=(0, 14))
+    r = design.lire_config().get("mdj_resultat") or {}
+    ok = r.get("d") == datetime.date.today().isoformat() and isinstance(r.get("lignes"), list)
+    serie, _ = design.serie_mot_du_jour()
+    p = Panneau(corps, padding=20, rayon=16, largeur=560); p.pack(anchor="w")
+    i = p.interieur; col = tk.Frame(i, bg=i["bg"], width=520); col.pack()
+    if ok:
+        etiquette(col, (f"Trouvé en {r['e']} essai{'s' if r['e'] > 1 else ''} ✓" if r.get("v") else "Pas trouvé aujourd'hui"), "texte", 19, gras=True).pack()
+        grille = tk.Frame(col, bg=i["bg"]); grille.pack(pady=14)
+        etat = {"montre": False}
+        def dessiner():
+            for w in grille.winfo_children(): w.destroy()
+            for mot, e in r["lignes"]:
+                ligne = tk.Frame(grille, bg=i["bg"]); ligne.pack(pady=2)
+                for k, c in enumerate(e):
+                    t = Tuile(ligne, 32); t.config(text=(mot[k] if etat["montre"] and k < len(mot) else ""), bg=P[{"b": "bien", "m": "mal"}.get(c, "absent")]); t.pack(side="left", padx=2)
+        def basculer():
+            etat["montre"] = not etat["montre"]; dessiner()
+            voir.texte = "Masquer les lettres" if etat["montre"] else "Afficher les lettres"; voir._dessiner()
+        dessiner()
+        voir = Bouton(col, "Afficher les lettres", basculer, largeur=220, hauteur=44, variante="discret"); voir.pack()
+    else:
+        etiquette(col, "Déjà joué aujourd'hui", "texte", 19, gras=True).pack()
+    st = tk.Frame(col, bg=i["bg"]); st.pack(pady=(16, 0))
+    if ok:
+        Stat(st, "Temps", mmss(r.get("t", 0)), taille=26).pack(side="left", padx=18)
+        Stat(st, "Essais", f"{r['e']} / {r['max']}" if r.get("v") else f"– / {r.get('max', 7)}", taille=26).pack(side="left", padx=18)
+    Stat(st, "Série", f"{serie or 0}", taille=26).pack(side="left", padx=18)
+    pro = tk.Frame(col, bg=i["bg"]); pro.pack(pady=(14, 0))
+    etiquette(pro, "Prochain mot dans ", "texte", 14, P["texte2"]).pack(side="left")
+    compte_l = etiquette(pro, temps_avant_demain(), "texte", 14, None, True); compte_l.pack(side="left")
+    def tic():
+        if compte_l.winfo_exists(): compte_l.config(text=temps_avant_demain()); compte_l.after(20000, tic)
+    compte_l.after(20000, tic)
+    if ok and r.get("partage"):
+        msg = etiquette(col, "", "texte", 13, P["succes"]); 
+        def copier():
+            page.clipboard_clear(); page.clipboard_append(r["partage"]); msg.config(text="Résultat copié ✓ — colle-le à tes amis")
+        Bouton(col, "Copier le résultat", copier, largeur=260, hauteur=46, variante="secondaire").pack(pady=(16, 0)); msg.pack(pady=(6, 0))
+    classements.PanneauClassement(corps, "mdj", largeur=560, on_fiche=lambda u: classements.fiche_joueur(ctl.controller if hasattr(ctl, "controller") else ctl, u)).pack(pady=(20, 0))
