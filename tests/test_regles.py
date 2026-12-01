@@ -186,6 +186,7 @@ t("hebdo : semaine mal formée refusée", req("PUT", f"v7/classements/hebdo/lund
 t("podium : le 1er doit figurer au classement de la semaine", req("PUT", f"v7/podiums/{SEM}", Hh, {"nb": 1, "p1": {"uid": uh, "pseudo": "HUGO", "mots": 5}}), 401)
 t("podium : mots différents du classement refusés", req("PUT", f"v7/podiums/{SEM}", Hh, {"nb": 1, "p1": {"uid": ug, "pseudo": "GAEL", "mots": 7}}), 401)
 t("podium : écrit une première fois (par n'importe quel joueur)", req("PUT", f"v7/podiums/{SEM}", Hh, {"nb": 1, "p1": {"uid": ug, "pseudo": "GAEL", "mots": 5}}), 200)
+t("podium : moyenne et temps absurdes refusés (9.26)", req("PUT", f"v7/podiums/2019-01-14", Hh, {"nb": 1, "p1": {"uid": ug, "pseudo": "GAEL", "mots": 5, "temps": -3}}), 401)
 t("podium : jamais réécrit", req("PUT", f"v7/podiums/{SEM}", G, {"nb": 1, "p1": {"uid": ug, "pseudo": "GAEL", "mots": 5}}), 401)
 t("podium : lisible par tous", req("GET", "v7/podiums", Hh), 200)
 t("classement : essais absurdes refusés", req("PATCH", f"v7/classements/mdj/{ug}", G, {"essais": 50}), 401)

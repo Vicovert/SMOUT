@@ -78,7 +78,7 @@ def semaine_precedente():
     if not l: return None
     if compte.email() and amis.uid() and l[0]["valeur"] > 0 and amis.lire(f"podiums/{sem}") is None:
         p = {"nb": len(l)}
-        for i, e in enumerate(l[:3]): p[f"p{i + 1}"] = {"uid": e["uid"], "pseudo": str(e["pseudo"])[:30], "mots": min(7, e["valeur"])}
+        for i, e in enumerate(l[:3]): p[f"p{i + 1}"] = dict({"uid": e["uid"], "pseudo": str(e["pseudo"])[:30], "mots": min(7, e["valeur"])}, **({"moyenne": e["moy"]} if e.get("moy") else {}), **({"temps": e["temps"]} if e.get("temps") else {}))  # 9.26 : moyenne et temps archivés aussi
         amis.ok("put", f"podiums/{sem}", p); _PODIUMS.clear()
     moi = amis.uid() if compte.email() else None
     i = next((k for k, e in enumerate(l) if moi and e["uid"] == moi), -1)
@@ -102,7 +102,7 @@ def pousser():
     if not compte.email() or not compte.auth().jeton(): return
     design.reparer_doublons_mdj()  # 9.21 : mots du jour comptés en double
     st0 = design.lire_stats()
-    if design.synchro_semaine(st0): design.maj_config(stats=st0)  # 9.25 : nouvelle semaine → compteurs de la semaine à zéro
+    if design.synchro_semaine(st0) | design.rattraper_temps(st0): design.maj_config(stats=st0)  # 9.25 : nouvelle semaine → compteurs de la semaine à zéro ; 9.26 : temps déjà enregistrés
     st = design.lire_stats(); serie = design.serie_mot_du_jour()[0]; m = max(st["mdj"].get("meilleure_serie", 0), serie)
     ps = amis.pseudo(); u = amis.uid()
     auj = datetime.date.today().isoformat()  # 9.6 : résultat du jour (depuis les stats)
@@ -145,7 +145,7 @@ class PanneauClassement(tk.Frame):
         self.p = Panneau(self, padding=14, rayon=16, contour=P["bordure"], largeur=largeur); self.p.pack()
         t = tk.Frame(self.p.interieur, bg=P["panneau"]); t.pack(fill="x")
         etiquette(t, "Classement de la semaine" if type_ == "mdj" else "Marathon", "texte", 15, P["texte"], True).pack(side="left")
-        etiquette(t, "en direct" if live is not None else (design.texte_semaine(design.lundi_de()) if type_ == "mdj" else "meilleur score"), "texte", 11, P["texte2"], True).pack(side="right")
+        etiquette(t, "en direct" if live is not None else ("" if type_ == "mdj" else "meilleur score"), "texte", 11, P["texte2"], True).pack(side="right")
         self.deux = type_ == "mdj" and live is None  # 9.6 : colonnes « série max » (pastille 🔥) et « aujourd'hui » (pastille de couleur)
         if self.deux:
             self.zone_prec = tk.Frame(self.p.interieur, bg=P["panneau"]); self.zone_prec.pack(fill="x")  # 9.25 : « Semaine dernière », AVANT les intitulés de colonnes
@@ -192,14 +192,14 @@ class PanneauClassement(tk.Frame):
         if not self.deux or not pr: return
         f = tk.Frame(self.zone_prec, bg=P["tuile"]); f.pack(fill="x", pady=(2, 4))
         etiquette(f, "Semaine dernière", "texte", 11, P["texte"], True).pack(anchor="w", padx=10, pady=(6, 0))
-        pod = tk.Frame(f, bg=P["tuile"]); pod.pack(anchor="w", padx=10)
+        pod = tk.Frame(f, bg=P["tuile"]); pod.pack(fill="x", padx=10)
         for k, e in enumerate(pr["liste"][:3]):
             c = tk.Frame(pod, bg=P["tuile"]); c.pack(side="left", padx=(0, 12))
             etiquette(c, "●", "texte", 11, ("#F5B83D", "#C3CAD6", "#CD7F32")[k], True).pack(side="left"); etiquette(c, " " + str(e["pseudo"]).capitalize(), "texte", 11, P["texte2"], True).pack(side="left")
-        if pr["rang"]: 
-            m = tk.Frame(f, bg=P["tuile"]); m.pack(anchor="w", padx=10, pady=(0, 6))
+        tk.Frame(f, bg=P["tuile"], height=6).pack()
+        if pr["rang"]:  # 9.26 : « Toi : 8e » sur la ligne du podium, à droite
+            m = tk.Frame(pod, bg=P["tuile"]); m.pack(side="right")
             etiquette(m, "Toi : ", "texte", 11, P["texte"]).pack(side="left"); etiquette(m, "1er" if pr["rang"] == 1 else f"{pr['rang']}e", "texte", 11, P["texte"], True).pack(side="left")
-        else: tk.Frame(f, bg=P["tuile"], height=6).pack()
 
     def remplir(self):
         for w in self.corps.winfo_children(): w.destroy()

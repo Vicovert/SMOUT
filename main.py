@@ -573,7 +573,7 @@ class MenuPrincipal(tk.Tk):
         badge = (f"Série {serie}" if serie else "") + (" · Joué ✓" if joue else "") if (serie or joue) else None
         CarteMenu(centre, "Mot du jour", "Un mot, une partie par jour", lambda: self.ouvrir_solo(True), largeur=2 * lc + 16, hauteur=h, badge=badge.strip(" ·") if badge else None,
                   couleur="#4CC9F0", texte="#14182A").pack(pady=(26, 0))  # couleur propre au Mot du jour (comme .carte-menu.mdj du web)
-        classements.PanneauClassement(centre, "mdj", largeur=520, on_fiche=self.fiche_joueur).pack(pady=(22, 0))  # 9.9 : sous les cartes, centré
+        classements.PanneauClassement(centre, "mdj", largeur=560, on_fiche=self.fiche_joueur).pack(pady=(22, 0))  # 9.9 : sous les cartes, centré
         if not getattr(self, "maj_lancee", False): self.maj_lancee = True; self.verifier_maj()
         self.after(300, self.proposer_maj)
 

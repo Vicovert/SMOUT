@@ -248,7 +248,9 @@ def valider(N, cible):
             for k in ("p1", "p2", "p3"):
                 if k not in n: continue
                 p = n[k]
-                if not isinstance(p, dict) or set(p) != {"uid", "pseudo", "mots"} or not isinstance(p["uid"], str) or not isinstance(p["pseudo"], str) or len(p["pseudo"]) > 30: return False
+                if not isinstance(p, dict) or not {"uid", "pseudo", "mots"} <= set(p) or set(p) - {"uid", "pseudo", "mots", "moyenne", "temps"} or not isinstance(p["uid"], str) or not isinstance(p["pseudo"], str) or len(p["pseudo"]) > 30: return False
+                if "moyenne" in p and not (isinstance(p["moyenne"], (int, float)) and 1 <= p["moyenne"] <= 8): return False  # 9.26
+                if "temps" in p and not (isinstance(p["temps"], (int, float)) and 0 < p["temps"] <= 86400): return False
                 if not (isinstance(p["mots"], (int, float)) and 0 <= p["mots"] <= 7) or not existe(lire(N, ["v7", "classements", "hebdo", cible[2], p["uid"]])): return False
             if lire(N, ["v7", "classements", "hebdo", cible[2], n["p1"]["uid"], "mots"]) != n["p1"]["mots"]: return False
     if len(cible) >= 4 and cible[1] == "amis":

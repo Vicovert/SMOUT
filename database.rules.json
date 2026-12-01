@@ -509,7 +509,13 @@
             ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
           },
           "$p": {
-            ".validate": "($p === 'p1' || $p === 'p2' || $p === 'p3') && newData.hasChildren(['uid', 'pseudo', 'mots']) && newData.child('uid').isString() && newData.child('pseudo').isString() && newData.child('pseudo').val().length <= 30 && newData.child('mots').isNumber() && newData.child('mots').val() >= 0 && newData.child('mots').val() <= 7 && root.child('v7/classements/hebdo/' + $sem + '/' + newData.child('uid').val()).exists()"
+            ".validate": "($p === 'p1' || $p === 'p2' || $p === 'p3') && newData.hasChildren(['uid', 'pseudo', 'mots']) && newData.child('uid').isString() && newData.child('pseudo').isString() && newData.child('pseudo').val().length <= 30 && newData.child('mots').isNumber() && newData.child('mots').val() >= 0 && newData.child('mots').val() <= 7 && root.child('v7/classements/hebdo/' + $sem + '/' + newData.child('uid').val()).exists()",
+            "moyenne": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 8"
+            },
+            "temps": {
+              ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 86400"
+            }
           }
         }
       },
