@@ -11,7 +11,7 @@ def _appel_tk_sur(self, *args):
     return _appel_tk(self, *args)
 tk.CallWrapper.__call__ = _appel_tk_sur
 
-VERSION_APP = "10.1"
+VERSION_APP = "10.2"
 URL_WEB = "https://vicovert.github.io/SMOUT/"
 
 def mot_graine(liste_triee, graine, index=0):
@@ -1467,6 +1467,9 @@ def enregistrer_partie(genre, victoire, essais=0, score=0, mot="", detail="", te
         if victoire:
             w["mots"] += 1
             if temps > 0: w["temps_total"] += int(temps); w["temps_nb"] += 1
+        # 10.2 : résultat de chaque jour (trouvé, essais, temps) : permet de corriger un jour précis (outil corriger-jour-mdj.yml)
+        j = datetime.date.today().isoformat(); w.setdefault("jours", {})
+        if j not in w["jours"]: w["jours"][j] = {"v": bool(victoire), "e": (int(essais) or 0) if victoire else 0, "t": int(temps) if victoire and temps > 0 else 0}
     st["historique"] = ([{"d": datetime.date.today().isoformat(), "g": genre, "m": mot, "v": bool(victoire), "e": essais, "s": int(score), "x": detail}] + st["historique"])[:30]
     maj_config(stats=st); return st
 
