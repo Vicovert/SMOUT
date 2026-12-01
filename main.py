@@ -502,6 +502,7 @@ class MenuPrincipal(tk.Tk):
         self.creer_menu_accueil()
         self.after(300, self.synchro_compte)
         self._multi = None; self.bandeau = None; self.after(1500, self.boucle_amis)  # 9.2 : amis (comptes seulement)
+        self._notifies = None; self.after(1000, self.surveiller_flux)  # 10.0 : demandes et invitations reçues aussitôt
 
     # --- compte (même avancement sur tous les appareils) ---
     def synchro_compte(self):
@@ -654,10 +655,31 @@ class MenuPrincipal(tk.Tk):
             except Exception: traceback.print_exc()
             fini.set()
         def attendre_fin():  # le bandeau se met à jour dans le fil de l'interface
-            if fini.is_set(): self.maj_bandeau()
+            if fini.is_set(): self.maj_bandeau(); self.notifs_windows()
             else: self.after(150, attendre_fin)
         threading.Thread(target=fil, daemon=True).start(); self.after(150, attendre_fin)
         self.after(10000, self.boucle_amis)
+
+    def surveiller_flux(self):
+        """10.0 : le flux Firebase (amis.ecouter) a reçu une demande ou une invitation : bandeau et notification tout de suite."""
+        if amis.FLUX.get("frais"):
+            amis.FLUX["frais"] = False
+            try: self.maj_bandeau(); self.notifs_windows()
+            except Exception: traceback.print_exc()
+        self.after(1000, self.surveiller_flux)
+
+    def notifs_windows(self):
+        """10.0 : notification Windows pour une nouvelle demande d'ami ou invitation quand SMOUT n'est pas au premier plan."""
+        if not compte.email(): return
+        p, nouveaux = amis.prefs_notifs(), []
+        cles = {"d" + de: f"{(v or {}).get('pseudo') or 'Un joueur'} veut être ton ami" for de, v in amis.E["demandes"].items() if p["ami"]}
+        cles.update({f"i{c}_{(v or {}).get('t')}": f"{(v or {}).get('pseudo') or 'Un joueur'} t'invite dans son salon" for c, v in self.invitations_recues() if p["invitation"]})
+        if self._notifies is None: self._notifies = set(cles); return  # au lancement : ce qui attendait déjà est dans le bandeau
+        nouveaux = [t for k, t in cles.items() if k not in self._notifies]; self._notifies |= set(cles)
+        if not nouveaux or not design.lire_config().get("notifs_windows", True): return
+        try: devant = self.focus_get() is not None and self.state() != "iconic"
+        except Exception: devant = False
+        if not devant: amis.notifier_windows("SMOUT", nouveaux[0] if len(nouveaux) == 1 else f"{len(nouveaux)} nouvelles notifications", self)
 
     def maj_bandeau(self):
         """Bandeau en haut de tous les écrans (sauf en pleine partie) : invitation ou demande d'ami."""

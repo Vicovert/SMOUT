@@ -2,6 +2,16 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.0
+- Vraies notifications (demandé par Victor : « vraies notifs pour ceux qui l'ont téléchargé comme appli », et notifications plus rapides) :
+  - Serveur `serveur/notifs/worker.js` (Cloudflare Worker gratuit, compte de Victor, `https://smout-notifs.vicdosreis.workers.dev`), déployé par `.github/workflows/notifs.yml` (secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `FIREBASE_SA` passé au Worker sans être affiché). Web Push chiffré (RFC 8291, vérifié avec la bibliothèque de référence `http_ece`) et signé VAPID ; clé VAPID créée au premier appel et gardée dans `v7/serveur/vapid` (illisible par les joueurs).
+  - `POST /notifier` : l'expéditeur (jeton Firebase vérifié) prévient après une demande d'ami, une acceptation ou une invitation ; le serveur vérifie que l'événement existe dans la base, une même notification au plus une fois par minute. Rappel du mot du jour toutes les 15 min à l'heure choisie (fuseau du joueur), seulement s'il n'est pas joué (`push/<uid>/joue`).
+  - Site : abonnement par appareil (Paramètres → Notifications → « Recevoir les notifications sur cet appareil »), `sw.js` affiche la notification et ouvre la bonne page (amis, salon, mot du jour). iPhone : seulement l'appli ajoutée à l'écran d'accueil (iOS 16.4+).
+  - PC : notification Windows (et icône qui clignote) pour une demande d'ami ou une invitation quand SMOUT est ouvert mais pas au premier plan (rien quand il est fermé) ; mêmes préférences du compte (`push/<uid>/prefs`) que le site.
+  - Rapidité : flux Firebase ouvert en continu (EventSource sur le site, `requests` en flux sur PC) sur `amis_demandes` et `invitations` : affichage en moins d'une seconde ; le relevé toutes les 10 s reste en secours.
+- Règles Firebase : `v7/push/<uid>` (abos, prefs, joue), lisible et modifiable par son seul propriétaire. Tests : `test_regles` 174, `amis_web` 20 (serveur prévenu), outils de capture `capt_notifs.js` / `capt_notifs_pc.py`.
+- Non vérifiable dans le cloud : réception réelle sur un téléphone et notification Windows (à tester par Victor).
+
 ## 9.26
 - Temps moyens de la semaine (signalé par Victor : « n'ont pas été archivés et ont disparu ») : les temps des mots du jour trouvés depuis la 9.24 (`stats.mdj.temps_*`) n'étaient pas repris dans la semaine (l'historique ne garde pas le temps de chaque partie) et la ligne de la semaine, qui remplace l'ancienne ligne à chaque envoi, les perdait. `rattraperTemps` / `rattraper_temps` les ajoutent une seule fois à la semaine en cours (au plus autant que de mots trouvés cette semaine).
 - Pastille 🏆 sur téléphone (signalé par Victor : la 1re de la semaine dernière n'avait pas la pastille) : elle était masquée sur téléphone ; elle s'affiche maintenant en petit sous le numéro de rang (le pseudo restait trop serré avec la flamme).

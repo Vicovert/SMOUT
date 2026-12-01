@@ -319,6 +319,7 @@ class PageJeu(tk.Frame):
             ctl.config["last_mdj"] = datetime.date.today().isoformat(); ctl.sauver_parametres()
             design.maj_config(mdj_en_cours=None, mdj_temps=None)  # le mot est vu : plus rien à reprendre
             design.enregistrer_resultat_mdj(victoire)
+            import amis; amis.publier_joue()  # 10.0 : pas de rappel du mot du jour s'il est déjà joué
         essais_txt = f"{essais_n} / {self.nb_essais_partie}" if victoire else f"– / {self.nb_essais_partie}"
         design.enregistrer_partie({"libre": "solo", "mdj": "mdj"}[mode], victoire, essais_n, score, self.mot, "", ecoule)
         partage = None
@@ -462,12 +463,29 @@ class PageParametres(tk.Frame):
         self.c_essais.grid(row=0, column=0, padx=(0, 10), pady=(0, 10)); self.c_zoom.grid(row=0, column=1, pady=(0, 10))
         self.c_lettres.grid(row=1, column=0, columnspan=2)
         section("Options", 20)
-        self.i_diff = Interrupteur(i, "Mode difficile (lettres trouvées obligatoires)", bool(self.config.get("difficile")), largeur=L); self.i_diff.pack(anchor="w", pady=(0, 20))  # 9.14 : plus de mode daltonien
+        self.i_diff = Interrupteur(i, "Mode difficile (lettres trouvées obligatoires)", bool(self.config.get("difficile")), largeur=L); self.i_diff.pack(anchor="w", pady=(0, 0))  # 9.14 : plus de mode daltonien
+        # 10.0 : notifications (préférences du compte, communes au site ; ici les notifications Windows, SMOUT ouvert en arrière-plan)
+        import amis, compte
+        section("Notifications", 24); self.notifs = None
+        if not compte.email():
+            etiquette(i, "Crée un compte (avatar → Profil) pour recevoir des notifications.", "texte", 13, P["texte2"], wraplength=L, justify="left").pack(anchor="w", pady=(0, 20))
+        else:
+            self.i_win = Interrupteur(i, "Notifications Windows (SMOUT ouvert en arrière-plan)", bool(design.lire_config().get("notifs_windows", True)), largeur=L)
+            self.i_win.pack(anchor="w", pady=(0, 10))
+            pr = amis.prefs_notifs(); g2 = tk.Frame(i, bg=i["bg"]); g2.pack(anchor="w", pady=(0, 10)); self.notifs = {}
+            for n, (k, t) in enumerate(amis.TYPES_NOTIFS):
+                self.notifs[k] = Interrupteur(g2, t, bool(pr[k]), largeur=(L - 18) // 2); self.notifs[k].grid(row=n // 2, column=n % 2, sticky="w", padx=(0, 18 if n % 2 == 0 else 0), pady=(0, 8))
+            self.c_heure = TuileReglage(i, "Heure du rappel", 8, 22, max(8, min(22, int(pr.get("heure") or 19))), formater=lambda v: f"{v} h", largeur=L)
+            self.c_heure.pack(anchor="w", pady=(0, 20))
         self.btn = Bouton(i, "Enregistrer", self.save, largeur=L, hauteur=54, taille=17); self.btn.pack()
 
     def save(self):
         changement = bool(design.lire_config().get("daltonien"))
         design.maj_config(nb_essais=self.c_essais.get(), nb_lettres_min=self.c_lettres.get()[0], nb_lettres_max=self.c_lettres.get()[1],
                           difficile=self.i_diff.valeur, daltonien=False, user_zoom=self.c_zoom.get() / 100)
+        if self.notifs is not None:  # 10.0
+            import amis
+            design.maj_config(notifs_windows=self.i_win.valeur)
+            amis.enregistrer_prefs({**{k: c.valeur for k, c in self.notifs.items()}, "heure": self.c_heure.get()})
         if changement and hasattr(self.controller, "apply_theme"): self.controller.apply_theme(self.controller.current_theme_name, save=False)
         self.controller.ouvrir_menu_solo()

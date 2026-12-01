@@ -1,0 +1,28 @@
+// (outil) Captures de la page Paramètres avec la section Notifications (10.0), téléphone et ordinateur, compte connecté.
+const puppeteer = require("puppeteer-core");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/", OUT = process.env.OUT || "/tmp";
+(async () => {
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
+  const err = [];
+  for (const [nom, tel, compte] of [["tel", true, true], ["web", false, true], ["tel-sans-compte", true, false]]) {
+    const p = await (await b.createBrowserContext()).newPage();
+    await p.setViewport(tel ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { width: 1280, height: 860, deviceScaleFactor: 2 });
+    p.on("pageerror", e => err.push(nom + ": " + e.message)); p.on("dialog", d => d.accept());
+    await p.setRequestInterception(true);
+    p.on("request", async r => { const u = r.url(); let c = null;
+      if (u.includes("firebasedatabase.app")) c = BASE + "/" + u.split(".app/")[1]; else if (u.includes("securetoken")) c = BASE + "/token"; else if (u.includes("identitytoolkit")) c = BASE + "/signup?op=" + u.split("accounts:")[1].split("?")[0];
+      if (!c) return r.continue();
+      if (r.method() === "OPTIONS") return r.respond({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Allow-Headers": "*" } });
+      try { const x = await fetch(c, { method: r.method(), body: r.postData(), headers: { "Content-Type": r.headers()["content-type"] || "application/json" } });
+        await r.respond({ status: x.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: await x.text() }); } catch (e) {} });
+    await p.evaluateOnNewDocument(c => { if (!sessionStorage.getItem("i")) { localStorage.setItem("smout_config", JSON.stringify(Object.assign({ pseudo: "VICTOR" }, c ? { compte_email: "test@exemple.fr" } : {}))); sessionStorage.setItem("i", "1"); } }, compte);
+    await p.goto(SITE, { waitUntil: "networkidle0" }); await p.evaluate(() => FB.jeton());
+    await p.evaluate(() => parametres()); await sleep(1500);
+    const txt = await p.evaluate(() => document.querySelector(".page-parametres").innerText);
+    console.log(nom, JSON.stringify(txt.split("NOTIFICATIONS")[1] || txt.slice(-200)));
+    await p.screenshot({ path: `${OUT}/notifs-${nom}.png`, fullPage: true });
+  }
+  console.log(err.length ? "ERREURS " + err.join(" | ") : "aucune erreur de page");
+  await b.close();
+})();

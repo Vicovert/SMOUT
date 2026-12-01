@@ -140,6 +140,10 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .case.on .b { background: var(--mal); box-shadow: none; }
 .case .b svg { width: 18px; height: 18px; stroke: var(--sur-mal); stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
 .case.on .b svg { visibility: visible; }
+/* 10.0 : réglages des notifications */
+.grille-notifs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin: 14px 0; }
+.grille-notifs .case { font-size: 15px; }
+.note-notifs { font-size: 13px; line-height: 1.4; margin: 2px 0 6px; }
 
 /* Superposition */
 .voile { position: fixed; inset: 0; background: var(--fond); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
@@ -528,3 +532,6 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
   .classement-mdj .cl-l .n { font-size: 14px; }
   .classement-mdj .cl-sp { width: 40px; } .classement-mdj .cl-tr { width: 30px; } .classement-mdj .cl-cm { width: 40px; } .classement-mdj .cl-ct { width: 38px; }
 }
+
+/* 10.0 : notifications sur téléphone : une case par ligne */
+@media (max-width: 600px) { .grille-notifs { grid-template-columns: 1fr; gap: 10px; } }

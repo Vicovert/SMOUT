@@ -59,6 +59,7 @@ def peut_lire(uid, p):
     if p[1:2] in (["codes_amis"], ["classements"], ["pseudos"], ["podiums"]) or (len(p) >= 3 and p[1] == "profils"): return True  # 9.4 : classements publics  # 9.2 : codes amis et profils publics
     if len(p) >= 4 and p[1] == "amis_demandes" and p[3] == uid: return True  # 9.15 : on peut relire la demande qu'on a envoyée
     if len(p) >= 3 and p[1] in ("amis", "amis_demandes", "invitations"): return p[2] == uid  # 9.2 : sa liste, ses demandes, ses invitations
+    if len(p) >= 3 and p[1] == "push": return p[2] == uid  # 10.0 : ses abonnements aux notifications
     if len(p) >= 5 and p[1] == "pieges":  # mot piégé : lisible par les participants de la manche, sauf par celui qui doit le deviner
         return (uid != p[4] and participant(DATA, p[2], uid)) or existe(lire(DATA, ["v7", "lobbies", p[2], "spectateurs", uid]))  # les spectateurs voient tout
     return False
@@ -90,6 +91,7 @@ def regle_ecriture(uid, niveau, D, N):
         d, n = lire(D, niveau), lire(N, niveau)
         return (not existe(d) and n == uid) or (not existe(n) and d == uid) or (d == uid and n == uid)
     if len(niveau) == 3 and niveau[1] == "profils": return niveau[2] == uid
+    if len(niveau) == 3 and niveau[1] == "push": return niveau[2] == uid  # 10.0
     if len(niveau) == 4 and niveau[1] == "classements" and niveau[2] in ("mdj", "marathon"): return niveau[3] == uid  # 9.4
     if len(niveau) == 5 and niveau[1] == "classements" and niveau[2] == "hebdo": return niveau[4] == uid  # 9.25 : ma ligne de la semaine
     if len(niveau) == 3 and niveau[1] == "podiums": return not existe(lire(D, niveau)) and existe(lire(N, niveau))  # 9.25 : un podium s'écrit une seule fois
@@ -262,6 +264,26 @@ def valider(N, cible):
             cles = {"pseudo", "t"} if cible[1] == "amis_demandes" else {"de", "pseudo", "t"}
             if not isinstance(n, dict) or set(n) != cles or not isinstance(n.get("pseudo"), str) or len(n["pseudo"]) > 30: return False
             if not isinstance(n.get("t"), (int, float)) or n["t"] > maintenant() + 5000: return False
+    if len(cible) >= 3 and cible[1] == "push":  # 10.0 : abonnements, préférences et dernier mot du jour joué
+        n = lire(N, cible[:3])
+        if existe(n):
+            if not isinstance(n, dict) or set(n) - {"abos", "prefs", "joue"}: return False
+            abos = n.get("abos")
+            if abos is not None and not isinstance(abos, dict): return False
+            for i, a in (abos or {}).items():
+                if not isinstance(a, dict) or not {"e", "k", "a"} <= set(a) or set(a) - {"e", "k", "a", "t"} or len(str(i)) > 40: return False
+                if not (isinstance(a["e"], str) and a["e"].startswith("https://") and len(a["e"]) <= 800 and isinstance(a["k"], str) and len(a["k"]) <= 120 and isinstance(a["a"], str) and len(a["a"]) <= 40): return False
+                if "t" in a and not (isinstance(a["t"], (int, float)) and a["t"] <= maintenant() + 5000): return False
+            pr = n.get("prefs")
+            if pr is not None:
+                if not isinstance(pr, dict) or set(pr) - {"ami", "accepte", "invitation", "rappel", "heure", "fuseau"}: return False
+                if any(k in pr and not isinstance(pr[k], bool) for k in ("ami", "accepte", "invitation", "rappel")): return False
+                if "heure" in pr and not (isinstance(pr["heure"], (int, float)) and not isinstance(pr["heure"], bool) and 0 <= pr["heure"] <= 23): return False
+                if "fuseau" in pr and not (isinstance(pr["fuseau"], str) and len(pr["fuseau"]) <= 60): return False
+            j = n.get("joue")
+            if j is not None:
+                if not isinstance(j, dict) or "date" not in j or set(j) - {"date", "serie"} or not (isinstance(j["date"], str) and len(j["date"]) == 10): return False
+                if "serie" in j and not (isinstance(j["serie"], (int, float)) and not isinstance(j["serie"], bool) and 0 <= j["serie"] <= 100000): return False
     if len(cible) >= 3 and cible[1] == "comptes":
         n = lire(N, cible[:3])
         if existe(n) and not (isinstance(n, dict) and "maj" in n and isinstance(n.get("donnees"), str)): return False

@@ -5,6 +5,7 @@ const VERSION_APP = D.version;
 const FIREBASE_URL = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app/";
 const FIREBASE_API_KEY = "AIzaSyCUliQiMhKmHZzxrMK6k35Gt0z7zBfZP3g";
 const RACINE = "v7";
+const NOTIFS_URL = "https://smout-notifs.vicdosreis.workers.dev";  // 10.0 : serveur des vraies notifications (serveur/notifs, Cloudflare)
 const VERSION_JEU = "9.1";  // 9.1 : spectateurs et demandes pour regarder une partie en cours (les clients plus anciens entraient en joueur)
 const DELAI_ABANDON_MS = 1800000;  // salon sans signe de vie depuis 30 min : supprimable par n'importe qui (pas de déconnexion pour simple inactivité)
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -889,7 +890,7 @@ async function solo(mode = "libre") {
       partage = `SMOUT · Marathon · ${m.mots} mot${m.mots > 1 ? "s" : ""} · ${nombre(m.score)} pts` + (difficile ? " · difficile" : "") + `\n${D.url_web}`;
       rejouer = () => { marathon = null; solo("marathon"); }; marathon = null;
     } else {
-      if (mode === "mdj") { majConfig({ last_mdj: aujourdhui(), mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire); }
+      if (mode === "mdj") { majConfig({ last_mdj: aujourdhui(), mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire); Notifs.publierJoue(); }
       const essaisTxt = victoire ? `${nEssais} / ${essais}` : `– / ${essais}`;
       enregistrerPartie({ libre: "solo", mdj: "mdj" }[mode], victoire, nEssais, sc, mot, "", ec);
       if (mode === "mdj") {
@@ -1072,15 +1073,41 @@ function parametres() {
   const cE = tuileReglage("Essais", 4, 8, c.nb_essais, null), cL = tuileReglage("Longueur des mots", 6, 10, [c.nb_lettres_min, c.nb_lettres_max], null, { plage: true });
   const cZ = tuileReglage("Taille de la grille", 60, 160, Math.round(lireZoom() * 100), null, { pas: 10, fmt: v => `${v} %` });
   const cDiff = caseACocher("Mode difficile (lettres trouvées obligatoires)", !!c.difficile);  // 9.14 : plus de mode daltonien
+  const rn = reglagesNotifs();  // 10.0
   ecran(entete("", menuSolo), h("div.centre.page-parametres", {},
     h("div.titre", { style: { fontSize: "46px", textAlign: "center" } }, "Paramètres"),
     h("div", { style: { height: "16px" } }),  // 9.14 : plus de « le mot du jour se joue toujours en 7 essais »
     h("div.panneau", { style: { padding: "26px", width: "min(652px, 100%)" } },
       h("div.caps.section", {}, "Partie"), h("div.grille-reglages.deux", {}, cE, cZ, cL),
       h("div.caps.section", { style: { marginTop: "20px" } }, "Options"), cDiff,
+      h("div.caps.section", { style: { marginTop: "24px" } }, "Notifications"), rn.el,
       h("div", { style: { height: "22px" } }), bouton("Enregistrer", () => {
-        majConfig({ nb_essais: cE.valeur, nb_lettres_min: cL.vmin, nb_lettres_max: cL.vmax, difficile: cDiff.valeur, daltonien: false, user_zoom: cZ.valeur / 100 });
+        rn.enregistrer(); majConfig({ nb_essais: cE.valeur, nb_lettres_min: cL.vmin, nb_lettres_max: cL.vmax, difficile: cDiff.valeur, daltonien: false, user_zoom: cZ.valeur / 100 });
         appliquerTheme(themeActuel); menuSolo(); }, { grand: true, largeur: 600 }))));
+}
+// 10.0 : réglages des notifications (identiques au PC, sauf l'activation propre à chaque appareil)
+const TYPES_NOTIFS = [["ami", "Demandes d'ami"], ["invitation", "Invitations à une partie"], ["accepte", "Ami accepté"], ["rappel", "Rappel du mot du jour"]];
+function reglagesNotifs() {
+  const z = h("div.reglages-notifs"), etat = { prefs: null, tH: null };
+  const note = t => h("div.t2.note-notifs", {}, t);
+  if (!Compte.email()) { z.append(note("Crée un compte (avatar → Profil) pour recevoir des notifications.")); return { el: z, enregistrer() {} }; }
+  const appareil = h("div"), grille = h("div.grille-notifs"), heure = h("div");
+  const dessinerAppareil = async () => {
+    if (!Notifs.possible()) return appareil.replaceChildren(note(Notifs.iosNavigateur() ? "Sur iPhone : ajoute d'abord SMOUT à l'écran d'accueil (Partager → « Sur l'écran d'accueil »), puis ouvre-la depuis son icône." : "Ce navigateur ne peut pas recevoir de notifications."));
+    if (Notifs.bloquees()) return appareil.replaceChildren(note("Notifications bloquées : autorise-les pour ce site dans les réglages du navigateur."));
+    appareil.replaceChildren(caseACocher("Recevoir les notifications sur cet appareil", await Notifs.actives(), async v => {
+      const err = v ? await Notifs.activer() : (await Notifs.desactiver(), null);
+      if (err) informer(err, "Notifications"); dessinerAppareil();
+    }));
+  };
+  dessinerAppareil();
+  Notifs.lirePrefs().then(p => {
+    etat.prefs = p; p.heure = Math.max(8, Math.min(22, Math.round(Number(p.heure) || 19)));
+    grille.replaceChildren(...TYPES_NOTIFS.map(([k, t]) => caseACocher(t, p[k] !== false, v => { p[k] = v; })));
+    etat.tH = tuileReglage("Heure du rappel", 8, 22, p.heure, null, { fmt: v => `${v} h` }); heure.replaceChildren(etat.tH);
+  });
+  z.append(appareil, grille, heure);
+  return { el: z, enregistrer() { if (etat.prefs && etat.tH) { etat.prefs.heure = etat.tH.valeur; Notifs.enregistrerPrefs(etat.prefs); } } };
 }
 // taille de la grille choisie par le joueur (commune au solo et au multijoueur)
 function lireZoom() { const z = +lireConfig().user_zoom; return z ? Math.max(0.6, Math.min(1.6, z)) : 1; }
@@ -1544,16 +1571,35 @@ const Amis = {
     await FB.ok("PATCH", `profils/${FB.uid}`, Object.assign({ pseudo: pseudo(), code, vu: SV, salon: M.lobby || "" }, pr.cree ? {} : { cree: SV }));
   },
   async tic() {  // signe de vie (toutes les 30 s) et relève des demandes et invitations (toutes les 10 s)
-    if (!Compte.email()) { this.code = ""; this.majBandeau(); return; }  // sans compte : rien (pas de connexion ouverte pour rien)
+    if (!Compte.email()) { this.code = ""; this.couper(); this.majBandeau(); return; }  // sans compte : rien (pas de connexion ouverte pour rien)
     if (!FB.uid && !(await FB.jeton())) return;
     if (!this.code || this.uidCode !== FB.uid) { this.uidCode = FB.uid; await this.assurerProfil(); }  // (autre compte : autre code)
     else if (this.n++ % 3 === 0) FB.patch(`profils/${FB.uid}`, { pseudo: pseudo(), vu: SV, salon: M.lobby || "" });
     if (this.n % 3 === 1) Classements.pousser();  // 9.4 : classements (seulement si les valeurs ont changé)
+    await this.relever(); this.ecouter();
+  },
+  async relever() {  // demandes d'amis et invitations reçues
     this.demandes = await FB.get(`amis_demandes/${FB.uid}`) || {};
     const inv = await FB.get(`invitations/${FB.uid}`) || {}, now = FB.maintenant() * 1000;
     this.invitations = Object.fromEntries(Object.entries(inv).filter(([, v]) => v && now - (v.t || 0) < 10 * 60000));
     this.majBandeau(); majPastilleAmis();
   },
+  // 10.0 : flux Firebase (connexion ouverte) : une demande ou une invitation s'affiche aussitôt ; le relevé toutes les 10 s reste en secours
+  async ecouter() {
+    if (this.flux && this.uidFlux === FB.uid) return;
+    this.couper(); if (!window.EventSource || !Compte.email()) return;
+    const t = await FB.jeton(); if (!t || this.flux) return;
+    const vite = () => { clearTimeout(this.attente); this.attente = setTimeout(() => this.relever(), 150); };
+    this.uidFlux = FB.uid;
+    this.flux = ["amis_demandes", "invitations"].map(c => {
+      const es = new EventSource(`${FIREBASE_URL}${RACINE}/${c}/${FB.uid}.json?auth=${t}`);
+      es.addEventListener("put", vite); es.addEventListener("patch", vite);
+      es.addEventListener("auth_revoked", () => this.couper()); es.addEventListener("cancel", () => this.couper());
+      es.onerror = () => this.couper();  // coupé (jeton expiré, réseau…) : rouvert au prochain relevé
+      return es;
+    });
+  },
+  couper() { (this.flux || []).forEach(e => e.close()); this.flux = null; },
   demarrer() { if (!this.minuteur) { this.minuteur = setInterval(() => this.tic(), 10000); this.tic(); } },
   async ajouter(codeBrut) {
     const code = String(codeBrut || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -1572,11 +1618,12 @@ const Amis = {
     if (deja) { this.liste[uid] = true; return "Vous êtes déjà amis."; }
     if (recue) { await this.accepter(uid); return "✓ Vous êtes maintenant amis"; }
     if (envoyee) return "Demande déjà envoyée : elle attend sa réponse.";
-    return (await FB.ok("PUT", `amis_demandes/${uid}/${FB.uid}`, { pseudo: pseudo(), t: SV })) ? null : PAS_DE_RESEAU;
+    if (!(await FB.ok("PUT", `amis_demandes/${uid}/${FB.uid}`, { pseudo: pseudo(), t: SV }))) return PAS_DE_RESEAU;
+    Notifs.envoyer("ami", uid); return null;
   },
   async accepter(de) {
     await FB.ok("PUT", `amis/${FB.uid}/${de}`, true); await FB.ok("PUT", `amis/${de}/${FB.uid}`, true);
-    await FB.ok("DELETE", `amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; this.liste[de] = true; majPastilleAmis();
+    await FB.ok("DELETE", `amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; this.liste[de] = true; majPastilleAmis(); Notifs.envoyer("accepte", de);
   },
   async refuser(de) { await FB.ok("DELETE", `amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; majPastilleAmis(); },
   async retirer(ami) { await FB.ok("DELETE", `amis/${FB.uid}/${ami}`); await FB.ok("DELETE", `amis/${ami}/${FB.uid}`); delete this.liste[ami]; },
@@ -1591,7 +1638,10 @@ const Amis = {
     const j = Math.floor(age / 86400000), hh = Math.floor(age / 3600000), mn = Math.max(1, Math.floor(age / 60000));
     return [(p && p.vu) ? `Hors ligne · il y a ${j ? j + " j" : hh ? hh + " h" : mn + " min"}` : "Hors ligne", "off", false];
   },
-  async inviter(ami) { return M.lobby && FB.ok("PUT", `invitations/${ami}/${M.lobby}`, { de: FB.uid, pseudo: pseudo(), t: SV }); },
+  async inviter(ami) {
+    const code = M.lobby, ok = code && await FB.ok("PUT", `invitations/${ami}/${code}`, { de: FB.uid, pseudo: pseudo(), t: SV });
+    if (ok) Notifs.envoyer("invitation", ami, code); return ok;
+  },
   // bandeau en haut de tous les écrans (sauf en pleine partie) : invitation ou demande d'ami
   majBandeau() {
     let b = document.querySelector(".bandeau-inv"); const fermer = () => { if (b) b.remove(); };
@@ -1779,6 +1829,61 @@ async function ficheJoueur(uid) {
     h("div.ligne", { style: { gap: "10px", justifyContent: "center" } }, btns)), 420);
   o.classList.add("fiche-joueur"); o.montrer();
 }
+/* 10.0 : vraies notifications (Web Push), même appli fermée : demande d'ami, ami accepté, invitation, rappel du mot du jour.
+   L'appareil s'abonne (push/<uid>/abos) ; après une demande, une acceptation ou une invitation, l'expéditeur prévient le serveur
+   (NOTIFS_URL), qui vérifie l'événement dans la base avant d'envoyer. Préférences du compte : push/<uid>/prefs (communes au PC). */
+const PREFS_NOTIFS = { ami: true, accepte: true, invitation: true, rappel: true, heure: 19 };
+const Notifs = {
+  possible() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && window.isSecureContext; },
+  iosNavigateur() { return /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches; },
+  bloquees() { return "Notification" in window && Notification.permission === "denied"; },
+  id(e) { let x = 0; for (const c of e) x = (x * 31 + c.charCodeAt(0)) >>> 0; return "a" + x.toString(36) + e.length.toString(36); },
+  async abonnement() {
+    try { const r = await navigator.serviceWorker.getRegistration(); return r ? await r.pushManager.getSubscription() : null; } catch (e) { return null; }
+  },
+  async actives() { return this.possible() && Notification.permission === "granted" && !!(await this.abonnement()); },
+  async activer() {  // renvoie null (activées) ou un message d'erreur
+    try {
+      if (await Notification.requestPermission() !== "granted") return "Notifications refusées : autorise-les pour ce site dans les réglages du navigateur.";
+      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]);
+      if (!reg) return "Le jeu n'est pas encore installé sur cet appareil : recharge la page puis réessaie.";
+      const cle = (await (await fetchLimite(`${NOTIFS_URL}/cle`)).json()).cle;
+      const brut = atob(cle.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - cle.length % 4) % 4));
+      const abo = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(brut, c => c.charCodeAt(0)) });
+      const j = abo.toJSON();
+      if (!(await FB.ok("PUT", `push/${FB.uid}/abos/${this.id(j.endpoint)}`, { e: j.endpoint, k: j.keys.p256dh, a: j.keys.auth, t: SV }))) return PAS_DE_RESEAU;
+      this.publierJoue(); return null;
+    } catch (e) { return "Impossible d'activer les notifications sur cet appareil."; }
+  },
+  async desactiver() {
+    const a = await this.abonnement(); if (!a) return;
+    await FB.ok("DELETE", `push/${FB.uid}/abos/${this.id(a.endpoint)}`); try { await a.unsubscribe(); } catch (e) {}
+  },
+  async lirePrefs() { return Object.assign({}, PREFS_NOTIFS, Compte.email() ? await FB.get(`push/${FB.uid}/prefs`) || {} : {}); },
+  enregistrerPrefs(p) {
+    let fuseau = "Europe/Paris"; try { fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || fuseau; } catch (e) {}
+    return FB.ok("PUT", `push/${FB.uid}/prefs`, { ami: !!p.ami, accepte: !!p.accepte, invitation: !!p.invitation, rappel: !!p.rappel, heure: p.heure, fuseau: fuseau.slice(0, 60) });
+  },
+  // l'expéditeur prévient le serveur (sans attendre : le jeu continue même s'il ne répond pas)
+  async envoyer(type, cible, code) {
+    if (!Compte.email() || !cible) return;
+    try { const t = await FB.jeton(); if (t) fetch(`${NOTIFS_URL}/notifier`, { method: "POST", headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, body: JSON.stringify({ type, cible, code: code ? String(code) : undefined }) }).catch(() => {}); } catch (e) {}
+  },
+  publierJoue() {  // pas de rappel du mot du jour s'il est déjà joué aujourd'hui (sur n'importe quel appareil)
+    const c = lireConfig(); if (!Compte.email() || !FB.uid || !c.last_mdj) return;
+    FB.ok("PUT", `push/${FB.uid}/joue`, { date: c.last_mdj, serie: Math.max(0, Number(c.mdj_serie) || 0) });
+  },
+  // notification touchée : ouvre la bonne page (sauf en pleine partie, le bandeau suffit)
+  ouvrir(lien) {
+    const q = new URLSearchParams(String(lien || "").replace(/^.*\?/, "")), salon = q.get("salon"), page = q.get("ouvrir");
+    if (enJeu || !(salon || page)) return;
+    if (salon && /^[0-9A-Z]{3,10}$/.test(salon)) { if (Compte.email()) rejoindreInvitation(salon); }
+    else if (page === "amis") panneauProfil("amis");
+    else if (page === "mdj" && lireConfig().last_mdj !== aujourdhui()) solo("mdj");
+  },
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.smout === "ouvrir") Notifs.ouvrir(e.data.lien); });
+
 // 9.14 : notifications du profil = demandes d'amis + invitations à rejoindre une partie (sauf le salon où l'on est déjà)
 const invitationsRecues = () => Compte.email() ? Object.entries(Amis.invitations || {}).filter(([c]) => c !== M.lobby) : [];
 const notificationsAmis = () => Compte.email() ? Object.keys(Amis.demandes || {}).length + invitationsRecues().length : 0;
@@ -2904,6 +3009,7 @@ chargerTheme();
   accueil();
   Compte.demarrer();  // compte : relit l'avancement plus récent enregistré depuis un autre appareil
   Amis.demarrer();  // 9.2 : amis (comptes seulement) : signe de vie, demandes, invitations
-  if (/[?&]maj=/.test(location.search)) history.replaceState(null, "", location.pathname);  // adresse propre après une mise à jour
+  if (/[?&](ouvrir|salon)=/.test(location.search)) { const l = location.search; setTimeout(() => Notifs.ouvrir(l), 600); }  // 10.0 : ouvert depuis une notification
+  if (/[?&](maj|ouvrir|salon)=/.test(location.search)) history.replaceState(null, "", location.pathname);  // adresse propre après une mise à jour
   MiseAJour.verifier();  // 9.5 : version obsolète → proposer de charger la nouvelle
 }

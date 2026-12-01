@@ -158,6 +158,20 @@ t("invitation : l'invité entre en spectateur pendant la partie", req("PUT", f"v
 t("invitation : l'invité l'efface", req("DELETE", f"v7/invitations/{ug}/5678", G), 200)
 t("ami : chacun peut retirer l'autre", (req("DELETE", f"v7/amis/{uh}/{ug}", G), req("DELETE", f"v7/amis/{ug}/{uh}", G)), (200, 200))
 
+# ---- 10.0 : notifications (abonnements, préférences, dernier mot du jour joué)
+ABO = {"e": "https://fcm.googleapis.com/fcm/send/abc", "k": "B" * 87, "a": "x" * 22, "t": SV}
+t("push : s'abonner", req("PUT", f"v7/push/{ug}/abos/a1", G, ABO), 200)
+t("push : abonnement d'un autre refusé", req("PUT", f"v7/push/{ug}/abos/a2", Hh, ABO), 401)
+t("push : lire les abonnements d'un autre refusé", req("GET", f"v7/push/{ug}", Hh), 401)
+t("push : adresse non https refusée", req("PUT", f"v7/push/{ug}/abos/a3", G, dict(ABO, e="http://x")), 401)
+t("push : champ inconnu refusé", req("PUT", f"v7/push/{ug}/abos/a3", G, dict(ABO, z=1)), 401)
+t("push : préférences", req("PUT", f"v7/push/{ug}/prefs", G, {"ami": True, "accepte": False, "invitation": True, "rappel": True, "heure": 19, "fuseau": "Europe/Paris"}), 200)
+t("push : heure hors limites refusée", req("PUT", f"v7/push/{ug}/prefs", G, {"heure": 30}), 401)
+t("push : dernier mot du jour joué", req("PUT", f"v7/push/{ug}/joue", G, {"date": "2026-12-01", "serie": 5}), 200)
+t("push : chemin inconnu refusé", req("PUT", f"v7/push/{ug}/autre", G, 1), 401)
+t("serveur : clé des notifications illisible", req("GET", "v7/serveur/vapid", G), 401)
+t("push : se désabonner", req("DELETE", f"v7/push/{ug}/abos/a1", G), 200)
+
 # ---- 9.4 : classements (mot du jour : meilleure série ; marathon : record)
 t("classement : écrire sa ligne (mot du jour)", req("PUT", f"v7/classements/mdj/{ug}", G, {"pseudo": "GAEL", "meilleure": 12, "actuelle": 4, "maj": SV}), 200)
 t("classement : lisible par tous", req("GET", "v7/classements/mdj", Hh), 200)
