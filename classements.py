@@ -145,7 +145,7 @@ class PanneauClassement(tk.Frame):
         self.p = Panneau(self, padding=14, rayon=16, contour=P["bordure"], largeur=largeur); self.p.pack()
         t = tk.Frame(self.p.interieur, bg=P["panneau"]); t.pack(fill="x")
         etiquette(t, "Classement de la semaine" if type_ == "mdj" else "Marathon", "texte", 15, P["texte"], True).pack(side="left")
-        etiquette(t, "en direct" if live is not None else (design.texte_semaine(design.lundi_de()) if type_ == "mdj" else "meilleur score"), "texte", 11, P["texte2"], True).pack(side="right")
+        etiquette(t, "en direct" if live is not None else ("" if type_ == "mdj" else "meilleur score"), "texte", 11, P["texte2"], True).pack(side="right")
         self.deux = type_ == "mdj" and live is None  # 9.6 : colonnes « série max » (pastille 🔥) et « aujourd'hui » (pastille de couleur)
         if self.deux:
             self.zone_prec = tk.Frame(self.p.interieur, bg=P["panneau"]); self.zone_prec.pack(fill="x")  # 9.25 : « Semaine dernière », AVANT les intitulés de colonnes

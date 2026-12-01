@@ -49,7 +49,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   // 9.25 : classement de la semaine
   { const h = ((await db()).v7.classements.hebdo || {})[SEM] || {};
     ok("9.25 : ma ligne de la semaine envoyée (4 mots, moyenne 3,6, temps 102 s)", (h[uid] || {}).mots === 4 && h[uid].moyenne === 3.6 && h[uid].temps === 102, JSON.stringify(h[uid])); }
-  ok("9.25 : titre « Classement de la semaine » avec les dates de la semaine", await ev(() => { const t = document.querySelector(".classement-mdj .tt"); return /Classement de la semaine/.test(t.textContent) && /\d+ – \d+ \S+|\d+ \S+ – \d+ \S+/.test(t.textContent); }));
+  ok("9.25 : titre « Classement de la semaine » sans date (9.26)", await ev(() => { const t = document.querySelector(".classement-mdj .tt"); return /Classement de la semaine/.test(t.textContent) && !/\d/.test(t.textContent); }));
   // la semaine dernière : Yann 7, Zebulon 6, Walter 5 (Alice n'a pas joué)
   await ev(async u => { await FB.ok("PUT", `classements/hebdo/${lundiPrecedent(lundiDe())}/${u}`, { pseudo: "ALICE", mots: 3, moyenne: 3.5, actuelle: 1, maj: SV }); }, uid);
   await ev(() => accueil());
