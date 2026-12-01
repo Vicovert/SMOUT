@@ -2,6 +2,10 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.3
+- Coopératif (demandé par Victor) : les blocs des coéquipiers n'ont plus qu'une ligne, avec ce que chacun tape en direct (la frappe est maintenant publiée aussi en Coopératif) ; plus de score individuel (bloc et en-tête) ; fin de partie sans podium ni tableau : « L'équipe a trouvé N mot(s) sur M » et le récapitulatif des manches. Site et PC.
+- Partie multi sur petit téléphone : le pourcentage de zoom est masqué sous 420 px (la cloche dépassait à droite).
+
 ## 10.2
 - Outil d'administration « Corriger un jour du mot du jour » (`outils/corriger_jour_mdj.py`, workflow `corriger-jour-mdj.yml`, lancé par Victor : pseudo, jour de la semaine en cours, trouvé / raté / supprimer, essais, temps) : corrige ensemble le compte (stats.mdj_sem et son détail par jour, historique, statistiques) et la ligne du classement de la semaine. Un jour supprimé aujourd'hui peut être rejoué (même mécanisme que le déblocage). Testé hors ligne sur une base simulée (4 cas) ; pas encore lancé sur la vraie base.
 - Clients : résultat de chaque jour gardé dans `stats.mdj_sem.jours` ({v, e, t}) ; temps d'un jour joué avant la 10.2 inconnu (l'outil le remplace par le temps moyen de la semaine) ; le compte est relu toutes les 30 s (site `Amis.tic`, PC `amis.tic`) : une correction s'applique sans relancer le jeu.

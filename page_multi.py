@@ -1377,7 +1377,7 @@ class PageJeu(tk.Frame):
         spect = self.controller.spectateur  # 9.1 : on regarde (pas de grille à soi ni de clavier ; les grilles de tous les joueurs occupent la place)
         self.s_code.set(self.controller.code_affiche or self.controller.lobby_code)
         self.s_score.pack_forget(); self.s_code.pack_forget(); self.lbl_spect.pack_forget(); self.moi_side.pack_forget(); self.msg_c.pack_forget(); self.zone_clavier.pack_forget()
-        if not spect: self.s_score.pack(side="left", padx=34)
+        if not spect and conf.get("game_mode") != "COOP": self.s_score.pack(side="left", padx=34)  # 10.3 : pas de score en Coopératif
         self.s_code.pack(side="left", padx=34)
         if spect:
             self.lbl_spect.pack(pady=(8, 0))
@@ -1396,10 +1396,11 @@ class PageJeu(tk.Frame):
             opponents = [item for item in dm.get("players", {}).items() if item[0] != self.controller.player_id]
             cols, t_adv, dense = self.taille_adv(len(opponents))
             for idx, (pid, p) in enumerate(opponents):
-                a = Adversaire(self.adv_container, p["name"].capitalize(), conf.get("essais", 6), len(self.mot), t_adv, idx + 1, dense)
+                a = Adversaire(self.adv_container, p["name"].capitalize(), 1 if conf.get("game_mode") == "COOP" else conf.get("essais", 6), len(self.mot), t_adv, idx + 1, dense)  # 10.3 : Coopératif : une ligne (sa frappe en direct)
                 a.grid(row=idx // cols, column=idx % cols, sticky="nw", padx=(0 if idx % cols == 0 else 18, 0), pady=(0, 14 if len(opponents) > 2 else 26))
                 self.adv_widgets[pid] = a; self.adv_grids[pid] = a.grille; self.adv_last_word_len[pid] = len(self.mot)
                 if isinstance(p.get("theme"), dict): a.set_theme(p["theme"])
+                if conf.get("game_mode") == "COOP": a.lbl_score.pack_forget(); a.lbl_mot.pack_forget()  # 10.3 : bloc compact (pas de score)
         self.controller.fb_patch(f"lobbies/{self.controller.lobby_code}/players/{self.controller.player_id}", {"theme": palette_publique(), "frappe": None})  # mon thème, pour les autres joueurs
         self._frappe_env, self._frappe_voulue = None, ""
 
@@ -1529,7 +1530,7 @@ class PageJeu(tk.Frame):
             nom = pdat.get("name", a.lbl_nom.cget("text")).capitalize() + (" ♛" if pid == hid else "")
             if a.lbl_nom.cget("text") != nom: a.lbl_nom.config(text=nom)
             if isinstance(pdat.get("theme"), dict): a.set_theme(pdat["theme"])  # sa grille garde SES couleurs
-            a.lbl_score.config(text=nombre(pdat.get("score", 0) if isinstance(pdat.get("score", 0), (int, float)) else 0))
+            a.lbl_score.config(text="" if mode == "COOP" else nombre(pdat.get("score", 0) if isinstance(pdat.get("score", 0), (int, float)) else 0))  # 10.3 : pas de score individuel en Coopératif
             # avancement
             lignes = md.get(pid) or {}
             items = list(enumerate(lignes)) if isinstance(lignes, list) else [(int(k), v) for k, v in lignes.items() if str(k).isdigit()] if isinstance(lignes, dict) else []
@@ -1575,7 +1576,13 @@ class PageJeu(tk.Frame):
             code_coul = (lambda c: {"B": pal["bien"], "M": pal["mal"]}.get(c, pal["absent"])) if pal else couleur_code
             cible = [[("", vide) for _ in row] for row in grid]
             nb_lignes = 0
-            if pid in md:
+            if mode == "COOP":  # 10.3 : une ligne : ce qu'il tape en direct (ses propositions arrivent dans la grille commune)
+                frappe = p.get(pid, {}).get("frappe")
+                if isinstance(frappe, str) and grid:
+                    for c_idx, char in enumerate(frappe[:len(grid[0])]): cible[0][c_idx] = (char, code_coul("B") if c_idx == 0 else vide)
+                md_p = {}
+            else: md_p = md
+            if pid in md_p:
                 data_p = md[pid]
                 adv_idx = p.get(pid, {}).get("rush_index", p.get(pid, {}).get("score", 0))
                 show_letters = (adv_idx < self.rush_index) if mode in RUSHS else (self.fini_local or mode in ("COOP", "PIEGE"))  # Mot piégé : on voit les lettres de tout le monde
@@ -1736,7 +1743,7 @@ class PageJeu(tk.Frame):
         """Publie (au plus 5 fois par seconde) la ligne en cours de frappe : Mot piégé (devinette) et, depuis la 9.3, tous les modes sauf
         Rush/Chaîne (chacun son mot) et Coopératif (grille commune). Les autres ne la voient qu'une fois LEUR manche finie (comme piegeFrappe du site)."""
         mode = self.controller.settings_config.get("game_mode", "CLASSIQUE")
-        if self.controller.spectateur or mode in RUSHS or mode == "COOP" or (self.piege and getattr(self, "phase", "") != "devine"): return
+        if self.controller.spectateur or mode in RUSHS or (self.piege and getattr(self, "phase", "") != "devine"): return  # 10.3 : Coopératif aussi
         txt = "".join(self.tape) if (getattr(self, "attente_verdict", None) is None and not self.fini_local) else ""
         self._frappe_voulue = txt
         if self._frappe_prog is None and txt != self._frappe_env:
@@ -2277,7 +2284,7 @@ class PageJeu(tk.Frame):
         if win_w <= 200: win_w = 1200
         longueur = max(len(getattr(self, "mot", "") or "x" * 7), int(conf.get("max", 7) or 7))
         if self.controller.spectateur: return disposition_adv(nb, conf.get("essais", 6), longueur, win_w - 80, win_h - 230, 44)  # vue spectateur : toute la place
-        return disposition_adv(nb, conf.get("essais", 6), longueur, max(300, win_w - 640), win_h - 140)
+        return disposition_adv(nb, 1 if conf.get("game_mode") == "COOP" else conf.get("essais", 6), longueur, max(300, win_w - 640), win_h - 140)  # 10.3 : Coopératif : une ligne
 
     def actualiser_tailles_grilles(self):
         main_size, _ = self.get_grid_sizes()
@@ -2469,6 +2476,9 @@ class PageScoreFinal(tk.Frame):
         top = classement[0][1].get("score", 0)
         gagnants = [v["name"].capitalize() for _, v in classement if v.get("score", 0) == top]
         titre = f"{gagnants[0]} remporte la partie" if len(gagnants) == 1 else "Égalité : " + " et ".join(gagnants)
+        if mode == "COOP":  # 10.3 : résultat de l'équipe, pas de classement (comme le site)
+            n = int(d.get("settings", {}).get("rounds", 1) or 1)
+            titre = f"L'équipe a trouvé {top} mot{'s' if top > 1 else ''} sur {n}" if top else "L'équipe n'a pas trouvé de mot"
         etiquette(c, titre, "titre", 46).pack(pady=(0, 14))
         # podium
         pod = tk.Frame(c, bg=P["fond"]); pod.pack()
@@ -2517,6 +2527,7 @@ class PageScoreFinal(tk.Frame):
         for pid, v in classement:
             moi = pid == self.controller.player_id
             ligne([str(rang_de[pid] + 1), v["name"].capitalize() + (" (vous)" if moi else ""), nombre(v.get("score", 0))], surligne=moi, pid=pid)
+        if mode == "COOP": pod.destroy(); tab.destroy()  # 10.3 : pas de podium ni de tableau en Coopératif
         self.zone_recap = tk.Frame(c, bg=P["fond"]); self.zone_recap.pack(); self._recap_sig = None
         self.maj_rush_recap(d)
         bf = tk.Frame(c, bg=P["fond"]); bf.pack(pady=(10, 0))

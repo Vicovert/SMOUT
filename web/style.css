@@ -592,3 +592,6 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .mdj-fini .stats { gap: 36px; }
 .mdj-fini .prochain { font-size: 14px; } .mdj-fini .prochain b { color: var(--texte); }
 .mdj-fini .msg-copie { color: var(--succes); font-size: 14px; min-height: 0; }
+
+/* 10.3 : partie multi sur petit téléphone : le pourcentage de zoom laisse la place aux boutons (la cloche dépassait) */
+@media (max-width: 420px) { .zm-pct { display: none; } }
