@@ -14,6 +14,13 @@ on:
         description: "true pour écrire, sinon simulation"
         required: true
         default: "false"
+      maj:
+        description: "true pour réécrire les lignes et le podium déjà archivés"
+        required: false
+        default: "false"
+      surcharge:
+        description: "Valeurs connues d'un joueur de la semaine archivée : PSEUDO=mots/moyenne (ex. VICTOR=6/4.67)"
+        required: false
 jobs:
   archiver:
     runs-on: ubuntu-latest
@@ -29,5 +36,10 @@ jobs:
           ARCHIVE: ${{ github.event.inputs.archive }}
           COURANTE: ${{ github.event.inputs.courante }}
           APPLIQUER: ${{ github.event.inputs.appliquer }}
+          MAJ: ${{ github.event.inputs.maj }}
+          SURCHARGE: ${{ github.event.inputs.surcharge }}
         run: |
-          if [ "$APPLIQUER" = "true" ]; then python outils/archiver_semaines.py "$ARCHIVE" "$COURANTE" --appliquer; else python outils/archiver_semaines.py "$ARCHIVE" "$COURANTE"; fi
+          OPT=""
+          [ "$APPLIQUER" = "true" ] && OPT="$OPT --appliquer"
+          [ "$MAJ" = "true" ] && OPT="$OPT --maj"
+          if [ -n "$SURCHARGE" ]; then python outils/archiver_semaines.py "$ARCHIVE" "$COURANTE" $OPT --surcharge "$SURCHARGE"; else python outils/archiver_semaines.py "$ARCHIVE" "$COURANTE" $OPT; fi

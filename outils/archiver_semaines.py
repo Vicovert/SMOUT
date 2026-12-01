@@ -1,7 +1,9 @@
 """Reconstitue le classement hebdomadaire du mot du jour à partir de l'historique des comptes, pour une semaine ARCHIVÉE (positions de la semaine dernière + podium)
 et pour la semaine EN COURS (recommencée depuis son lundi). Lancé à la main depuis GitHub Actions ; simulation par défaut (rien n'est écrit sans --appliquer).
 La clé du compte de service est dans le secret GitHub FIREBASE_SA : jamais dans le dépôt ni dans une conversation.
-Usage : FIREBASE_SA='{...}' python outils/archiver_semaines.py LUNDI_ARCHIVE LUNDI_COURANT [--appliquer]   (ex. 2026-11-23 2026-11-30)
+Usage : FIREBASE_SA='{...}' python outils/archiver_semaines.py LUNDI_ARCHIVE LUNDI_COURANT [--appliquer] [--maj] [--surcharge PSEUDO=mots/moyenne ...]   (ex. 2026-11-23 2026-11-30)
+--surcharge : remplace les valeurs reconstituées d'un joueur de la semaine archivée (jours disparus de son historique, connus autrement) ;
+--maj : réécrit les lignes et le podium déjà archivés (sans --maj, ce qui existe n'est pas touché).
 Règles : on garde la 1re partie de chaque jour (comme synchroSemaine du jeu), raté = 8 essais ; la semaine en cours ne remplace jamais une ligne déjà envoyée par un joueur ;
 le podium de la semaine archivée n'est écrit que s'il n'existe pas."""
 import datetime, json, os, sys
@@ -13,7 +15,11 @@ from google.auth.transport.requests import Request
 BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app/v7"
 cle = os.environ.get("FIREBASE_SA", "").strip()
 if not cle: sys.exit("Secret FIREBASE_SA absent.")
-args = [a for a in sys.argv[1:] if not a.startswith("--")]; appliquer = "--appliquer" in sys.argv
+surcharges = {}
+for i, a in enumerate(sys.argv):
+    if a == "--surcharge" and i + 1 < len(sys.argv):
+        p, v = sys.argv[i + 1].split("="); mots, moy = v.split("/"); surcharges[p.strip().upper()] = (int(mots), float(moy))
+args = [a for k, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and not (sys.argv[k - 1] == "--surcharge")]; appliquer = "--appliquer" in sys.argv; maj = "--maj" in sys.argv
 if len(args) != 2: sys.exit("Usage : archiver_semaines.py LUNDI_ARCHIVE LUNDI_COURANT [--appliquer]")
 archive, courante = args
 for d in (archive, courante):
@@ -40,6 +46,7 @@ def semaine(historique, lundi):
     return w, (({"jour": auj, "essais": min(8, int(x.get("e") or 1)) if x.get("v") else 0}) if x else {})
 def lignes(lundi):
     out = {}
+    surcharge = surcharges if lundi == archive else {}
     for uid, c in comptes.items():
         try: d = json.loads((c or {}).get("donnees") or "{}")
         except Exception: continue
@@ -47,6 +54,7 @@ def lignes(lundi):
         if not w["parties"]: continue
         pseudo = ((cl.get(uid) or {}).get("pseudo") or d.get("pseudo") or "?")
         l = {"pseudo": str(pseudo)[:30], "mots": min(7, w["mots"]), "moyenne": max(1, min(8, round(w["essais_total"] / w["parties"], 2)))}
+        if l["pseudo"].upper() in surcharge: l["mots"], l["moyenne"] = min(7, surcharge[l["pseudo"].upper()][0]), surcharge[l["pseudo"].upper()][1]
         out[uid] = (l, jour)
     return out
 def diagnostic():
@@ -69,8 +77,8 @@ if not appliquer: print("\n(simulation : rien n'a été écrit ; relancer avec �
 # --- écriture
 a = classement(lignes(archive)); existants = req("GET", f"classements/hebdo/{archive}") or {}
 for u, (l, _) in a:
-    if u not in existants: req("PUT", f"classements/hebdo/{archive}/{u}", data=json.dumps(dict(l, maj={".sv": "timestamp"})))
-if a and a[0][1][0]["mots"] > 0 and req("GET", f"podiums/{archive}") is None:
+    if maj or u not in existants: req("PUT", f"classements/hebdo/{archive}/{u}", data=json.dumps(dict(l, maj={".sv": "timestamp"})))
+if a and a[0][1][0]["mots"] > 0 and (maj or req("GET", f"podiums/{archive}") is None):
     p = {"nb": len(a)}
     for i, (u, (l, _)) in enumerate(a[:3]): p[f"p{i + 1}"] = {"uid": u, "pseudo": l["pseudo"], "mots": l["mots"]}
     req("PUT", f"podiums/{archive}", data=json.dumps(p)); print("Podium archivé :", [x["pseudo"] for k, x in p.items() if k != "nb"])
