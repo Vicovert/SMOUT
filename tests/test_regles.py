@@ -175,7 +175,7 @@ t("classement : temps moyen (9.24)", req("PATCH", f"v7/classements/mdj/{ug}", G,
 t("classement : temps absurde refusé", req("PATCH", f"v7/classements/mdj/{ug}", G, {"temps": -5}), 401)
 t("classement : temps démesuré refusé", req("PATCH", f"v7/classements/mdj/{ug}", G, {"temps": 999999}), 401)
 # ---- 9.25 : classement de la semaine (classements/hebdo/<lundi>/<uid>) et podiums (écrits une seule fois)
-SEM = "2026-11-23"
+SEM = "2019-01-07"  # (une semaine sans rapport avec la vraie : le faux serveur est partagé avec les autres tests du même job)
 t("hebdo : écrire sa ligne de la semaine", req("PUT", f"v7/classements/hebdo/{SEM}/{ug}", G, {"pseudo": "GAEL", "mots": 5, "moyenne": 3.4, "temps": 95, "actuelle": 4, "jour": "2026-11-27", "essais": 3, "maj": SV}), 200)
 t("hebdo : la ligne d'un autre refusée", req("PUT", f"v7/classements/hebdo/{SEM}/{ug}", Hh, {"pseudo": "X", "mots": 7, "maj": SV}), 401)
 t("hebdo : lisible par tous", req("GET", f"v7/classements/hebdo/{SEM}", Hh), 200)
