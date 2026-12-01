@@ -236,7 +236,9 @@ class PanneauClassement(tk.Frame):
                 puce(f, "–" if m is None else f"{m:.1f}".replace(".", ","), mc, 64, gras=m is not None).pack(side="right", padx=(4, 2))
                 puce(f, str(e["valeur"]), BLEU_MDJ, 56).pack(side="right", padx=4)
                 p_prec = (getattr(self, "prec_de", None) or {}).get(e["uid"])  # 9.25 : place la semaine dernière (« 1er », « 2e », « – »)
-                etiquette(f, "–" if not p_prec else "1er" if p_prec == 1 else f"{p_prec}e", "texte", 11, P["texte2"], True, width=8, anchor="e").pack(side="right")
+                cp = tk.Frame(f, bg=f["bg"]); cp.pack(side="right", padx=(0, 6))
+                etiquette(cp, "–" if not p_prec else "1er" if p_prec == 1 else f"{p_prec}e", "texte", 11, P["texte2"], True).pack(side="right")
+                if p_prec and p_prec <= 3: etiquette(cp, "●", "texte", 10, ("#F5B83D", "#C3CAD6", "#CD7F32")[p_prec - 1], True).pack(side="right", padx=(0, 3))  # 9.25 : médaille (pastille or, argent, bronze)
             elif self.mar:
                 puce(f, design.nombre(e["valeur"]), P["mal"], 78).pack(side="right", padx=(4, 2))
                 puce(f, str(e["det"]["mots"]) if e.get("det") else "–", P["texte"], 48).pack(side="right", padx=4)

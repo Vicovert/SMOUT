@@ -436,8 +436,9 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .cl-sep { text-align: center; color: var(--texte2); font-size: 12px; line-height: 10px; }
 .classement-mdj { width: 520px; }  /* 9.6 : colonnes série max / aujourd'hui */
 .cl-tete { display: flex; gap: 10px; padding: 0 8px 4px; font-size: 11px; color: var(--texte2); font-weight: 600; white-space: nowrap; } .cl-tete .n { flex: 1; }
-.cl-sp { width: 52px; text-align: center; flex: none; color: var(--texte2); font-weight: 600; font-size: 12px; } .cl-tete .cl-sp { font-size: 11px; line-height: 1.15; white-space: normal; }
-@media (max-width: 760px) { .cl-sp { width: 38px; } .cl-tete .cl-sp { font-size: 10px; } }
+.cl-sp .med { font-size: 11px; margin-right: 2px; }
+.cl-sp { width: 62px; text-align: center; flex: none; color: var(--texte2); font-weight: 600; font-size: 12px; } .cl-tete .cl-sp { font-size: 11px; line-height: 1.15; white-space: normal; }
+@media (max-width: 760px) { .cl-sp { width: 46px; } .cl-sp .med { font-size: 9px; margin-right: 1px; } .cl-tete .cl-sp { font-size: 10px; } }
 .cl-prec { margin: 2px 0 8px; padding: 8px 10px; border-radius: 12px; background: var(--tuile); font-size: 12px; color: var(--texte); } .cl-prec-t { margin-bottom: 3px; }
 .cl-prec-p { display: flex; gap: 12px; flex-wrap: wrap; color: var(--texte2); font-weight: 600; } .cl-prec-m { margin-top: 3px; }
 .coupe { display: inline-flex; align-items: center; font-family: var(--f-chiffres); font-weight: 700; font-size: 11px; padding: 0 6px; border-radius: 9px; background: color-mix(in srgb, var(--mal) 18%, transparent); color: var(--mal-t); margin-left: 4px; }
