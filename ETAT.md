@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 28/11/2026**
 
 ## En ligne
-- Version : **10.0** (release Windows seule `SMOUT.10.0.exe`, 01/12/2026 ; site à jour ; règles Firebase publiées : `push/<uid>`). Vraies notifications (Web Push via le serveur Cloudflare `smout-notifs.vicdosreis.workers.dev`, déployé par `notifs.yml`) : demande d'ami, ami accepté, invitation, rappel du mot du jour ; notifications Windows sur PC ; demandes et invitations en direct (flux Firebase). Page Réglages (engrenage), Paramètres en liste, mot du jour déjà joué refait, pages revues après audit (multijoueur, créer un salon, salon, statistiques, retour avec libellé, clavier en bas en solo sur téléphone), boutons de partage retirés. À tester par Victor : réception réelle des notifications sur téléphone (Android ; iPhone avec l'appli sur l'écran d'accueil) et notification Windows. Avant : 9.26.
+- Version : **10.1** (release `SMOUT.10.1.exe`, 01/12/2026 ; site à jour). Mot du jour réservé aux comptes ; outil « Débloquer le mot du jour » (onglet Actions → `debloquer-mdj.yml`, par pseudo, Victor le lance lui-même). 10.0 : vraies notifications, page Réglages, refonte des pages. À tester par Victor : notifications sur téléphone et Windows.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
