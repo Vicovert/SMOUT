@@ -29,7 +29,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const taper = async (p, m) => { await p.keyboard.type(m, { delay: 25 }); await p.keyboard.press("Enter"); await sleep(700); };
   const motValide = (p, essais) => ev(p, e => { const t = [...document.querySelector(".grille").querySelectorAll(".tuile")], c = t.length / e, i = t[0].textContent; return [...MOTS.banque].find(m => m.length === c && m[0] === i) || null; }, essais);
   const lettres = p => ev(p, () => [...document.querySelector(".grille").querySelectorAll(".tuile")].map(t => t.textContent).join("").length);
-  const dejaJoue = async p => { await ev(p, () => { solo("mdj"); }); return attendre(p, () => /Déjà joué aujourd'hui/.test(document.body.innerText), 6000); };
+  const dejaJoue = async p => { await ev(p, () => { solo("mdj"); }); return attendre(p, () => !!document.querySelector(".page-mdj-fini") && /Prochain mot dans/.test(document.body.innerText), 6000); };
   const stats = p => ev(p, () => { const s = lireStats(); return { parties: s.mdj.parties, vic: s.mdj.victoires, hist: s.historique.filter(x => x.g === "mdj").length, last: lireConfig().last_mdj === aujourdhui() }; });
   const classement = async uid => ((await db()).v7.classements?.mdj || {})[uid];
 

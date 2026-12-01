@@ -67,6 +67,20 @@ self.addEventListener("fetch", e => {
     ? fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put("./", c)); return r; }).catch(() => caches.match("./"))
     : caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request)));
 });
+// 10.0 : vraies notifications (envoyées par le serveur serveur/notifs) : affichées même appli fermée
+self.addEventListener("push", e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) {}
+  e.waitUntil(self.registration.showNotification(d.titre || "SMOUT", { body: d.texte || "", icon: "icones/icone-192.png", badge: "icones/icone-192.png",
+    tag: d.etiquette || "smout", renotify: true, data: { lien: d.lien || "" } }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close(); const lien = (e.notification.data || {}).lien || "";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(l => {
+    const c = l.find(x => x.url.startsWith(self.registration.scope));
+    if (c) { c.postMessage({ smout: "ouvrir", lien }); return c.focus(); }  // jeu déjà ouvert : il ouvre la bonne page
+    return self.clients.openWindow(self.registration.scope + lien);
+  }));
+});
 """
 
 if __name__ == "__main__":

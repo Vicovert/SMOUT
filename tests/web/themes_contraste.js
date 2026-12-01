@@ -34,7 +34,7 @@ const SCAN = () => {
   };
   const racine = document.querySelector(".voile:not(.cache)") || document.body;  // fenêtre ouverte : on ne mesure qu'elle (le reste est assombri derrière)
   for (const e of racine.querySelectorAll("*")) {
-    if (e.closest(".cache, script, style, noscript") || e.disabled || !visible(e)) continue;
+    if (e.closest('.cache, script, style, noscript, [aria-disabled="true"]') || e.disabled || !visible(e)) continue;  // 10.0 : réglages grisés (inactifs) exclus, comme les boutons désactivés
     const tag = e.tagName.toLowerCase();
     if (tag === "svg") { const s = getComputedStyle(e); const c = s.stroke !== "none" ? s.stroke : s.fill !== "none" ? s.fill : null; if (c) noter(e, "[icône]", c); continue; }
     if (e.closest("svg")) continue;
@@ -85,7 +85,7 @@ const SCAN = () => {
   await ev(B, () => multiAccueil()); await sleep(400); await ev(B, () => document.querySelector("button.a-rejoindre").click()); await sleep(600);
   await B.type('input[placeholder="CODE"]', code); await B.keyboard.press("Enter"); await attendre(A, () => M.nbJoueurs >= 2);
   const pages = [  // [nom, préparation (sur Alice)]
-    ["accueil", () => accueil()], ["solo (menu)", () => menuSolo()], ["statistiques", () => statistiques()], ["paramètres", () => parametres()], ["thèmes", () => themes()],
+    ["accueil", () => accueil()], ["solo (menu)", () => menuSolo()], ["statistiques", () => statistiques()], ["paramètres", () => parametres()], ["réglages", () => reglages()], ["thèmes", () => themes()],
     ["profil", () => panneauProfil("profil")], ["amis", () => panneauProfil("amis")], ["compte", () => ouvrirCompte()], ["aide", () => fenetreAide()],
     ["fiche joueur", async () => { accueil(); await new Promise(r => setTimeout(r, 900)); const l = [...document.querySelectorAll(".classement-mdj .cl-l")].find(x => /Zebulon/.test(x.textContent)); if (l) l.click(); }],
     ["solo : partie", async () => { await solo("libre"); }], ["marathon : partie", async () => { await solo("marathon"); }],

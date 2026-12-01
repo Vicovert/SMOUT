@@ -5,6 +5,7 @@ const VERSION_APP = D.version;
 const FIREBASE_URL = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app/";
 const FIREBASE_API_KEY = "AIzaSyCUliQiMhKmHZzxrMK6k35Gt0z7zBfZP3g";
 const RACINE = "v7";
+const NOTIFS_URL = "https://smout-notifs.vicdosreis.workers.dev";  // 10.0 : serveur des vraies notifications (serveur/notifs, Cloudflare)
 const VERSION_JEU = "9.1";  // 9.1 : spectateurs et demandes pour regarder une partie en cours (les clients plus anciens entraient en joueur)
 const DELAI_ABANDON_MS = 1800000;  // salon sans signe de vie depuis 30 min : supprimable par n'importe qui (pas de déconnexion pour simple inactivité)
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -396,6 +397,13 @@ const SVG = {
   amis: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.3 5 2.7 5 5.8"/>',
   salon: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',  // flèche de retour (bouton « Lobby »)
   stats: '<path d="M6 20v-7M12 20V6M18 20v-10"/>',
+  entrer: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M4 12h11M11 8l4 4-4 4"/>', oeil: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  // 10.0 : icônes des pages de réglages (mêmes dessins dans design.py, ICONES_REGLAGES)
+  enveloppe: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7l8 6 8-6"/>', horloge: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  ami_ok: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5 1.6 0 3 .5 4 1.3"/><path d="M15 18l2.2 2.2L22 15.5"/>',
+  calendrier: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9.5 15l2 2 3.5-3.5"/>',
+  lignes: '<rect x="4" y="4" width="16" height="4" rx="1.2"/><rect x="4" y="10" width="16" height="4" rx="1.2"/><rect x="4" y="16" width="16" height="4" rx="1.2"/>',
+  regle: '<path d="M3 16.5L16.5 3 21 7.5 7.5 21z"/><path d="M7 12.5l2 2M10 9.5l2 2M13 6.5l2 2"/>', eclair: '<path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/>',
   crayon: '<path d="M4 20h4L19 9l-4-4L4 16z M14 6l4 4"/>',
   cadenas: '<rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
@@ -576,8 +584,13 @@ function dialogue(titre, texte, boutons, largeur = 480) {
 }
 const confirmer = (titre, texte, oui = "Confirmer", non = "Annuler") => dialogue(titre, texte, [[non, false, "discret"], [oui, true]]);
 const informer = (texte, titre = "SMOUT") => dialogue(titre, texte, [["OK", true]]);
-function entete(titre, onRetour, droite) {
-  return h("div.entete", {}, onRetour ? icone("retour", onRetour, false, "Retour") : h("div", { style: { width: "40px" } }), h("div.milieu", {}, titre), droite || h("div", { style: { width: "40px" } }));
+// 10.0 : bouton retour avec le nom de la page où l'on revient (« ‹ Accueil »), comme BoutonRetour du PC
+function boutonRetour(onRetour, nom, aria = "Retour") {
+  return h("button.icone.retour-pill", { type: "button", "aria-label": aria, onclick: () => onRetour(), html: `${svg("retour")}<span>${nom}</span>` });
+}
+const nomRetour = f => f === accueil ? "Accueil" : f === menuSolo ? "Solo" : f === multiAccueil ? "Multijoueur" : f === themes ? "Thèmes" : "Retour";
+function entete(titre, onRetour, droite, nom) {
+  return h("div.entete", {}, onRetour ? boutonRetour(onRetour, nom || nomRetour(onRetour)) : h("div", { style: { width: "40px" } }), h("div.milieu", {}, titre), droite || h("div", { style: { width: "40px" } }));
 }
 function fenetreAide() {
   const ex = etat => { const t = tuile(38); t.maj("A", etat); return t; };
@@ -612,7 +625,7 @@ function accueil() {
   ecran(
     h("div.ligne", { style: { justifyContent: "flex-end", gap: "16px", padding: "22px 28px 0" } },
       h("div.t2.version", { style: { marginRight: "auto", fontSize: "14px" } }, `v${VERSION_APP}`),  // 9.9 : numéro de version en haut à gauche
-      icone("palette", () => themes(), true, "Thèmes"), icone("stats", () => statistiques(), true, "Statistiques"), h("div.avatar-accueil.bouton-amis", {}, avatar(pseudo(), 46, 0, () => panneauProfil()), serieMotDuJour()[0] ? flamme(serieMotDuJour()[0], ".sur-avatar") : null, h("span.badge.cache"))),  // 9.13 : l'avatar ouvre le panneau profil + amis (pastille rouge : demandes d'amis)  // 9.12 : ma série à côté de l'avatar
+      icone("palette", () => themes(), true, "Thèmes"), icone("stats", () => statistiques(), true, "Statistiques"), icone("engrenage", () => reglages(), true, "Réglages"), h("div.avatar-accueil.bouton-amis", {}, avatar(pseudo(), 46, 0, () => panneauProfil()), serieMotDuJour()[0] ? flamme(serieMotDuJour()[0], ".sur-avatar") : null, h("span.badge.cache"))),  // 9.13 : l'avatar ouvre le panneau profil + amis (pastille rouge : demandes d'amis)  // 9.12 : ma série à côté de l'avatar
     h("div.centre", { style: { flex: 1, justifyContent: "safe center", gap: "12px", padding: "16px 0 28px" } },
       logo(Math.min(88, Math.floor((window.innerWidth - 80) / 5.8)), 14),
       h("div.t2", { style: { fontSize: "19px", margin: "0 0 22px" } }, "Trouvez le mot caché."),
@@ -780,14 +793,7 @@ async function solo(mode = "libre") {
   if (mode === "mdj" && Compte.email()) { try { await Compte.tirer(); } catch (e) {} }  // 9.17 : déjà joué sur un autre appareil du compte ?
   const conf = configSolo(); const auj = aujourdhui();
   const difficile = !!conf.difficile && mode !== "mdj";
-  if (mode === "mdj" && conf.last_mdj === auj) {
-    const [serie] = serieMotDuJour();
-    ecran(entete("Mot du jour", accueil), h("div.centre", { style: { flex: 1, justifyContent: "center", gap: "10px" } },
-      h("div.titre", { style: { fontSize: "44px", textAlign: "center" } }, "Déjà joué aujourd'hui"),
-      h("div.t2", { style: { fontSize: "18px", marginBottom: "18px", textAlign: "center" } }, (serie ? `Série en cours : ${serie} jour${serie > 1 ? "s" : ""}. ` : "") + "Revenez demain pour un nouveau mot."),
-      bouton("Retour à l'accueil", accueil, { largeur: 240, hauteur: 52 })));
-    return;
-  }
+  if (mode === "mdj" && conf.last_mdj === auj) { mdjDejaJoue(); return; }  // 10.0 : résultat du jour, compte à rebours, classement
   let mot, essais;
   if (mode === "mdj") { mot = await motGraine(trier(MOTS.liste), "mdj:" + auj); essais = 7; }  // la journée ne compte comme jouée que lorsque le mot est vu (victoire, défaite ou abandon) : en quittant avant, on reprend avec ses essais
   else {
@@ -810,8 +816,8 @@ async function solo(mode = "libre") {
   // taille de la grille (− 100 % +) et aide
   const zm = h("span.t2", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round(lireZoom() * 100)} %`);
   const zoom = d => { const z = Math.round(Math.max(0.6, Math.min(1.6, lireZoom() + d)) * 100) / 100; majConfig({ user_zoom: z }); zm.textContent = `${Math.round(z * 100)} %`; g.cases.flat().forEach(t => t.taille(taille())); kb.zoom(z); };
-  ecran(entete(titre, quitter, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide"))),
-    h("div.centre", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sTot), h("div", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));
+  ecran(entete(titre, quitter, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide")), mode === "mdj" ? "Accueil" : "Solo"),
+    h("div.centre.jeu-solo", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sTot), h("div.zone-grille", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));  // 10.0 : sur téléphone, grille centrée et clavier en bas
   enJeu = true;
   if (mode === "marathon") {  // 9.4 : classement en direct (colonne à gauche sur grand écran ; une ligne sous les stats sinon)
     const b = classementBloc("marathon", { valeur: marathon.score });
@@ -889,19 +895,21 @@ async function solo(mode = "libre") {
       partage = `SMOUT · Marathon · ${m.mots} mot${m.mots > 1 ? "s" : ""} · ${nombre(m.score)} pts` + (difficile ? " · difficile" : "") + `\n${D.url_web}`;
       rejouer = () => { marathon = null; solo("marathon"); }; marathon = null;
     } else {
-      if (mode === "mdj") { majConfig({ last_mdj: aujourdhui(), mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire); }
+      if (mode === "mdj") { majConfig({ last_mdj: aujourdhui(), mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire); Notifs.publierJoue(); }
       const essaisTxt = victoire ? `${nEssais} / ${essais}` : `– / ${essais}`;
       enregistrerPartie({ libre: "solo", mdj: "mdj" }[mode], victoire, nEssais, sc, mot, "", ec);
       if (mode === "mdj") {
         const d = new Date(); const t = `Mot du jour ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}` + (difficile ? " (difficile)" : "");
         partage = textePartage(t, S.historique, essaisTxt.replace(/ /g, ""), null, D.url_web);
+        // 10.0 : grille du jour gardée pour la page « déjà joué » (lettres masquées tant qu'on ne demande pas à les voir)
+        majConfig({ mdj_resultat: { d: auj, v: !!victoire, e: nEssais, max: essais, t: ec, partage, lignes: S.lignes.map(([t, r]) => [(Array.isArray(t) ? t.join("") : String(t)), r.map(x => ({ bien: "b", mal: "m" }[x] || "a")).join("")]) } });
       }
       titreFin = victoire ? (mode === "mdj" ? "Bravo, mot du jour trouvé !" : "Bravo, mot trouvé !") : "Perdu…";
       stats = mode === "mdj" ? [["Temps", mmss(ec)], ["Essais", essaisTxt]] : [["Temps", mmss(ec)], ["Score", nombre(sc), "var(--mal-t)"], ["Essais", essaisTxt]];
       if (mode === "mdj") rejouer = null;
     }
     const tt = Math.max(26, Math.min(56, Math.floor((Math.min(window.innerWidth, 700) - 30) / mot.length) - 8));
-    const tl = h("div.ligne", { style: { gap: "8px", margin: "10px 0 20px" } }, [...mot].map(ch => { const t = tuile(tt); t.maj(ch, victoire ? "bien" : "absent"); return t; }));
+    const tl = h("div.ligne", { style: { gap: "8px", margin: "10px 0 20px" } }, [...mot].map(ch => { const t = tuile(tt); t.maj(ch, victoire ? "bien" : ""); return t; }));
     const hist = h("div.col", { style: { gap: "4px", marginBottom: "20px", alignItems: "center" } }, S.historique.slice(-8).map(l => h("div.ligne", { style: { gap: "4px" } }, l.map(e => { const t = tuile(22, true); t.maj("", e); return t; }))));
     const msgCopie = h("div.gras", { style: { color: "var(--succes)", minHeight: "22px", fontSize: "14px", marginBottom: "6px", textAlign: "center" } });
     const v = h("div.voile", {}, h("div.centre", {},
@@ -912,7 +920,6 @@ async function solo(mode = "libre") {
       hist, msgCopie,
       h("div.ligne", { style: { gap: "16px", flexWrap: "wrap", justifyContent: "center" } },
         rejouer ? bouton("Rejouer", rejouer, { largeur: 210, grand: true }) : null,
-        partage ? bouton("Partager le résultat", () => partager(partage, msgCopie), { largeur: 250, grand: true, variante: "secondaire" }) : null,
         bouton("Retour", mode === "mdj" ? accueil : menuSolo, { largeur: 230, grand: true, variante: "discret" }))));
     document.body.append(v); nettoyageEcran.push(() => v.remove());
   }
@@ -1025,6 +1032,31 @@ function enregistrerMarathon(nb, score, dernier = "", reglages = null) {
   majConfig({ stats: st }); return nouveau;
 }
 
+/* 10.0 : mot du jour déjà joué : ma grille (lettres cachées par défaut pour ne pas divulgâcher), temps, essais, série,
+   compte à rebours jusqu'au prochain mot, partage et classement de la semaine (comme mdj_deja_joue de page_solo.py) */
+function tempsAvantDemain() {
+  const d = new Date(), m = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d, hh = Math.floor(m / 3600000), mn = Math.floor(m % 3600000 / 60000);
+  return hh ? `${hh} h ${String(mn).padStart(2, "0")}` : `${Math.max(1, mn)} min`;
+}
+function mdjDejaJoue() {
+  const r = lireConfig().mdj_resultat, [serie] = serieMotDuJour(), ok = r && r.d === aujourdhui() && Array.isArray(r.lignes);
+  const carte = h("div.rg-carte.mdj-fini"), msg = h("div.gras.msg-copie");
+  const compte = h("b"), prochain = h("div.t2.prochain", {}, "Prochain mot dans ", compte);
+  const majCompte = () => { compte.textContent = tempsAvantDemain(); if (enAccueil === false && !document.body.contains(compte)) clearInterval(minuteur); };
+  const minuteur = setInterval(majCompte, 20000); nettoyageEcran.push(() => clearInterval(minuteur)); majCompte();
+  const stats = h("div.stats", {}, ...(ok ? [stat("Temps", mmss(r.t || 0), null, 26), stat("Essais", r.v ? `${r.e} / ${r.max}` : `– / ${r.max}`, null, 26)] : []), stat("Série", `🔥 ${serie || 0}`, null, 26));
+  if (ok) {
+    const grille = h("div.mdj-grille"); let montre = false;
+    const dessiner = () => grille.replaceChildren(...r.lignes.map(([m, e]) => h("div.ligne", {}, [...e].map((c, i) => { const t = tuile(32, true); t.maj(montre ? (m[i] || "") : "", { b: "bien", m: "mal" }[c] || "absent"); return t; }))));
+    const voir = bouton("Afficher les lettres", () => { montre = !montre; dessiner(); voir.textContent = montre ? "Masquer les lettres" : "Afficher les lettres"; }, { variante: "discret", largeur: 220 });
+    dessiner();
+    carte.append(h("div.gras.mdj-titre", {}, r.v ? `Trouvé en ${r.e} essai${r.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"), grille, voir, stats, prochain,
+      msg);
+  } else carte.append(h("div.gras.mdj-titre", {}, "Déjà joué aujourd'hui"), stats, prochain);
+  ecran(entete("", accueil), h("div.rg.page-mdj-fini", {}, h("div.rg-titre", {}, "Mot du jour"), carte), h("div.centre", { style: { padding: "0 0 30px" } }, h("div.cl-place")));
+  placerClassement(classementBloc("mdj"), "droite");  // même place et même largeur que sur l'accueil
+}
+
 /* ------------------------------------------------------------------ statistiques */
 function statistiques() {
   const st = lireStats();
@@ -1032,7 +1064,8 @@ function statistiques() {
     const taux = s.parties ? Math.round(100 * s.victoires / s.parties) : 0, mx = Math.max(1, ...Object.values(s.repartition));
     const barres = [1, 2, 3, 4, 5, 6, 7, 8].filter(n => n <= 7 || s.repartition[n]).map(n => { const v = s.repartition[n] || 0;
       return h("div.ligne", { style: { gap: "8px", margin: "2px 0" } }, h("span.chiffres.t2", { style: { width: "14px", fontSize: "13px" } }, String(n)),
-        h("div", { style: { width: `calc(18px + ${Math.round(70 * v / mx)}%)`, background: v && v === mx ? "var(--bien)" : "var(--tuile)", color: v && v === mx ? "var(--sur-bien)" : "var(--texte)", borderRadius: "5px", fontSize: "11px", textAlign: "right", padding: "1px 6px", fontFamily: "var(--f-chiffres)" } }, String(v))); });
+        v ? h("div", { style: { width: `calc(18px + ${Math.round(70 * v / mx)}%)`, background: v === mx ? "var(--bien)" : "var(--tuile)", color: v === mx ? "var(--sur-bien)" : "var(--texte)", borderRadius: "5px", fontSize: "11px", textAlign: "right", padding: "1px 6px", fontFamily: "var(--f-chiffres)" } }, String(v))
+          : h("div.barre-vide", { style: { width: "10px", height: "6px", borderRadius: "3px", background: "var(--tuile)", margin: "6px 0" } })); });  // 10.0 : plus de pastille « 0 »
     return h("div.panneau", { style: { padding: "20px", flex: "1 1 280px" } }, h("div.gras", { style: { fontSize: "18px" } }, nom),
       h("div.ligne", { style: { gap: "14px", margin: "8px 0 10px" } }, stat("Parties", String(s.parties), null, 22), stat("Réussite", `${taux} %`, null, 22), stat("Série", String(s.serie), null, 22), stat("Max", String(s.meilleure_serie), null, 22)), ...barres);
   };
@@ -1066,21 +1099,80 @@ function majStatuts(statut, lettres, res) {
 }
 
 /* ------------------------------------------------------------------ paramètres */
-function parametres() {
-  // centrée, avec les mêmes tuiles « − valeur + » que le salon multijoueur
-  const c = configSolo(), cf = lireConfig();
-  const cE = tuileReglage("Essais", 4, 8, c.nb_essais, null), cL = tuileReglage("Longueur des mots", 6, 10, [c.nb_lettres_min, c.nb_lettres_max], null, { plage: true });
-  const cZ = tuileReglage("Taille de la grille", 60, 160, Math.round(lireZoom() * 100), null, { pas: 10, fmt: v => `${v} %` });
-  const cDiff = caseACocher("Mode difficile (lettres trouvées obligatoires)", !!c.difficile);  // 9.14 : plus de mode daltonien
-  ecran(entete("", menuSolo), h("div.centre.page-parametres", {},
-    h("div.titre", { style: { fontSize: "46px", textAlign: "center" } }, "Paramètres"),
-    h("div", { style: { height: "16px" } }),  // 9.14 : plus de « le mot du jour se joue toujours en 7 essais »
-    h("div.panneau", { style: { padding: "26px", width: "min(652px, 100%)" } },
-      h("div.caps.section", {}, "Partie"), h("div.grille-reglages.deux", {}, cE, cZ, cL),
-      h("div.caps.section", { style: { marginTop: "20px" } }, "Options"), cDiff,
-      h("div", { style: { height: "22px" } }), bouton("Enregistrer", () => {
-        majConfig({ nb_essais: cE.valeur, nb_lettres_min: cL.vmin, nb_lettres_max: cL.vmax, difficile: cDiff.valeur, daltonien: false, user_zoom: cZ.valeur / 100 });
-        appliquerTheme(themeActuel); menuSolo(); }, { grand: true, largeur: 600 }))));
+/* ------------------------------------------------------------------ 10.0 : pages de réglages en liste (Paramètres du solo, Réglages)
+   Chaque ligne : icône, intitulé, contrôle à droite (ou dessous) ; enregistrement immédiat, sans bouton. Identique à design.py (LigneReglage…). */
+function interrupteur(valeur, onchange) {
+  const e = h("button.rg-sw", { type: "button", role: "switch", onclick: () => { e.set(!e.valeur); onchange && onchange(e.valeur); } });
+  e.set = v => { e.valeur = !!v; e.classList.toggle("on", e.valeur); e.setAttribute("aria-checked", String(e.valeur)); };
+  e.set(valeur); return e;
+}
+function segments(valeurs, valeur, onchange) {
+  const e = h("div.rg-seg");
+  const bs = valeurs.map(v => h("button", { type: "button", onclick: () => { if (v === e.valeur) return; e.set(v); onchange && onchange(v); } }, String(v)));
+  e.set = v => { e.valeur = v; bs.forEach((b, i) => b.classList.toggle("on", valeurs[i] === v)); };
+  e.append(...bs); e.set(valeur); return e;
+}
+function pasPlage(mini, maxi, valeur, onchange) {  // longueur des mots : « − 6 + à − 10 + » (une valeur qui dépasse l'autre la pousse)
+  const v = [h("b"), h("b")], btn = (i, d) => h("button", { type: "button", "aria-label": (d < 0 ? "Moins" : "Plus") + (i ? " (maximum)" : " (minimum)"), onclick: () => {
+    const n = [...e.v]; n[i] = Math.max(mini, Math.min(maxi, n[i] + d)); if (i === 0 && n[0] > n[1]) n[1] = n[0]; if (i === 1 && n[1] < n[0]) n[0] = n[1]; e.choisir(n); } }, d < 0 ? "−" : "+");
+  const b = [[btn(0, -1), btn(0, 1)], [btn(1, -1), btn(1, 1)]];
+  const e = h("div.rg-plage", {}, h("div.rg-pas", {}, b[0][0], v[0], b[0][1]), h("span.rg-a", {}, "à"), h("div.rg-pas", {}, b[1][0], v[1], b[1][1]));
+  e.set = n => { e.v = [...n]; v.forEach((x, i) => x.textContent = String(e.v[i])); b[0][0].disabled = e.v[0] <= mini; b[1][1].disabled = e.v[1] >= maxi; b[0][1].disabled = e.v[0] >= maxi; b[1][0].disabled = e.v[1] <= mini; };
+  e.choisir = n => { if (n[0] === e.v[0] && n[1] === e.v[1]) return; e.set(n); onchange && onchange([...e.v]); };
+  e.set(valeur); return e;
+}
+function choixHeure(valeur, onchange) {  // heure du rappel : petit menu « 19 h ▾ »
+  const s = h("select", { "aria-label": "Heure du rappel", onchange: () => onchange(Number(s.value)) });
+  for (let n = 8; n <= 22; n++) s.append(h("option", { value: String(n) }, `${n} h`));
+  s.value = String(valeur); return h("label.rg-heure", {}, s, h("span", { html: svg("chevron", 14) }));
+}
+function ligneReglage(ic, nom, controle, o = {}) {  // o.desc : texte (ou élément) sous l'intitulé ; o.dessous : contrôle sous l'intitulé
+  const d = o.desc == null ? null : typeof o.desc === "string" ? h("div.rg-d", {}, o.desc) : o.desc;
+  const tete = [h("div.rg-ico", { html: svg(ic) }), h("div.rg-t", {}, h("div.rg-n", {}, nom), d)];
+  return o.dessous ? h("div.rg-l.dessous", {}, h("div.rg-r", {}, ...tete), controle) : h("div.rg-l" + (o.large ? ".large" : ""), {}, ...tete, controle);  // large : contrôle passé dessous sur téléphone
+}
+const groupeReglages = (titre, ...lignes) => [h("div.rg-gt", {}, titre), h("div.rg-carte", {}, ...lignes.filter(Boolean))];
+
+function parametres() {  // Paramètres du solo (la taille de la grille se règle en jeu : − 100 % +)
+  const c = configSolo();
+  if (lireConfig().daltonien) { majConfig({ daltonien: false }); appliquerTheme(themeActuel); }  // 9.14 : plus de mode daltonien
+  ecran(entete("", menuSolo), h("div.rg.page-parametres", {}, h("div.rg-titre", {}, "Paramètres"),
+    ...groupeReglages("Partie",
+      ligneReglage("lignes", "Essais par mot", segments([4, 5, 6, 7, 8], c.nb_essais, v => majConfig({ nb_essais: v })), { dessous: true }),
+      ligneReglage("regle", "Longueur des mots", pasPlage(6, 10, [c.nb_lettres_min, c.nb_lettres_max], v => majConfig({ nb_lettres_min: v[0], nb_lettres_max: v[1] })), { large: true })),
+    ...groupeReglages("Difficulté",
+      ligneReglage("eclair", "Mode difficile", interrupteur(!!c.difficile, v => majConfig({ difficile: v })), { desc: "Les lettres trouvées doivent être réutilisées" }))));
+}
+
+// 10.0 : page Réglages (engrenage de l'accueil) : pour l'instant les notifications (préférences du compte, communes au PC)
+const TYPES_NOTIFS = [["ami", "Demandes d'ami", "amis"], ["invitation", "Invitations à une partie", "enveloppe"], ["accepte", "Ami accepté", "ami_ok"], ["rappel", "Rappel du mot du jour", "calendrier"]];
+function reglages() {
+  const page = h("div.rg.page-reglages", {}, h("div.rg-titre", {}, "Réglages"));
+  ecran(entete("", accueil), page);
+  if (!Compte.email()) {
+    page.append(...groupeReglages("Notifications", ligneReglage("cloche", "Notifications", h("button.rg-puce", { type: "button", onclick: () => panneauProfil("profil") }, "Créer un compte"), { desc: "Avec un compte seulement" })));
+    return;
+  }
+  const appareil = h("div.rg-carte"), tPrev = h("div.rg-gt", {}, "Me prévenir pour"), prevenir = h("div.rg-carte");
+  page.append(h("div.rg-gt", {}, "Cet appareil"), appareil, tPrev, prevenir);
+  const griser = g => [tPrev, prevenir].forEach(x => { x.classList.toggle("grise", g); x.setAttribute("aria-disabled", String(g)); });  // notifications coupées sur l'appareil : choix inactifs
+  const dessinerAppareil = async () => {
+    const raison = !Notifs.possible() ? (Notifs.iosNavigateur() ? "Sur iPhone : ajoute SMOUT à l'écran d'accueil (Partager → « Sur l'écran d'accueil »)" : "Ce navigateur ne les reçoit pas")
+      : Notifs.bloquees() ? "Bloquées : autorise-les pour ce site dans les réglages du navigateur" : null;
+    if (raison) { griser(true); return appareil.replaceChildren(ligneReglage("cloche", "Notifications", h("span"), { desc: raison })); }
+    const on = await Notifs.actives(); griser(!on);
+    appareil.replaceChildren(ligneReglage("cloche", "Notifications", interrupteur(on, async v => {
+      const err = v ? await Notifs.activer() : (await Notifs.desactiver(), null);
+      if (err) informer(err, "Notifications"); dessinerAppareil();
+    })));
+  };
+  dessinerAppareil();
+  Notifs.lirePrefs().then(p => {
+    p.heure = Math.max(8, Math.min(22, Math.round(Number(p.heure) || 19)));
+    let attente = null; const sauver = () => { clearTimeout(attente); attente = setTimeout(() => Notifs.enregistrerPrefs(p), 300); };
+    prevenir.replaceChildren(...TYPES_NOTIFS.map(([k, t, ic]) => ligneReglage(ic, t, interrupteur(p[k] !== false, v => { p[k] = v; sauver(); }))),
+      ligneReglage("horloge", "Heure du rappel", choixHeure(p.heure, v => { p.heure = v; sauver(); })));
+  });
 }
 // taille de la grille choisie par le joueur (commune au solo et au multijoueur)
 function lireZoom() { const z = +lireConfig().user_zoom; return z ? Math.max(0.6, Math.min(1.6, z)) : 1; }
@@ -1262,7 +1354,7 @@ const SV = { ".sv": "timestamp" };
    « Se connecter » ailleurs reprend ce joueur et son avancement (le compte remplace les données de l'appareil).
    L'avancement est copié sous /v7/comptes/<uid> (lisible par son seul propriétaire), envoyé après chaque changement, relu au chargement. */
 const CLES_SYNCHRO = ["pseudo", "theme", "custom_themes", "daltonien", "user_zoom", "nb_essais", "nb_lettres_min", "nb_lettres_max", "difficile",
-  "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours"];
+  "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat"];
 const ERREURS_COMPTE = {
   EMAIL_EXISTS: "Cette adresse a déjà un compte : utilise « Se connecter ».", INVALID_EMAIL: "Adresse e-mail invalide.", MISSING_PASSWORD: "Entre un mot de passe.",
   WEAK_PASSWORD: "Mot de passe trop court (6 caractères minimum).", INVALID_LOGIN_CREDENTIALS: "E-mail ou mot de passe incorrect.",
@@ -1429,7 +1521,7 @@ function boutonSalon(question) {
 }
 function barreHaut(onRetour, droite = "") {
   const d = h("div.droite", {}, droite);
-  const e = h("div.barre-haut", {}, icone("retour", onRetour, true, "Retour"), h("div.titre", { style: { fontSize: "24px" } }, "SMOUT"), d); e.droite = d; return e;
+  const e = h("div.barre-haut", {}, boutonRetour(onRetour, "Quitter"), h("div.titre", { style: { fontSize: "24px" } }, "SMOUT"), d); e.droite = d; return e;
 }
 
 /* ---------- Multijoueur : créer ou rejoindre */
@@ -1472,13 +1564,15 @@ async function multiAccueil() {
     if (!(await FB.jeton())) return informer("Connexion au serveur impossible.", "Pas de connexion");
     if (!(await rejoindre(pe.code, pe.mdp || "", true, Number(pe.score) || 0))) { M.oublier(); afficherReprise(); informer("Cette partie est terminée ou le salon n'existe plus.", "Partie terminée"); }
   }
-  const tuileAction = (cls, t, st, f) => h("button.action." + cls, { onclick: f }, h("div.t", {}, t), h("div.s", {}, st));
-  ecran(h("div.entete", {}, icone("retour", accueil, false, "Retour"), h("div.milieu", { style: { color: "var(--texte)", fontWeight: 600, fontSize: "18px" } }, "Multijoueur"), h("div.ligne", { style: { gap: "10px" } }, puce)),  // 9.13 : plus de bouton Amis (le pseudo ouvre le panneau profil + amis)
-    h("div.centre", { style: { flex: 1, justifyContent: "center", paddingBottom: "60px" } }, h("div", { style: { width: "min(800px, 94vw)" } },
+  // 10.0 : titre à gauche en haut, cartes compactes avec une icône
+  const tuileAction = (cls, ic, t, st, f) => h("button.action." + cls, { onclick: f }, h("span.ico", { html: svg(ic, 24) }), h("div", {}, h("div.t", {}, t), h("div.s", {}, st)));
+  ecran(h("div.entete", {}, boutonRetour(accueil, "Accueil"), h("div.milieu"), h("div.ligne", { style: { gap: "10px" } }, puce)),  // 9.13 : plus de bouton Amis (le pseudo ouvre le panneau profil + amis)
+    h("div.centre", { style: { paddingBottom: "40px" } }, h("div.page-multi", { style: { width: "min(800px, 94vw)" } },
+      h("div.rg-titre", {}, "Multijoueur"),
       zoneReprise,
       h("div.actions", {},
-        tuileAction("a-creer", "Créer un salon", "Choisis le mode et invite tes amis", async () => pseudoOk(multiAccueil) && await pseudoLibreOuProfil(multiAccueil) && creerSalon()),
-        tuileAction("a-rejoindre", "Rejoindre un salon", "Avec un code ou depuis la liste", async () => pseudoOk(multiAccueil) && await pseudoLibreOuProfil(multiAccueil) && rejoindreSalon())))));
+        tuileAction("a-creer", "plus", "Créer un salon", "Choisis le mode et invite tes amis", async () => pseudoOk(multiAccueil) && await pseudoLibreOuProfil(multiAccueil) && creerSalon()),
+        tuileAction("a-rejoindre", "entrer", "Rejoindre un salon", "Avec un code ou depuis la liste", async () => pseudoOk(multiAccueil) && await pseudoLibreOuProfil(multiAccueil) && rejoindreSalon())))));
   afficherReprise();
 }
 
@@ -1544,16 +1638,35 @@ const Amis = {
     await FB.ok("PATCH", `profils/${FB.uid}`, Object.assign({ pseudo: pseudo(), code, vu: SV, salon: M.lobby || "" }, pr.cree ? {} : { cree: SV }));
   },
   async tic() {  // signe de vie (toutes les 30 s) et relève des demandes et invitations (toutes les 10 s)
-    if (!Compte.email()) { this.code = ""; this.majBandeau(); return; }  // sans compte : rien (pas de connexion ouverte pour rien)
+    if (!Compte.email()) { this.code = ""; this.couper(); this.majBandeau(); return; }  // sans compte : rien (pas de connexion ouverte pour rien)
     if (!FB.uid && !(await FB.jeton())) return;
     if (!this.code || this.uidCode !== FB.uid) { this.uidCode = FB.uid; await this.assurerProfil(); }  // (autre compte : autre code)
     else if (this.n++ % 3 === 0) FB.patch(`profils/${FB.uid}`, { pseudo: pseudo(), vu: SV, salon: M.lobby || "" });
     if (this.n % 3 === 1) Classements.pousser();  // 9.4 : classements (seulement si les valeurs ont changé)
+    await this.relever(); this.ecouter();
+  },
+  async relever() {  // demandes d'amis et invitations reçues
     this.demandes = await FB.get(`amis_demandes/${FB.uid}`) || {};
     const inv = await FB.get(`invitations/${FB.uid}`) || {}, now = FB.maintenant() * 1000;
     this.invitations = Object.fromEntries(Object.entries(inv).filter(([, v]) => v && now - (v.t || 0) < 10 * 60000));
     this.majBandeau(); majPastilleAmis();
   },
+  // 10.0 : flux Firebase (connexion ouverte) : une demande ou une invitation s'affiche aussitôt ; le relevé toutes les 10 s reste en secours
+  async ecouter() {
+    if (this.flux && this.uidFlux === FB.uid) return;
+    this.couper(); if (!window.EventSource || !Compte.email()) return;
+    const t = await FB.jeton(); if (!t || this.flux) return;
+    const vite = () => { clearTimeout(this.attente); this.attente = setTimeout(() => this.relever(), 150); };
+    this.uidFlux = FB.uid;
+    this.flux = ["amis_demandes", "invitations"].map(c => {
+      const es = new EventSource(`${FIREBASE_URL}${RACINE}/${c}/${FB.uid}.json?auth=${t}`);
+      es.addEventListener("put", vite); es.addEventListener("patch", vite);
+      es.addEventListener("auth_revoked", () => this.couper()); es.addEventListener("cancel", () => this.couper());
+      es.onerror = () => this.couper();  // coupé (jeton expiré, réseau…) : rouvert au prochain relevé
+      return es;
+    });
+  },
+  couper() { (this.flux || []).forEach(e => e.close()); this.flux = null; },
   demarrer() { if (!this.minuteur) { this.minuteur = setInterval(() => this.tic(), 10000); this.tic(); } },
   async ajouter(codeBrut) {
     const code = String(codeBrut || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -1572,11 +1685,12 @@ const Amis = {
     if (deja) { this.liste[uid] = true; return "Vous êtes déjà amis."; }
     if (recue) { await this.accepter(uid); return "✓ Vous êtes maintenant amis"; }
     if (envoyee) return "Demande déjà envoyée : elle attend sa réponse.";
-    return (await FB.ok("PUT", `amis_demandes/${uid}/${FB.uid}`, { pseudo: pseudo(), t: SV })) ? null : PAS_DE_RESEAU;
+    if (!(await FB.ok("PUT", `amis_demandes/${uid}/${FB.uid}`, { pseudo: pseudo(), t: SV }))) return PAS_DE_RESEAU;
+    Notifs.envoyer("ami", uid); return null;
   },
   async accepter(de) {
     await FB.ok("PUT", `amis/${FB.uid}/${de}`, true); await FB.ok("PUT", `amis/${de}/${FB.uid}`, true);
-    await FB.ok("DELETE", `amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; this.liste[de] = true; majPastilleAmis();
+    await FB.ok("DELETE", `amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; this.liste[de] = true; majPastilleAmis(); Notifs.envoyer("accepte", de);
   },
   async refuser(de) { await FB.ok("DELETE", `amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; majPastilleAmis(); },
   async retirer(ami) { await FB.ok("DELETE", `amis/${FB.uid}/${ami}`); await FB.ok("DELETE", `amis/${ami}/${FB.uid}`); delete this.liste[ami]; },
@@ -1591,7 +1705,10 @@ const Amis = {
     const j = Math.floor(age / 86400000), hh = Math.floor(age / 3600000), mn = Math.max(1, Math.floor(age / 60000));
     return [(p && p.vu) ? `Hors ligne · il y a ${j ? j + " j" : hh ? hh + " h" : mn + " min"}` : "Hors ligne", "off", false];
   },
-  async inviter(ami) { return M.lobby && FB.ok("PUT", `invitations/${ami}/${M.lobby}`, { de: FB.uid, pseudo: pseudo(), t: SV }); },
+  async inviter(ami) {
+    const code = M.lobby, ok = code && await FB.ok("PUT", `invitations/${ami}/${code}`, { de: FB.uid, pseudo: pseudo(), t: SV });
+    if (ok) Notifs.envoyer("invitation", ami, code); return ok;
+  },
   // bandeau en haut de tous les écrans (sauf en pleine partie) : invitation ou demande d'ami
   majBandeau() {
     let b = document.querySelector(".bandeau-inv"); const fermer = () => { if (b) b.remove(); };
@@ -1752,6 +1869,9 @@ function classementBloc(type, live = null) {
     const i = l.findIndex(e => (live ? e.vivant : e.uid === moiUid) && (live || moiUid));
     const lignes = l.map((e, k) => ligne(Object.assign(e, { coupes: coupes[e.uid] || 0, prec: precDe[e.uid] || null }), rangDe(k), k === i));  // 9.8 : tout le classement (5 lignes visibles, on fait défiler ; ma ligne reste collée en haut ou en bas)
     corps.replaceChildren(...(lignes.length ? lignes : [h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Personne pour le moment.")]));
+    // 10.0 : cadre de 5 lignes exactement (sinon le haut de la 5e dépassait derrière ma ligne collée en bas)
+    const ajuster = () => { if (lignes.length < 2) return; const pas = lignes[1].offsetTop - lignes[0].offsetTop; if (pas > 0) corps.style.maxHeight = `${pas * 4 + lignes[0].offsetHeight}px`; };
+    requestAnimationFrame(ajuster); setTimeout(ajuster, 400);
     if (live) { const devant = i > 0 ? l[i - 1] : null; note.textContent = devant ? `Encore ${nombre(devant.valeur - live.valeur + 1)} pts pour dépasser ${capitaliser(devant.pseudo)}` : "Tu es en tête !";
       b.rang = i + 1; b.devant = devant; b.dispatchEvent(new Event("pret")); }
     else if (!Compte.email()) note.textContent = "Crée un compte pour apparaître dans le classement.";
@@ -1779,6 +1899,61 @@ async function ficheJoueur(uid) {
     h("div.ligne", { style: { gap: "10px", justifyContent: "center" } }, btns)), 420);
   o.classList.add("fiche-joueur"); o.montrer();
 }
+/* 10.0 : vraies notifications (Web Push), même appli fermée : demande d'ami, ami accepté, invitation, rappel du mot du jour.
+   L'appareil s'abonne (push/<uid>/abos) ; après une demande, une acceptation ou une invitation, l'expéditeur prévient le serveur
+   (NOTIFS_URL), qui vérifie l'événement dans la base avant d'envoyer. Préférences du compte : push/<uid>/prefs (communes au PC). */
+const PREFS_NOTIFS = { ami: true, accepte: true, invitation: true, rappel: true, heure: 19 };
+const Notifs = {
+  possible() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && window.isSecureContext; },
+  iosNavigateur() { return /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches; },
+  bloquees() { return "Notification" in window && Notification.permission === "denied"; },
+  id(e) { let x = 0; for (const c of e) x = (x * 31 + c.charCodeAt(0)) >>> 0; return "a" + x.toString(36) + e.length.toString(36); },
+  async abonnement() {
+    try { const r = await navigator.serviceWorker.getRegistration(); return r ? await r.pushManager.getSubscription() : null; } catch (e) { return null; }
+  },
+  async actives() { return this.possible() && Notification.permission === "granted" && !!(await this.abonnement()); },
+  async activer() {  // renvoie null (activées) ou un message d'erreur
+    try {
+      if (await Notification.requestPermission() !== "granted") return "Notifications refusées : autorise-les pour ce site dans les réglages du navigateur.";
+      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]);
+      if (!reg) return "Le jeu n'est pas encore installé sur cet appareil : recharge la page puis réessaie.";
+      const cle = (await (await fetchLimite(`${NOTIFS_URL}/cle`)).json()).cle;
+      const brut = atob(cle.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - cle.length % 4) % 4));
+      const abo = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(brut, c => c.charCodeAt(0)) });
+      const j = abo.toJSON();
+      if (!(await FB.ok("PUT", `push/${FB.uid}/abos/${this.id(j.endpoint)}`, { e: j.endpoint, k: j.keys.p256dh, a: j.keys.auth, t: SV }))) return PAS_DE_RESEAU;
+      this.publierJoue(); return null;
+    } catch (e) { return "Impossible d'activer les notifications sur cet appareil."; }
+  },
+  async desactiver() {
+    const a = await this.abonnement(); if (!a) return;
+    await FB.ok("DELETE", `push/${FB.uid}/abos/${this.id(a.endpoint)}`); try { await a.unsubscribe(); } catch (e) {}
+  },
+  async lirePrefs() { return Object.assign({}, PREFS_NOTIFS, Compte.email() ? await FB.get(`push/${FB.uid}/prefs`) || {} : {}); },
+  enregistrerPrefs(p) {
+    let fuseau = "Europe/Paris"; try { fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || fuseau; } catch (e) {}
+    return FB.ok("PUT", `push/${FB.uid}/prefs`, { ami: !!p.ami, accepte: !!p.accepte, invitation: !!p.invitation, rappel: !!p.rappel, heure: p.heure, fuseau: fuseau.slice(0, 60) });
+  },
+  // l'expéditeur prévient le serveur (sans attendre : le jeu continue même s'il ne répond pas)
+  async envoyer(type, cible, code) {
+    if (!Compte.email() || !cible) return;
+    try { const t = await FB.jeton(); if (t) fetch(`${NOTIFS_URL}/notifier`, { method: "POST", headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, body: JSON.stringify({ type, cible, code: code ? String(code) : undefined }) }).catch(() => {}); } catch (e) {}
+  },
+  publierJoue() {  // pas de rappel du mot du jour s'il est déjà joué aujourd'hui (sur n'importe quel appareil)
+    const c = lireConfig(); if (!Compte.email() || !FB.uid || !c.last_mdj) return;
+    FB.ok("PUT", `push/${FB.uid}/joue`, { date: c.last_mdj, serie: Math.max(0, Number(c.mdj_serie) || 0) });
+  },
+  // notification touchée : ouvre la bonne page (sauf en pleine partie, le bandeau suffit)
+  ouvrir(lien) {
+    const q = new URLSearchParams(String(lien || "").replace(/^.*\?/, "")), salon = q.get("salon"), page = q.get("ouvrir");
+    if (enJeu || !(salon || page)) return;
+    if (salon && /^[0-9A-Z]{3,10}$/.test(salon)) { if (Compte.email()) rejoindreInvitation(salon); }
+    else if (page === "amis") panneauProfil("amis");
+    else if (page === "mdj" && lireConfig().last_mdj !== aujourdhui()) solo("mdj");
+  },
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.smout === "ouvrir") Notifs.ouvrir(e.data.lien); });
+
 // 9.14 : notifications du profil = demandes d'amis + invitations à rejoindre une partie (sauf le salon où l'on est déjà)
 const invitationsRecues = () => Compte.email() ? Object.entries(Amis.invitations || {}).filter(([c]) => c !== M.lobby) : [];
 const notificationsAmis = () => Compte.email() ? Object.keys(Amis.demandes || {}).length + invitationsRecues().length : 0;
@@ -1855,7 +2030,7 @@ async function rejoindreSalon() {
   let vueMdp = null;
   mdp.addEventListener("keydown", e => e.key === "Enter" && verifierMdp());
   async function verifierMdp() { if (!(await rejoindre(codeCible, mdp.value.trim(), true))) erreurMdp.textContent = "Mot de passe incorrect"; }
-  ecran(h("div.entete", {}, icone("retour", multiAccueil, false, "Retour")),
+  ecran(h("div.entete", {}, boutonRetour(multiAccueil, "Multijoueur")),
     h("div.centre", {}, h("div", { style: { width: "min(748px, 94vw)" } },
       h("div.titre", { style: { fontSize: "min(46px, 10vw)", margin: "6px 0 20px" } }, "Rejoindre un salon"),
       h("div.ligne.rejoindre", { style: { marginTop: "0" } }, h("span.gras", {}, "Code du salon"), code,
@@ -1876,7 +2051,7 @@ async function rejoindreSalon() {
       if (age > DELAI_ABANDON_MS + 10000) { M.supprimerSalon(c); continue; }  // salon abandonné : n'importe quel joueur le supprime
       if (v.visible && v.status === "waiting" && v.version !== VERSION_JEU && age < 30000) autres++;
       if (v.visible && v.status === "waiting" && v.version === VERSION_JEU && age < 30000) {
-        liste.append(h("button.carte-salon", { onclick: () => tenterRejoindre(c) }, h("div", {}, h("div.t", {}, `Salon de ${capitaliser(v.hote || "ANONYME")}`), h("div.s", {}, `Code ${c}` + (v.prive ? "  ·  mot de passe" : ""))), h("div.d", {}, `${v.nb || 1}/4`)));
+        liste.append(h("button.carte-salon", { onclick: () => tenterRejoindre(c) }, h("div", {}, h("div.t", {}, salonDe(capitaliser(v.hote || "ANONYME"))), h("div.s", {}, `Code ${c}` + (v.prive ? "  ·  mot de passe" : ""))), h("div.d", {}, `${v.nb || 1}/4`)));
         n++;
       }
     }
@@ -1896,18 +2071,16 @@ async function rejoindreSalon() {
 }
 
 /* ---------- création */
-function creerSalon() {
+function creerSalon() {  // 10.0 : en liste, comme les Paramètres (visibilité en sélecteur, cadenas sur « Privé » ; mot de passe en interrupteur)
   let pub = true;
-  const cPub = choix("Public", "Visible dans la liste des salons", () => setVis(true), 306, "var(--succes)"), cPri = choix("Privé", "Seulement avec le code", () => setVis(false), 306, "var(--mal)", "cadenas");
-  const setVis = v => { pub = v; cPub.sel(v); cPri.sel(!v); };
-  const champ = h("input.champ.cache", { placeholder: "Mot de passe", style: { width: "100%", marginTop: "10px" } });
-  const caseMdp = caseACocher("Mot de passe", false, v => { champ.classList.toggle("cache", !v); if (v) champ.focus(); else champ.value = ""; });
-  ecran(h("div.entete", {}, icone("retour", multiAccueil, false, "Retour")), h("div.centre", {}, h("div", { style: { width: "min(700px, 94vw)" } },
-    h("div.titre", { style: { fontSize: "min(46px, 10vw)", margin: "14px 0 24px" } }, "Créer un salon"),
-    h("div.panneau", { style: { padding: "30px" } }, h("div.gras", { style: { fontSize: "18px", marginBottom: "12px" } }, "Visibilité"),
-      h("div.ligne", { style: { gap: "12px", flexWrap: "wrap" } }, cPub, cPri), h("div", { style: { height: "26px" } }), caseMdp, champ,
-      h("div", { style: { marginTop: "24px" } }, bouton("Créer le salon", valider, { grand: true, largeur: 632 }))))));
-  setVis(true);
+  const vis = segments(["Public", "Privé"], "Public", v => { pub = v === "Public"; });
+  vis.classList.add("rg-seg-texte"); vis.querySelectorAll("button")[1].insertAdjacentHTML("afterbegin", svg("cadenas", 16));
+  const champ = h("input.champ", { placeholder: "Mot de passe", style: { width: "100%" } });
+  const ligneMdp = h("div.rg-l.cache", {}, champ);
+  const caseMdp = interrupteur(false, v => { ligneMdp.classList.toggle("cache", !v); if (v) champ.focus(); else champ.value = ""; });
+  ecran(h("div.entete", {}, boutonRetour(multiAccueil, "Multijoueur")), h("div.rg.page-creer", {}, h("div.rg-titre", {}, "Créer un salon"),
+    h("div.rg-gt", {}, "Salon"), h("div.rg-carte", {}, ligneReglage("oeil", "Visibilité", vis), ligneReglage("cadenas", "Mot de passe", caseMdp), ligneMdp),
+    h("div", { style: { height: "22px" } }), (b => { b.style.width = "100%"; return b; })(bouton("Créer le salon", valider, { grand: true, largeur: 9999 }))));
   async function valider() {
     Object.assign(M.reglages, { password: caseMdp.valeur ? champ.value.trim() : "", visible: pub, game_mode: "CLASSIQUE", rounds: 3, essais: 8, min: 6, max: 7, timer: 180 });
     if (!(await FB.jeton())) return informer("Connexion au serveur impossible.", "Pas de connexion");
@@ -1956,7 +2129,7 @@ function salon() {
   const zoneHote = h("div", {}, h("div.caps.section", {}, "Mode de jeu"), gm, regle);
   const zoneReglages = h("div", {}, h("div.caps.section", {}, "Réglages de la partie"), h("div.grille-reglages", {}, cRounds, sTemps, sEssais, cLettres), h("div", { style: { marginTop: "10px" } }, cCache), noteChoix);
   const noteInvite = h("div.t2", { style: { fontSize: "14px", marginTop: "14px" } }, "L'hôte choisit le mode et les réglages.");
-  const panneauPartie = h("div.panneau.salon-partie", { style: { flex: 1, minWidth: "min(300px, 100%)", padding: "22px" } }, bandeau, zoneHote, zoneReglages, noteInvite, h("div", { style: { marginTop: "18px" } }, lancer));
+  const panneauPartie = h("div.panneau.salon-partie", { style: { flex: 1, minWidth: "min(300px, 100%)", padding: "22px" } }, bandeau, zoneHote, zoneReglages, noteInvite, h("div.barre-lancer", { style: { marginTop: "18px" } }, lancer));  // 10.0 : sur téléphone, « Lancer » reste en bas de l'écran
   ecran(barre, h("div", { style: { padding: "18px 4vw 30px" } },
     h("div.ligne.salon-tete", {}, h("div", { style: { minWidth: "0" } }, titre, statut), h("div.ligne", { style: { marginLeft: "auto", gap: "12px", flexWrap: "wrap", justifyContent: "flex-end" } }, btnInviter, boite)),
     h("div.ligne", { style: { marginTop: "20px", gap: "20px", alignItems: "flex-start", flexWrap: "wrap" } },
@@ -1991,13 +2164,13 @@ function salon() {
   }
   [cLettres, cRounds, sEssais, sTemps].forEach(w => { const s0 = w.set; w.set = (...a) => { s0(...a); majModes(); }; });  // le bandeau suit les réglages
   // action (9.1) : [texte, fonction] → « Passer spectateur » sur sa propre ligne, « Prendre la place » sur une place libre (spectateur)
-  function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, couleur) {  // donner : « Donner l'hôte » (affiché pour l'hôte sur la ligne des autres joueurs)
+  function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, couleur, libres) {  // donner : « Donner l'hôte » (affiché pour l'hôte sur la ligne des autres joueurs)
     // 9.16 : couleur du thème du joueur (sa couleur principale publiée en entrant), autour de son nom et sur son avatar
     const cj = nom && /^#[0-9a-fA-F]{6}$/.test(couleur || "") ? couleur : couleurAvatar(i);
     slot.className = "joueur" + (nom ? " plein" : ""); slot.innerHTML = ""; slot.style.setProperty("--jc", cj); slot.style.boxShadow = nom ? `inset 0 0 0 2px ${cj}` : "";
     const avatar = (n, t, k) => { const e = window.avatar(n, t, k); e.style.background = cj; e.style.color = contraste(cj); return e; };
     const lienAction = action ? h("button.lien.action-place", { style: { color: "var(--mal-t)", fontWeight: 600, fontSize: "14px", marginLeft: "auto" }, onclick: action[1] }, action[0]) : null;
-    if (!nom) { slot.append(h("div.avatar", { style: { width: "36px", height: "36px", background: "var(--vide)" } }), h("span.n", { style: { color: "var(--texte-absent-t)" } }, "Place libre"), lienAction || ""); return; }
+    if (!nom) { slot.className = "joueur libre"; slot.append(h("span.n", { style: { color: "var(--texte-absent-t)" } }, libres > 1 ? `+ ${libres} places libres` : "+ 1 place libre"), lienAction || ""); return; }  // 10.0 : une seule ligne pour les places libres
     if (lienAction && !hote && !donner && !deco) { slot.append(avatar(nom, 36, i), h("span.n", {}, capitaliser(nom) + (moi ? " (vous)" : "")), lienAction); return; }
     slot.append(...[avatar(nom, 36, i), h("span.n", {}, capitaliser(nom) + (moi ? " (vous)" : "")),
       donner ? h("button.lien.r.donner-hote", { style: { color: "var(--mal-t)", fontWeight: 600, fontSize: "14px" }, onclick: donner }, "Donner l'hôte") :
@@ -2022,7 +2195,7 @@ function salon() {
         if (!actifsL.includes(hid)) { hid = successeur(p, null, actifsL); if (hid === FB.uid) FB.patch(`lobbies/${M.lobby}/settings`, { host_id: hid }); }  // hôte parti ou inactif : relais
         M.estHote = s.host_id === FB.uid; M.nbJoueurs = Object.keys(p).length; M.statut = d.status || "waiting";
         const hn = (p[hid] || {}).name;
-        titre.textContent = hn ? `Salon de ${capitaliser(hn)}` : "Salon";
+        titre.textContent = hn ? salonDe(capitaliser(hn)) : "Salon";
         btnInviter.classList.toggle("cache", M.spectateur);
         barre.droite.textContent = M.spectateur ? "Tu es spectateur" : M.estHote ? "Vous êtes l'hôte" : "L'hôte règle la partie";
         if (!M.estHote) {  // l'hôte garde ses propres réglages (la base peut avoir un temps de retard)
@@ -2034,11 +2207,12 @@ function salon() {
         const pids = Object.keys(p), n = pids.length;
         const sp = Object.entries(d.spectateurs || {}).filter(([, v]) => !serverNow || serverNow - ((v || {}).last_seen || 0) <= 25000).length;
         nbSpect.textContent = `👁  ${sp} spectateur${sp > 1 ? "s" : ""}`; nbSpect.classList.toggle("cache", !sp);
-        let libreVu = false;
+        let libreVu = false; const nLibres = slots.length - pids.length;
         slots.forEach((sl, i) => { const pid = pids[i]; if (pid) dessinerJoueur(sl, i, p[pid].name, pid === hid, serverNow > 0 && (serverNow - (p[pid].last_seen || 0)) / 1000 > 12, pid === FB.uid,
           M.estHote && pid !== FB.uid && pid !== hid ? () => donnerHote(pid, p[pid].name) : null, pid === FB.uid && !M.estHote ? ["Passer spectateur", passerSpectateur] : null,
           (p[pid].theme || {}).c || (pid === FB.uid ? P.accent : null));
-          else { dessinerJoueur(sl, i, null, false, false, false, null, M.spectateur && !libreVu ? ["Prendre la place", prendrePlace] : null); libreVu = true; } });
+          else if (libreVu) { sl.className = "joueur cache"; sl.innerHTML = ""; }
+          else { dessinerJoueur(sl, i, null, false, false, false, null, M.spectateur ? ["Prendre la place", prendrePlace] : null, null, nLibres); libreVu = true; } });
         statut.textContent = `En attente des joueurs · ${n} sur ${MAX_JOUEURS}` + (M.reglages.visible ? "" : "  ·  salon privé");
         [cRounds, sEssais, cLettres, sTemps].forEach(w => w.activer(M.estHote)); Object.values(cartes).forEach(c => c.disabled = !M.estHote);
         zoneHote.classList.toggle("cache", !M.estHote); noteInvite.classList.toggle("cache", M.estHote); bandeau.classList.toggle("cache", M.estHote);
@@ -2195,7 +2369,7 @@ async function partie() {
     h("div.t2", { style: { fontSize: "12px", marginTop: "auto" } }, "Le jeu continue : tu peux jouer pendant que ce panneau est ouvert."));
   let tInviter = null;  // 9.2 : inviter des amis pendant la partie (ils entrent en spectateurs) ; panneau créé au 1er clic, après ecran()
   const barreDroite = spect ? h("div", { style: { width: "40px" } }) : h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("amis", () => (tInviter = tInviter || panneauInviter()).ouvrir(), false, "Inviter des amis"), cloche);
-  ecran(h("div.entete", {}, h("div.ligne.gauche", {}, (e => { e.dataset.dialogue = "1"; return e; })(icone("retour", quitterJeu, false, "Quitter")), btnSalon), info, barreDroite),
+  ecran(h("div.entete", {}, h("div.ligne.gauche", {}, (e => { e.dataset.dialogue = "1"; return e; })(boutonRetour(quitterJeu, "Quitter", "Quitter")), btnSalon), info, barreDroite),
     spect ? h("div.centre.vue-spect", {}, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, sCode), h("div.bandeau-spect", {}, "👁  Spectateur · tu regardes la partie"), advZone) :
     large ? h("div.ligne", { style: { alignItems: "flex-start", flexWrap: "wrap", justifyContent: "center" } },
       h("div.centre", { style: { flex: 1, minWidth: "320px" } }, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, sS, sCode), zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "8px 0 4px" } }, msg, lienDef), suivant, h("div", { style: { margin: "4px 0 16px" } }, kb)),
@@ -2784,6 +2958,8 @@ async function partie() {
 }
 
 /* ---------- résultats */
+// 10.0 : « Salon d'Alice », « Salon de Bob » (élision devant une voyelle ou un h, comme salon_de de design.py)
+const salonDe = nom => (/^[aeiouyhàâäéèêëîïôöùûü]/i.test(nom) ? "Salon d'" : "Salon de ") + nom;
 async function resultats() {
   const gen = ++M.gen;
   const d = await M.lireSalon();
@@ -2904,6 +3080,7 @@ chargerTheme();
   accueil();
   Compte.demarrer();  // compte : relit l'avancement plus récent enregistré depuis un autre appareil
   Amis.demarrer();  // 9.2 : amis (comptes seulement) : signe de vie, demandes, invitations
-  if (/[?&]maj=/.test(location.search)) history.replaceState(null, "", location.pathname);  // adresse propre après une mise à jour
+  if (/[?&](ouvrir|salon)=/.test(location.search)) { const l = location.search; setTimeout(() => Notifs.ouvrir(l), 600); }  // 10.0 : ouvert depuis une notification
+  if (/[?&](maj|ouvrir|salon)=/.test(location.search)) history.replaceState(null, "", location.pathname);  // adresse propre après une mise à jour
   MiseAJour.verifier();  // 9.5 : version obsolète → proposer de charger la nouvelle
 }

@@ -7,13 +7,14 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
 const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {};
 (async () => {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
-  const err = [], t0 = Date.now();
+  const err = [], notifs = [], t0 = Date.now();
   async function joueur(nom) {
     const p = await (await b.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 860 });
     p.on("pageerror", e => err.push(nom + ": " + e.message)); p.on("dialog", d => { err.push(nom + ": fenêtre native"); d.accept(); });
     await p.setRequestInterception(true);
     p.on("request", async r => { const u = r.url(); let c = null;
       if (u.includes("firebasedatabase.app")) c = BASE + "/" + u.split(".app/")[1]; else if (u.includes("securetoken")) c = BASE + "/token"; else if (u.includes("identitytoolkit")) c = BASE + "/signup?op=" + u.split("accounts:")[1].split("?")[0];
+      if (u.includes("workers.dev")) { if (r.method() === "POST") notifs.push(nom + ":" + JSON.parse(r.postData() || "{}").type); return r.respond({ status: r.method() === "OPTIONS" ? 204 : 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, contentType: "application/json", body: '{"envoye":0}' }); }  // 10.0 : serveur de notifications simulé
       if (!c) return r.continue();
       if (r.method() === "OPTIONS") return r.respond({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Allow-Headers": "*" } });
       const x = await fetch(c, { method: r.method(), body: r.postData(), headers: { "Content-Type": r.headers()["content-type"] || "application/json" } });
@@ -46,7 +47,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("liste : Bob et Chloe « En ligne »", await attendre(A, () => [...document.querySelectorAll(".ti-ami")].filter(x => /En ligne/.test(x.textContent)).length === 2, 12000));
   // A crée un salon protégé et invite B
   await ev(A, () => multiAccueil()); await sleep(400); await ev(A, () => document.querySelector("button.a-creer").click()); await sleep(400);
-  await ev(A, () => { [...document.querySelectorAll(".case")].find(x => x.textContent.includes("Mot de passe")).click(); document.querySelector("input[placeholder='Mot de passe']").value = "chat"; [...document.querySelectorAll("button")].find(x => x.textContent === "Créer le salon").click(); }); await sleep(1500);
+  await ev(A, () => { [...document.querySelectorAll(".rg-l")].find(x => x.textContent.includes("Mot de passe")).querySelector(".rg-sw").click(); document.querySelector("input[placeholder='Mot de passe']").value = "chat"; [...document.querySelectorAll("button")].find(x => x.textContent === "Créer le salon").click(); }); await sleep(1500);
   const code = await ev(A, () => M.lobby);
   await ev(A, () => Amis.tic());
   ok("salon : bouton « Inviter des amis »", await ev(A, () => !!document.querySelector(".btn-inviter-amis:not(.cache)")));
@@ -73,6 +74,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(C, () => { const i = document.querySelector(".voile:not(.cache) input"); if (i) { i.value = "chat"; document.querySelector(".voile:not(.cache) .dlg-oui").click(); } });
   ok("partie en cours : l'invitée entre directement en spectatrice", await attendre(C, () => M.spectateur && !!document.querySelector(".vue-spect"), 12000));
   ok("pas de bandeau en pleine partie", !(await ev(A, () => !!document.querySelector(".bandeau-inv"))));
+  ok("10.0 : le serveur de notifications est prévenu (demande d'ami, ami accepté, invitation)", ["ami", "accepte", "invitation"].every(t => notifs.some(x => x.endsWith(":" + t))), notifs.join(","));
   ok("aucune fenêtre native ni erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);
 })().catch(e => { console.log("EXCEPTION", e); process.exit(1); });
