@@ -1,0 +1,33 @@
+# Reconstitue le classement hebdomadaire du mot du jour (semaine archivée + semaine en cours) depuis l'historique des comptes, à la demande.
+# Simulation par défaut. Clé du compte de service : secret FIREBASE_SA.
+name: Archiver les semaines du mot du jour
+on:
+  workflow_dispatch:
+    inputs:
+      archive:
+        description: Lundi de la semaine à archiver (AAAA-MM-JJ)
+        required: true
+      courante:
+        description: Lundi de la semaine en cours (AAAA-MM-JJ)
+        required: true
+      appliquer:
+        description: "true pour écrire, sinon simulation"
+        required: true
+        default: "false"
+jobs:
+  archiver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install google-auth requests
+      - name: Archiver
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          ARCHIVE: ${{ github.event.inputs.archive }}
+          COURANTE: ${{ github.event.inputs.courante }}
+          APPLIQUER: ${{ github.event.inputs.appliquer }}
+        run: |
+          if [ "$APPLIQUER" = "true" ]; then python outils/archiver_semaines.py "$ARCHIVE" "$COURANTE" --appliquer; else python outils/archiver_semaines.py "$ARCHIVE" "$COURANTE"; fi
