@@ -42,7 +42,7 @@ const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://1
         .mq-evo { display: block; font-size: 10px; font-weight: 700; line-height: 1; margin-top: 2px; } .mq-evo.haut { color: var(--succes); } .mq-evo.bas { color: var(--danger); } .mq-evo.egal, .mq-evo.neuf { color: var(--texte2); }
         .mq-coupe { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 9px; background: color-mix(in srgb, var(--mal) 18%, transparent); color: var(--mal-t); margin-left: 4px; }
         .mq-bloc { margin: 0 0 10px; padding: 8px 10px; border-radius: 12px; background: var(--tuile); font-size: 12px; } .mq-bloc b { color: var(--texte); } .mq-pod { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; color: var(--texte2); }
-        .mq-titre { font-size: 12px; color: var(--texte2); margin: -2px 0 6px; } @media (max-width: 760px) { .cl-ct { width: 40px; } }`;
+        .mq-s1 { width: 30px; text-align: center; flex: none; font-size: 11px; color: var(--texte2); font-weight: 600; } .mq-titre { font-size: 12px; color: var(--texte2); margin: -2px 0 6px; } @media (max-width: 760px) { .cl-ct { width: 40px; } }`;
       document.head.append(css);
       const c = document.querySelector(".classement-mdj"); c.querySelector(".tt").childNodes.forEach(n => { if (n.nodeType === 3) n.textContent = ""; });
       const tt = c.querySelector(".tt"); tt.append("Classement de la semaine"); const s = tt.querySelector(".s"); if (s) s.textContent = "1 – 7 déc.";
@@ -58,6 +58,15 @@ const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://1
         if (option === 2) { const det = l.querySelector(".det"); det.textContent = det.textContent + " · S-1 : " + (prec === null ? "–" : ordinal(prec)); }
         if (option !== 0 && d[5] > 0 && !tel) { const n = l.querySelector(".n"); const e = document.createElement("span"); e.className = "mq-coupe"; e.textContent = "🏆 " + d[5]; n.append(e); }
       });
+      if (option === 4 || option === 5) {
+        const b = document.createElement("div"); b.className = "mq-bloc";
+        b.innerHTML = `<b>Semaine dernière</b> · 24 – 30 nov.<div class="mq-pod"><span>🥇 Yann</span><span>🥈 Zebulon</span><span>🥉 Eva</span></div><div class="mq-pod" style="color:var(--texte)">Toi : <b>8e</b> la semaine dernière <span style="color:var(--texte2)">→</span> <b>5e</b> cette semaine <b style="color:var(--succes)">▲ 3 places</b></div>`;
+        c.querySelector(".cl-corps").before(b);
+      }
+      if (option === 5) {
+        const te = c.querySelector(".cl-tete"); const sp = document.createElement("span"); sp.className = "mq-s1"; sp.textContent = "S-1"; te.querySelector(".n").after(sp);
+        lignes.forEach((l, i) => { const d = D[i % D.length]; const x = document.createElement("span"); x.className = "mq-s1"; x.textContent = d[4] === null ? "–" : ordinal(d[4]); l.querySelector(".nm").after(x); });
+      }
       if (option === 3) {
         const b = document.createElement("div"); b.className = "mq-bloc";
         b.innerHTML = `<b>Semaine dernière</b> · 24 – 30 nov.<div class="mq-pod"><span>🥇 Yann</span><span>🥈 Zebulon</span><span>🥉 Eva</span></div><div class="mq-pod">Ta place : <b>8e</b> sur 14</div>`;
@@ -79,8 +88,7 @@ const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://1
     await sleep(300);
   };
   for (const [p, tag] of [[A, "pc"], [T, "tel"]]) {
-    for (const option of [0, 1, 2, 3]) { await maquette(p, option, tag === "tel"); await p.screenshot({ path: `${OUT}/hebdo_opt${option}_${tag}.png`, fullPage: true }); }
-    await fiche(p); await p.screenshot({ path: `${OUT}/hebdo_fiche_${tag}.png`, fullPage: true });
+    for (const option of [4, 5]) { await maquette(p, option, tag === "tel"); await p.screenshot({ path: `${OUT}/hebdo_opt${option}_${tag}.png`, fullPage: true }); }
   }
   await b.close();
 })().catch(e => { console.log("EXCEPTION", e); process.exit(1); });
