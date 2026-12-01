@@ -442,8 +442,8 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .cl-prec { margin: 2px 0 8px; padding: 8px 10px; border-radius: 12px; background: var(--tuile); font-size: 12px; color: var(--texte); } .cl-prec-t { margin-bottom: 3px; }
 .cl-prec-p { display: flex; gap: 12px; flex-wrap: wrap; color: var(--texte2); font-weight: 600; } .cl-prec-m { margin-top: 3px; }
 .coupe { display: inline-flex; align-items: center; font-family: var(--f-chiffres); font-weight: 700; font-size: 11px; padding: 0 6px; border-radius: 9px; background: color-mix(in srgb, var(--mal) 18%, transparent); color: var(--mal-t); margin-left: 4px; }
-.coupe-r { display: none; }
-@media (max-width: 760px) { .coupe { display: none; } .classement-mdj .cl-l .r { flex-direction: column; justify-content: center; line-height: 1.05; } .coupe-r { display: block; font-size: 9px; font-weight: 700; color: var(--mal-t); margin-top: 1px; } }  /* 9.26 : téléphone : la pastille 🏆 passe sous le rang (le pseudo est trop serré) */
+.classement-mdj .cl-l .n { display: flex; align-items: center; min-width: 0; } .classement-mdj .cl-l .pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .classement-mdj .cl-l .n .flamme, .classement-mdj .cl-l .n .coupe { flex: none; }  /* 9.26 : le pseudo seul se raccourcit, les pastilles restent */
+.dc { display: none; }
 .cl-ct { width: 74px; text-align: right; flex: none; } .p-temps { background: color-mix(in srgb, var(--texte) 10%, transparent); color: var(--texte); }
 .cl-c1 { width: 62px; text-align: right; flex: none; } .cl-cm { width: 70px; text-align: right; flex: none; } .cl-c2 { width: 84px; text-align: right; flex: none; }
 .puce { display: inline-block; font-family: var(--f-chiffres); font-weight: 700; font-size: 13px; border-radius: 999px; padding: 3px 9px; text-align: center; white-space: nowrap; }
@@ -521,3 +521,10 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .bulle-pseudo.ok { background: var(--succes); color: #0b1a10; } .bulle-pseudo.ok::after { border-bottom-color: var(--succes); }
 .bulle-pseudo.cache { display: none; }
 .btn-deconnexion { width: 40px; height: 40px; flex: none; border: 1.5px solid color-mix(in srgb, var(--danger) 50%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+@media (max-width: 760px) {  /* 9.26 : téléphone : pastilles et colonnes calibrées pour que rien ne soit coupé */
+  .dl { display: none; } .dc { display: inline; }
+  .classement-mdj .cl-l { gap: 6px; padding: 0 2px; } .classement-mdj .cl-tete { gap: 6px; padding: 0 2px 4px; }
+  .classement-mdj .cl-l .avatar { width: 22px !important; height: 22px !important; font-size: 10px; }
+  .classement-mdj .flamme { font-size: 10px; padding: 0 4px; margin-left: 3px; } .classement-mdj .coupe { font-size: 9px; padding: 0 3px; margin-left: 2px; }
+  .classement-mdj .cl-sp { width: 40px; } .classement-mdj .cl-tr { width: 30px; } .classement-mdj .cl-cm { width: 40px; } .classement-mdj .cl-ct { width: 38px; }
+}
