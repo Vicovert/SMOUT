@@ -11,7 +11,7 @@ def _appel_tk_sur(self, *args):
     return _appel_tk(self, *args)
 tk.CallWrapper.__call__ = _appel_tk_sur
 
-VERSION_APP = "9.24"
+VERSION_APP = "9.25"
 URL_WEB = "https://vicovert.github.io/SMOUT/"
 
 def mot_graine(liste_triee, graine, index=0):
@@ -785,9 +785,9 @@ class Clavier(tk.Frame):
 
 class Stat(tk.Frame):
     """Bloc statistique : petite étiquette en capitales + grande valeur."""
-    def __init__(self, parent, titre, valeur="", couleur=None, taille=44):
+    def __init__(self, parent, titre, valeur="", couleur=None, taille=44, wrap=None, ecart=0):
         super().__init__(parent, bg=fond_parent(parent))
-        etiquette(self, espacer(titre), "texte", 13, P["texte2"], True).pack()
+        etiquette(self, espacer(titre), "texte", 13, P["texte2"], True, **({"wraplength": wrap, "justify": "center"} if wrap else {})).pack(pady=(0, ecart))  # ecart : espace sous l'intitulé ; wrap : intitulé long sur plusieurs lignes (9.25)
         self.f = tk.Frame(self, bg=fond_parent(parent)); self.f.pack()
         self.lbl = etiquette(self.f, valeur, "chiffres", taille, couleur or P["texte"]); self.lbl.pack(side="left")
         self.suffixe = etiquette(self.f, "", "chiffres", taille * 0.55, P["texte2"]); self.suffixe.pack(side="left", anchor="s", pady=(0, taille * 0.12))
@@ -1185,6 +1185,40 @@ def lire_stats():
     st.setdefault("historique", [])
     return st
 
+# 9.25 : classement HEBDOMADAIRE du mot du jour, remis à zéro chaque lundi (heure locale, comme le mot du jour).
+# stats.mdj_sem = {sem (lundi, AAAA-MM-JJ), parties, mots, essais_total (raté = 8), temps_total, temps_nb} ; identique à lundiDe, synchroSemaine… du site
+def lundi_de(d=None):
+    d = d or datetime.date.today()
+    return (d - datetime.timedelta(days=d.weekday())).isoformat()
+
+def lundi_precedent(sem):
+    return (datetime.date.fromisoformat(sem) - datetime.timedelta(days=7)).isoformat()
+
+MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+def texte_semaine(sem):
+    """« 1 – 7 déc. » ou « 24 nov. – 30 nov. » (à cheval sur deux mois)."""
+    a = datetime.date.fromisoformat(sem); b = a + datetime.timedelta(days=6)
+    if a.month == b.month: return f"{a.day} – {b.day} {MOIS_COURTS[b.month - 1]}"
+    return f"{a.day} {MOIS_COURTS[a.month - 1]} – {b.day} {MOIS_COURTS[b.month - 1]}"
+
+def synchro_semaine(st):
+    """Remet la semaine à zéro si on a changé de semaine ; la 1re fois, elle reprend les mots du jour de la semaine déjà dans l'historique (le temps n'y est pas). True si modifiée."""
+    sem = lundi_de()
+    if (st.get("mdj_sem") or {}).get("sem") == sem: return False
+    w = {"sem": sem, "parties": 0, "mots": 0, "essais_total": 0, "temps_total": 0, "temps_nb": 0}; vus = set()
+    for x in reversed(st.get("historique") or []):
+        if x.get("g") == "mdj" and (x.get("d") or "") >= sem and x.get("d") not in vus:
+            vus.add(x.get("d")); w["parties"] += 1
+            if x.get("v"): w["mots"] += 1; w["essais_total"] += int(x.get("e") or 8)
+            else: w["essais_total"] += 8
+    st["mdj_sem"] = w; return True
+
+def moyenne_semaine(w):
+    return max(1, min(8, int(w["essais_total"] / w["parties"] * 100 + 0.5) / 100)) if w and w.get("parties") else None
+
+def temps_moyen_semaine(w):
+    return min(86400, int(w["temps_total"] / w["temps_nb"] + 0.5)) if w and w.get("temps_nb") and w.get("temps_total") else None
+
 def reparer_doublons_mdj():
     """9.21 : réparation des mots du jour comptés deux fois le même jour (bug d'avant la 9.17 : partie jouée avant la connexion au compte, puis rejouée).
     On garde la 1re partie du jour, on retire les suivantes des statistiques et on recalcule les séries. Sans effet s'il n'y a pas de doublon
@@ -1230,6 +1264,11 @@ def enregistrer_partie(genre, victoire, essais=0, score=0, mot="", detail="", te
         s["meilleur_score"] = max(s["meilleur_score"], int(score))
     else: s["serie"] = 0
     s["meilleure_serie"] = max(s["meilleure_serie"], s["serie"])
+    if genre == "mdj":  # 9.25 : classement de la semaine
+        synchro_semaine(st); w = st["mdj_sem"]; w["parties"] += 1; w["essais_total"] += (int(essais) or 8) if victoire else 8
+        if victoire:
+            w["mots"] += 1
+            if temps > 0: w["temps_total"] += int(temps); w["temps_nb"] += 1
     st["historique"] = ([{"d": datetime.date.today().isoformat(), "g": genre, "m": mot, "v": bool(victoire), "e": essais, "s": int(score), "x": detail}] + st["historique"])[:30]
     maj_config(stats=st); return st
 

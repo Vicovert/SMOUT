@@ -21,14 +21,23 @@ def req(m, chemin, uid, corps=None):
     except urllib.error.HTTPError as e: return e.code
 def db(): return json.loads(urllib.request.urlopen(B + "/__admin.json").read() or b"null") or {}
 def inscrire(): return json.loads(urllib.request.urlopen(urllib.request.Request(B + "/signup", method="POST", data=b"{}")).read())["localId"]
-uz = inscrire()
+uz = inscrire(); SEM = design.lundi_de(); SEMP = design.lundi_precedent(SEM)
+req("PUT", f"v7/classements/hebdo/{SEM}/{uz}", uz, {"pseudo": "ZEBULON", "mots": 6, "moyenne": 4, "temps": 90, "actuelle": 3, "maj": SV})
+req("PUT", f"v7/classements/hebdo/{SEMP}/{uz}", uz, {"pseudo": "ZEBULON", "mots": 7, "moyenne": 3, "actuelle": 3, "maj": SV})
 req("PUT", f"v7/classements/marathon/{uz}", uz, {"pseudo": "ZEBULON", "record": 58, "score": 58000, "maj": SV}); req("PUT", f"v7/classements/mdj/{uz}", uz, {"pseudo": "ZEBULON", "meilleure": 40, "trouves": 55, "maj": SV})
 req("PUT", f"v7/profils/{uz}", uz, {"pseudo": "ZEBULON", "code": "", "vu": SV, "salon": "", "cree": 1790000000000})
-design.maj_config(pseudo="ZOE", stats={"mdj": {"parties": 9, "victoires": 9, "repartition": {}, "serie": 0, "meilleure_serie": 6, "meilleur_score": 0, "temps_total": 918, "temps_nb": 9}, "marathon": {"parties": 2, "record": 11, "record_score": 0, "mots": 20, "meilleur_points": 11000}})
+design.maj_config(pseudo="ZOE", stats={"mdj": {"parties": 9, "victoires": 9, "repartition": {}, "serie": 0, "meilleure_serie": 6, "meilleur_score": 0, "temps_total": 918, "temps_nb": 9}, "mdj_sem": {"sem": design.lundi_de(), "parties": 5, "mots": 4, "essais_total": 18, "temps_total": 408, "temps_nb": 4}, "marathon": {"parties": 2, "record": 11, "record_score": 0, "mots": 20, "meilleur_points": 11000}})
 ok("compte créé", compte.creer(f"zoe{int(time.time())}@test.fr", "secret1") is None)
 classements.pousser(); moi = compte.auth().uid; d = db()["v7"]["classements"]
 ok("envoyé à la base (mot du jour 6, 9 trouvés, marathon 11)", d["mdj"][moi]["meilleure"] == 6 and d["mdj"][moi].get("trouves") == 9 and d["marathon"][moi]["record"] == 11 and d["marathon"][moi].get("score") == 11000)
 ok("9.24 : temps moyen envoyé à la base (102 s) et relu", d["mdj"][moi].get("temps") == 102 and next(e for e in classements.lire("mdj") if e["uid"] == moi)["temps"] == 102 and classements.texte_temps(102) == "1:42" and classements.texte_temps(None) == "–")
+h = db()["v7"]["classements"]["hebdo"][SEM][moi]
+ok("9.25 : ma ligne de la semaine envoyée (4 mots, moyenne 3,6, temps 102 s)", h["mots"] == 4 and h["moyenne"] == 3.6 and h["temps"] == 102, h)
+lh = classements.lire_hebdo(SEM)
+ok("9.25 : classement de la semaine trié (Zebulon 6 mots devant Zoé 4)", [e["pseudo"] for e in lh][:2] == ["ZEBULON", "ZOE"], [e["pseudo"] for e in lh])
+sp = classements.semaine_precedente()
+ok("9.25 : semaine dernière : Zebulon 1er ; le podium est enregistré une seule fois", sp and sp["liste"][0]["pseudo"] == "ZEBULON" and db()["v7"]["podiums"][SEMP]["p1"]["pseudo"] == "ZEBULON", sp)
+ok("9.25 : Zebulon a 1 première place", classements.premieres().get(uz) == 1, classements.premieres())
 l = classements.lire("marathon")
 ok("lecture triée", [e["valeur"] for e in l] == sorted([e["valeur"] for e in l], reverse=True) and l[0]["valeur"] >= 58)
 app = Mn.MenuPrincipal()
@@ -61,4 +70,12 @@ f = classements.fiche_joueur(app, uz); pump(0.5)
 def tous(w): return [w] + [x for c in w.winfo_children() for x in tous(c)]
 txt = " ".join(w.cget("text") for w in tous(f.interieur) if isinstance(w, tk.Label))  # (9.12 : le pseudo est dans une ligne avec la pastille 🔥)
 ok("fiche joueur : pseudo et ancienneté", "Zebulon" in txt and "Joueur depuis" in txt, txt)
+import re as _re; sans = _re.sub(r"[\s\u200a]", "", txt.upper())  # les intitulés sont espacés (fines espaces)
+ok("9.25 : fiche : « Total de mots du jour trouvés », « Premières places 🏆 1 », plus de « Moyenne »", "TOTALDEMOTSDUJOURTROUVÉS" in sans and "PREMIÈRESPLACES" in sans and "🏆1" in sans and "MOYENNE" not in sans, (sans[-120:], "TOTALDEMOTSDUJOURTROUVÉS" in sans, "PREMIÈRESPLACES" in sans, "🏆1" in sans))
+f.destroy() if hasattr(f, "destroy") else None
+app.creer_menu_accueil(); pump(0.5); page = app.container.winfo_children()[0]
+ok("9.25 : accueil : bloc « Semaine dernière » (podium, « Toi ») avant les intitulés de colonnes", attendre(lambda: pan(page) and pan(page)[0].fait.is_set() and getattr(pan(page)[0], "prec", None) and len(pan(page)[0].zone_prec.winfo_children()) > 0), "")
+tp = " ".join(w.cget("text") for w in tous(pan(page)[0].zone_prec) if isinstance(w, tk.Label))
+ok("9.25 : colonne « Sem. dernière » : Zebulon 1er la semaine dernière", getattr(pan(page)[0], "prec_de", {}).get(uz) == 1, getattr(pan(page)[0], "prec_de", None))
+ok("9.25 : le bloc montre le podium, sans date", "Semaine dernière" in tp and "Zebulon" in tp and not any(c.isdigit() for c in tp.replace("Toi", "")), tp)
 print(f"{sum(res)}/{len(res)} conformes"); app.destroy()
