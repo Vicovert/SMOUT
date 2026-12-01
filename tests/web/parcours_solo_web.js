@@ -33,21 +33,24 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const stats = p => ev(p, () => { const s = lireStats(); return { parties: s.mdj.parties, vic: s.mdj.victoires, hist: s.historique.filter(x => x.g === "mdj").length, last: lireConfig().last_mdj === aujourdhui() }; });
   const classement = async uid => ((await db()).v7.classements?.mdj || {})[uid];
 
-  // --- 1. appareil A, déconnecté : mot du jour gagné du premier coup
+  // --- 1. appareil A, déconnecté : le mot du jour demande un compte (10.1) ; A crée son compte puis le gagne du premier coup
   const A = await joueur("ALICE");
   const mot = await motDuJour(A);
+  await ev(A, () => { solo("mdj"); }); await sleep(600);
+  ok("A déconnecté : le mot du jour demande un compte (pas de grille)", await ev(A, () => /se joue avec un compte/.test(document.querySelector(".voile:not(.cache)")?.textContent || "") && !document.querySelector(".grille")));
+  await ev(A, () => { document.querySelectorAll(".voile:not(.cache) button").forEach(b => { if (b.textContent === "Annuler") b.click(); }); accueil(); });
+  await ev(A, async m => { await Compte.creer(m, "secret1"); }, mel); await sleep(1500);
   await ev(A, () => { solo("mdj"); }); await attendre(A, () => !!document.querySelector(".clavier"), 10000); await sleep(400);
   await taper(A, mot.slice(1));
-  ok("A déconnecté : mot du jour gagné", await attendre(A, () => /Bravo/.test(document.body.innerText), 6000));
+  ok("A connecté : mot du jour gagné", await attendre(A, () => /Bravo/.test(document.body.innerText), 6000));
   let s = await stats(A);
   ok("A : une seule partie comptée", s.parties === 1 && s.vic === 1 && s.hist === 1 && s.last, JSON.stringify(s));
-  ok("A déconnecté : impossible de rejouer", await dejaJoue(A));
-  // --- 2. A recharge la page, puis crée son compte
+  ok("A : impossible de rejouer", await dejaJoue(A));
+  await sleep(3000);  // envoi au compte (regroupé toutes les 2 s) avant de recharger
+  // --- 2. A recharge la page
   await A.reload({ waitUntil: "networkidle0" }); await ev(A, () => FB.jeton());
   ok("A rechargé : toujours « Déjà joué »", await dejaJoue(A));
-  await ev(A, async m => { await Compte.creer(m, "secret1"); }, mel); await sleep(1500);
-  ok("A connecté (compte créé après avoir joué) : impossible de rejouer", await dejaJoue(A));
-  s = await stats(A); ok("A connecté : toujours une seule partie comptée", s.parties === 1 && s.vic === 1, JSON.stringify(s));
+  s = await stats(A); ok("A rechargé : toujours une seule partie comptée", s.parties === 1 && s.vic === 1, JSON.stringify(s));
   const uA = await ev(A, () => FB.uid); await ev(A, () => accueil()); await sleep(2500);
   const cl = await classement(uA);
   ok("classement : 1 mot trouvé (pas 2)", cl && cl.trouves === 1, JSON.stringify(cl));
@@ -56,20 +59,17 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(B, async m => { await Compte.connecter(m, "secret1"); }, mel); await sleep(1500);
   ok("B (autre appareil) : mot du jour déjà joué sur le compte", await dejaJoue(B));
   s = await stats(B); ok("B : statistiques du compte retrouvées (1 partie)", s.parties === 1 && s.vic === 1, JSON.stringify(s));
-  // --- 4. appareil C (neuf, déconnecté) : joue le mot du jour, puis se connecte au compte qui l'a déjà joué
-  const C = await joueur("ALICE");
-  await ev(C, () => { solo("mdj"); }); await attendre(C, () => !!document.querySelector(".clavier"), 10000); await sleep(400);
-  const faux = await motValide(C, 7), vierge = await lettres(C);
-  await taper(C, faux.slice(1));
-  ok("C déconnecté : un essai joué sur le mot du jour", await lettres(C) > vierge);
-  await C.reload({ waitUntil: "networkidle0" }); await ev(C, () => FB.jeton());
-  await ev(C, () => { solo("mdj"); }); await attendre(C, () => !!document.querySelector(".clavier"), 10000); await sleep(700);
-  ok("C rechargé en cours de mot du jour : ses essais sont retrouvés (pas de grille vierge)", await lettres(C) > vierge);
-  await ev(C, () => accueil()); await ev(C, async m => { await Compte.connecter(m, "secret1"); }, mel); await sleep(1500);
-  ok("C se connecte au compte qui a déjà joué : mot du jour déjà joué, essais en cours effacés", await dejaJoue(C));
-  s = await stats(C); ok("C : pas de partie en plus après la connexion", s.parties === 1 && s.vic === 1, JSON.stringify(s));
+  // --- 4. déblocage par l'outil d'administration (debloquer_mdj.py) : le compte repasse à « pas joué » avec mdj_deblocage = le jour bloqué
+  const cpt = (await db()).v7.comptes[uA]; const dd = JSON.parse(cpt.donnees), jourA = dd.last_mdj;
+  Object.assign(dd, { last_mdj: "", mdj_deblocage: jourA }); delete dd.mdj_en_cours; delete dd.mdj_resultat;
+  await fetch(`${BASE}/v7/comptes/${uA}.json?auth=tok-${uA}`, { method: "PUT", body: JSON.stringify({ donnees: JSON.stringify(dd), maj: { ".sv": "timestamp" } }) });
+  await A.reload({ waitUntil: "networkidle0" }); await ev(A, () => FB.jeton()); await sleep(1500);
+  await ev(A, () => { solo("mdj"); }); 
+  ok("10.1 : mot du jour débloqué par l'administrateur : A peut le rejouer (grille vierge)", await attendre(A, () => !!document.querySelector(".clavier") && !document.querySelector(".page-mdj-fini"), 8000));
+  await ev(A, () => accueil()); await A.reload({ waitUntil: "networkidle0" }); await sleep(1500);
+  ok("10.1 : déblocage appliqué une seule fois (noté sur l'appareil), toujours jouable après rechargement", await ev(A, j => lireConfig().mdj_debloque_vu === j && lireConfig().last_mdj !== aujourdhui(), jourA));
   // --- 4b. appareil D (neuf, déconnecté) : quitter le mot du jour puis revenir ne remet pas le chrono à zéro (même sans essai validé, même après un rechargement)
-  const D = await joueur("DAVID");
+  const D = await joueur("DAVID"); await ev(D, async m => { await Compte.creer(m, "secret1"); }, "d" + mel); await sleep(1200);
   const chrono = p => ev(p, () => { const t = [...document.querySelectorAll(".stat")].find(x => /Temps/i.test(x.textContent)); const [m, s] = t.querySelector(".v").textContent.split(":").map(Number); return m * 60 + s; });
   await ev(D, () => { solo("mdj"); }); await attendre(D, () => !!document.querySelector(".clavier"), 10000); await sleep(4200);
   const c1 = await chrono(D); ok("D : le chrono du mot du jour tourne", c1 >= 3, c1);
@@ -79,7 +79,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await D.reload({ waitUntil: "networkidle0" }); await ev(D, () => FB.jeton()); await ev(D, () => { solo("mdj"); }); await attendre(D, () => !!document.querySelector(".clavier"), 10000); await sleep(600);
   const c4 = await chrono(D); ok("D : page rechargée en cours de mot du jour : le chrono reprend (pas 00:00)", c4 >= c3 && c4 > 0, JSON.stringify([c3, c4]));
   // --- 4c. appareil E : mot du jour avec 2 essais, puis sortie / retour / rechargement : TOUT ce qui se voit est identique (essai en cours, grille, clavier, chiffres)
-  const E = await joueur("EVA");
+  const E = await joueur("EVA"); await ev(E, async m => { await Compte.creer(m, "secret1"); }, "e" + mel); await sleep(1200);
   const instantane = p => ev(p, () => { const etat = e => ["bien", "mal", "absent"].find(c => e.classList.contains(c)) || "";
     return { stats: Object.fromEntries([...document.querySelectorAll(".stat")].map(s => [s.querySelector(".caps")?.textContent, (s.querySelector(".v")?.textContent || "") + (s.querySelector(".s")?.textContent || "")])),
       grille: [...document.querySelector(".grille").querySelectorAll(".tuile")].map(t => (t.textContent || "·") + etat(t)).join(","),

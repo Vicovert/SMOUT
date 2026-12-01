@@ -9,6 +9,7 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
     const p = await b.newPage(); await p.setViewport({ width: l, height: hgt, isMobile: l < 600, hasTouch: l < 600 });
     p.on("pageerror", e => erreurs.push(e.message)); p.on("console", m => m.type() === "error" && !/Failed to load|401|CORS|JSHandle@error/.test(m.text()) && erreurs.push(m.text()));
     p.on("dialog", d => d.dismiss());
+    await p.evaluateOnNewDocument(() => { window.MDJ_SANS_COMPTE = !sessionStorage.getItem("avec_compte_requis"); });  // 10.1 : le mot du jour demande un compte (vérifié à part)
     await p.evaluateOnNewDocument(c => { if (!sessionStorage.getItem("init")) { localStorage.setItem("smout_config", JSON.stringify(c)); sessionStorage.setItem("init", "1"); } }, conf);
     await p.goto((process.env.SMOUT_SITE || "http://127.0.0.1:8000/"), { waitUntil: "networkidle0" }); await p.evaluate(() => MOTS.pret); return p;
   }
@@ -64,6 +65,10 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   await p.evaluate(h => { majConfig({ mdj_serie: 4, mdj_dernier_gagne: h, last_mdj: h }); accueil(); }, hierStr);
   ok("badge série 4 sur l'accueil", (await texte(p)).includes("Série 4"));
   const mdj = await p.evaluate(async () => await motGraine(trier(MOTS.liste), "mdj:" + aujourdhui()));
+  // 10.1 : sans compte, le mot du jour demande de se connecter (pas de grille)
+  await p.evaluate(() => { window.MDJ_SANS_COMPTE = false; solo(true); }); await sleep(400);
+  ok("10.1 : mot du jour sans compte : « Se connecter » demandé, pas de grille", await p.evaluate(() => /se joue avec un compte/.test(document.querySelector(".voile:not(.cache)")?.textContent || "") && !document.querySelector(".grille")));
+  await p.evaluate(() => { document.querySelectorAll(".voile:not(.cache) button").forEach(b => { if (b.textContent === "Annuler") b.click(); }); window.MDJ_SANS_COMPTE = true; accueil(); }); await sleep(300);
   await p.evaluate(() => solo(true)); await sleep(300);
   ok("mot du jour : 7 essais", await p.evaluate(() => document.querySelector(".grille").cases.length === 7));
   await taper(p, mdj); await sleep(400);

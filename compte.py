@@ -171,7 +171,11 @@ def tirer():
         maj = {k: donnees.get(k) for k in CLES_SYNCHRO}  # une clé absente du compte est effacée sur l'appareil
         maj["compte_sync"] = d["maj"]
         # 9.17 : un mot du jour déjà joué sur cet appareil (même avant de se connecter) reste joué : pas de 2e partie le même jour
-        local = design.lire_config().get("last_mdj") or ""; plus_recent = local > (maj.get("last_mdj") or "")
+        local = design.lire_config().get("last_mdj") or ""
+        # 10.1 : mot du jour débloqué par l'outil d'administration (debloquer-mdj.yml) : la partie de ce jour-là sur cet appareil ne bloque plus
+        debloque = bool(donnees.get("mdj_deblocage")) and donnees.get("mdj_deblocage") == local and design.lire_config().get("mdj_debloque_vu") != donnees.get("mdj_deblocage")
+        plus_recent = not debloque and local > (maj.get("last_mdj") or "")
+        if debloque: maj.update(mdj_debloque_vu=donnees["mdj_deblocage"], mdj_resultat=None, mdj_en_cours=None, mdj_temps=None)
         if plus_recent: maj["last_mdj"] = local; maj["mdj_en_cours"] = None
         _ENVOI["bloque"] = True
         try: design.maj_config(**maj)

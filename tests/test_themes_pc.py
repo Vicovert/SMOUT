@@ -17,6 +17,7 @@ SEUIL, FAIBLE = 3.0, 4.5
 import signal
 def _delai(*_): raise TimeoutError("page bloquée plus de 45 s")
 signal.signal(signal.SIGALRM, _delai)  # une page qui se bloque devient une erreur nommée, pas un job qui n'en finit pas
+Mn.MDJ_SANS_COMPTE = True  # 10.1 : pages du mot du jour mesurées sans compte
 app = Mn.MenuPrincipal()
 def pump(t):
     end = time.time() + t

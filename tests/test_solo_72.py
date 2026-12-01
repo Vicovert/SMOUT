@@ -18,6 +18,7 @@ import main as M, design as D, page_solo as PS
 res = []
 def ok(nom, c, info=""): res.append(bool(c)); print(("OK    " if c else "ÉCHEC ") + nom + (f"  — {info}" if info else ""), flush=True)
 D.maj_config(stats={}, difficile=False, daltonien=False, nb_essais=6, nb_lettres_min=6, nb_lettres_max=10, theme="PLATEAU DE NUIT")
+M.MDJ_SANS_COMPTE = True  # 10.1 : mot du jour sans compte dans ce test (pas de serveur)
 app = M.MenuPrincipal(); app.geometry("1200x860")
 def pump(t=0.3):
     end = time.time() + t

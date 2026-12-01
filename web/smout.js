@@ -787,6 +787,7 @@ const TITRES = { libre: "Solo", mdj: "Mot du jour", marathon: "Marathon" };
 let marathon = null;
 async function solo(mode = "libre") {
   if (mode === true) mode = "mdj"; if (mode === false) mode = "libre";
+  if (mode === "mdj" && !Compte.email() && !window.MDJ_SANS_COMPTE) return demanderCompteMdj();  // (MDJ_SANS_COMPTE : certains tests hors ligne)  // 10.1 : le mot du jour se joue avec un compte
   await MOTS.pret;
   if (mode === "marathon" && !marathon) marathon = { mots: 0, score: 0, temps: 0 };
   if (mode !== "marathon") marathon = null;
@@ -1055,6 +1056,12 @@ function mdjDejaJoue() {
   } else carte.append(h("div.gras.mdj-titre", {}, "Déjà joué aujourd'hui"), stats, prochain);
   ecran(entete("", accueil), h("div.rg.page-mdj-fini", {}, h("div.rg-titre", {}, "Mot du jour"), carte), h("div.centre", { style: { padding: "0 0 30px" } }, h("div.cl-place")));
   placerClassement(classementBloc("mdj"), "droite");  // même place et même largeur que sur l'accueil
+}
+
+// 10.1 : mot du jour réservé aux comptes (un joueur qui jouait sans être connecté restait bloqué pour la journée en se connectant)
+async function demanderCompteMdj() {
+  if (await dialogue("Mot du jour", "Le mot du jour se joue avec un compte : ton résultat compte dans le classement de la semaine et te suit sur tous tes appareils.",
+    [["Annuler", false, "discret"], ["Se connecter", true]])) ouvrirCompte(() => (Compte.email() ? solo("mdj") : accueil()));
 }
 
 /* ------------------------------------------------------------------ statistiques */
@@ -1413,7 +1420,11 @@ const Compte = {
     let donnees = {}; try { donnees = JSON.parse(d.donnees || "{}"); } catch (e) {}
     const maj = Object.fromEntries(CLES_SYNCHRO.map(k => [k, k in donnees ? donnees[k] : null])); maj.compte_sync = d.maj;
     // 9.17 : un mot du jour déjà joué sur cet appareil (même avant de se connecter) reste joué : pas de 2e partie le même jour
-    const local = lireConfig().last_mdj || "", plusRecent = local > (maj.last_mdj || "");
+    const local = lireConfig().last_mdj || "";
+    // 10.1 : mot du jour débloqué par l'outil d'administration (debloquer-mdj.yml) : la partie de ce jour-là sur cet appareil ne bloque plus
+    const debloque = !!donnees.mdj_deblocage && donnees.mdj_deblocage === local && lireConfig().mdj_debloque_vu !== donnees.mdj_deblocage;
+    const plusRecent = !debloque && local > (maj.last_mdj || "");
+    if (debloque) { maj.mdj_debloque_vu = donnees.mdj_deblocage; maj.mdj_resultat = null; maj.mdj_en_cours = null; maj.mdj_temps = null; }
     if (plusRecent) { maj.last_mdj = local; maj.mdj_en_cours = null; }
     this.bloque = true; try { majConfig(maj); } finally { this.bloque = false; }
     if (plusRecent) this.pousser();

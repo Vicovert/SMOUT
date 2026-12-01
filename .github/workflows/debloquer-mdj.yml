@@ -1,0 +1,28 @@
+# Débloque le mot du jour d'un joueur (par pseudo), à la demande de Victor (onglet Actions → « Débloquer le mot du jour » → Run workflow).
+# Clé du compte de service : secret FIREBASE_SA (jamais affichée).
+name: Débloquer le mot du jour
+on:
+  workflow_dispatch:
+    inputs:
+      pseudo:
+        description: Pseudo du joueur (tel qu'affiché dans le jeu)
+        required: true
+      simulation:
+        description: Simulation seulement (rien n'est écrit)
+        type: boolean
+        default: false
+jobs:
+  debloquer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install google-auth requests
+      - name: Débloquer
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          PSEUDO: ${{ github.event.inputs.pseudo }}
+          SIMULATION: ${{ github.event.inputs.simulation }}
+        run: python outils/debloquer_mdj.py "$PSEUDO" $( [ "$SIMULATION" = "true" ] && echo --simulation )

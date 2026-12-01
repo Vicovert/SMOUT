@@ -1,6 +1,7 @@
 import sys, os, time
 repo = sys.argv[1]; os.chdir(repo); sys.path.insert(0, repo)
 import main as M, design as D
+M.MDJ_SANS_COMPTE = True  # 10.1 : mot du jour sans compte dans ce test (pas de serveur)
 app = M.MenuPrincipal()
 def pump(t=0.3):
     end = time.time() + t
