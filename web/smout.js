@@ -1670,7 +1670,7 @@ const Classements = {
     const sem = lundiPrecedent(lundiDe()), l = await Classements.lireHebdo(sem).catch(() => []);
     if (!l.length) return null;
     if (Compte.email() && FB.uid && l[0].valeur > 0 && !(await FB.get(`podiums/${sem}`))) {
-      const p = { nb: l.length }; l.slice(0, 3).forEach((e, i) => { p["p" + (i + 1)] = { uid: e.uid, pseudo: String(e.pseudo).slice(0, 30), mots: Math.min(7, e.valeur) }; });
+      const p = { nb: l.length }; l.slice(0, 3).forEach((e, i) => { p["p" + (i + 1)] = Object.assign({ uid: e.uid, pseudo: String(e.pseudo).slice(0, 30), mots: Math.min(7, e.valeur) }, e.moy ? { moyenne: e.moy } : {}, e.temps ? { temps: e.temps } : {}); });
       await FB.ok("PUT", `podiums/${sem}`, p); Classements.podiumsCache = null;
     }
     const i = l.findIndex(e => e.uid === FB.uid), rang = i < 0 ? null : 1 + l.findIndex(e => Classements.memeRang(e, l[i]));
@@ -1742,7 +1742,7 @@ function classementBloc(type, live = null) {
     if (r) {
       const med = ["🥇", "🥈", "🥉"];
       const bloc = h("div.cl-prec", {}, h("div.cl-prec-t", {}, h("b", {}, "Semaine dernière")),
-        h("div.cl-prec-p", {}, ...r.liste.slice(0, 3).map((e, k) => h("span", {}, med[k] + " " + capitaliser(e.pseudo)))), r.rang ? h("div.cl-prec-m", {}, "Toi : ", h("b", {}, r.rang === 1 ? "1er" : r.rang + "e")) : null);
+        h("div.cl-prec-p", {}, h("div.cl-prec-g", {}, ...r.liste.slice(0, 3).map((e, k) => h("span", {}, med[k] + " " + capitaliser(e.pseudo)))), r.rang ? h("span.cl-prec-m", {}, "Toi : ", h("b", {}, r.rang === 1 ? "1er" : r.rang + "e")) : null));  // 9.26 : « Toi » sur la ligne du podium, à droite
       (tete || corps).before(bloc);  // le résumé d'abord, puis les intitulés de colonnes et le tableau (les intitulés ne coupent pas la lecture)
     }
     let l = type === "mdj" && !live ? await Classements.lireHebdo(lundiDe()) : await Classements.lire(type); const moiUid = Compte.email() ? FB.uid : null;

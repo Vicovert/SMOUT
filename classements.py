@@ -78,7 +78,7 @@ def semaine_precedente():
     if not l: return None
     if compte.email() and amis.uid() and l[0]["valeur"] > 0 and amis.lire(f"podiums/{sem}") is None:
         p = {"nb": len(l)}
-        for i, e in enumerate(l[:3]): p[f"p{i + 1}"] = {"uid": e["uid"], "pseudo": str(e["pseudo"])[:30], "mots": min(7, e["valeur"])}
+        for i, e in enumerate(l[:3]): p[f"p{i + 1}"] = dict({"uid": e["uid"], "pseudo": str(e["pseudo"])[:30], "mots": min(7, e["valeur"])}, **({"moyenne": e["moy"]} if e.get("moy") else {}), **({"temps": e["temps"]} if e.get("temps") else {}))  # 9.26 : moyenne et temps archivés aussi
         amis.ok("put", f"podiums/{sem}", p); _PODIUMS.clear()
     moi = amis.uid() if compte.email() else None
     i = next((k for k, e in enumerate(l) if moi and e["uid"] == moi), -1)
@@ -192,14 +192,14 @@ class PanneauClassement(tk.Frame):
         if not self.deux or not pr: return
         f = tk.Frame(self.zone_prec, bg=P["tuile"]); f.pack(fill="x", pady=(2, 4))
         etiquette(f, "Semaine dernière", "texte", 11, P["texte"], True).pack(anchor="w", padx=10, pady=(6, 0))
-        pod = tk.Frame(f, bg=P["tuile"]); pod.pack(anchor="w", padx=10)
+        pod = tk.Frame(f, bg=P["tuile"]); pod.pack(fill="x", padx=10)
         for k, e in enumerate(pr["liste"][:3]):
             c = tk.Frame(pod, bg=P["tuile"]); c.pack(side="left", padx=(0, 12))
             etiquette(c, "●", "texte", 11, ("#F5B83D", "#C3CAD6", "#CD7F32")[k], True).pack(side="left"); etiquette(c, " " + str(e["pseudo"]).capitalize(), "texte", 11, P["texte2"], True).pack(side="left")
-        if pr["rang"]: 
-            m = tk.Frame(f, bg=P["tuile"]); m.pack(anchor="w", padx=10, pady=(0, 6))
+        tk.Frame(f, bg=P["tuile"], height=6).pack()
+        if pr["rang"]:  # 9.26 : « Toi : 8e » sur la ligne du podium, à droite
+            m = tk.Frame(pod, bg=P["tuile"]); m.pack(side="right")
             etiquette(m, "Toi : ", "texte", 11, P["texte"]).pack(side="left"); etiquette(m, "1er" if pr["rang"] == 1 else f"{pr['rang']}e", "texte", 11, P["texte"], True).pack(side="left")
-        else: tk.Frame(f, bg=P["tuile"], height=6).pack()
 
     def remplir(self):
         for w in self.corps.winfo_children(): w.destroy()
