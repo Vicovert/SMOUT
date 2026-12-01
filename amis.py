@@ -91,6 +91,9 @@ def tic(salon=""):
     E["demandes"] = lire(f"amis_demandes/{u}") or {}
     inv, now = lire(f"invitations/{u}") or {}, maintenant_ms()
     E["invitations"] = {c: v for c, v in inv.items() if isinstance(v, dict) and now - (v.get("t") or 0) < 10 * 60000}
+    if E["n"] % 3 == 2:  # 10.2 : correction faite par l'administrateur appliquée sans relancer (le compte est relu s'il a changé)
+        try: compte.tirer()
+        except Exception: pass
     if E["n"] % 3 == 1:  # 10.0 : préférences de notifications du compte (gardées pour la page Paramètres et les notifications Windows)
         p = lire(f"push/{u}/prefs")
         if isinstance(p, dict): design.maj_config(notifs_prefs=p)

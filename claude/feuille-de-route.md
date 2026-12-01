@@ -2,6 +2,10 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.2
+- Outil d'administration « Corriger un jour du mot du jour » (`outils/corriger_jour_mdj.py`, workflow `corriger-jour-mdj.yml`, lancé par Victor : pseudo, jour de la semaine en cours, trouvé / raté / supprimer, essais, temps) : corrige ensemble le compte (stats.mdj_sem et son détail par jour, historique, statistiques) et la ligne du classement de la semaine. Un jour supprimé aujourd'hui peut être rejoué (même mécanisme que le déblocage). Testé hors ligne sur une base simulée (4 cas) ; pas encore lancé sur la vraie base.
+- Clients : résultat de chaque jour gardé dans `stats.mdj_sem.jours` ({v, e, t}) ; temps d'un jour joué avant la 10.2 inconnu (l'outil le remplace par le temps moyen de la semaine) ; le compte est relu toutes les 30 s (site `Amis.tic`, PC `amis.tic`) : une correction s'applique sans relancer le jeu.
+
 ## 10.1
 - Mot du jour réservé aux comptes (demandé par Victor : un ami l'avait joué sans être connecté et restait bloqué une fois connecté) : sans compte, une fenêtre « Le mot du jour se joue avec un compte » propose « Se connecter » (site `demanderCompteMdj`, PC `ouvrir_solo`). Les tests hors ligne utilisent `MDJ_SANS_COMPTE` (site : `window.MDJ_SANS_COMPTE`, PC : `main.MDJ_SANS_COMPTE`).
 - Outil d'administration « Débloquer le mot du jour » (`outils/debloquer_mdj.py`, workflow `debloquer-mdj.yml`, lancé par Victor depuis l'onglet Actions avec le pseudo) : le compte repasse à « pas joué » avec `mdj_deblocage` = le jour bloqué ; l'appareil (10.1 ou plus) oublie alors sa partie de ce jour-là au lieu de re-bloquer le compte (une seule fois, `mdj_debloque_vu`). Efface aussi le rappel du soir (`push/<uid>/joue`).

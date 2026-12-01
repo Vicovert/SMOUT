@@ -1011,6 +1011,8 @@ function enregistrerPartie(genre, victoire, essais = 0, score = 0, mot = "", det
   if (genre === "mdj") {  // 9.25 : classement de la semaine
     synchroSemaine(st); const w = st.mdj_sem; w.parties++; w.essais_total += victoire ? Number(essais) || 8 : 8;
     if (victoire) { w.mots++; if (temps > 0) { w.temps_total += Math.trunc(temps); w.temps_nb++; } }
+    // 10.2 : résultat de chaque jour (trouvé, essais, temps) : permet de corriger un jour précis (outil corriger-jour-mdj.yml)
+    const j = aujourdhui(); w.jours = w.jours || {}; if (!w.jours[j]) w.jours[j] = { v: !!victoire, e: victoire ? Number(essais) || 0 : 0, t: victoire && temps > 0 ? Math.trunc(temps) : 0 };
   }
   st.historique = [{ d: aujourdhui(), g: genre, m: mot, v: !!victoire, e: essais, s: Math.trunc(score), x: detail }, ...st.historique].slice(0, 30);
   majConfig({ stats: st }); return st;
@@ -1654,6 +1656,7 @@ const Amis = {
     if (!this.code || this.uidCode !== FB.uid) { this.uidCode = FB.uid; await this.assurerProfil(); }  // (autre compte : autre code)
     else if (this.n++ % 3 === 0) FB.patch(`profils/${FB.uid}`, { pseudo: pseudo(), vu: SV, salon: M.lobby || "" });
     if (this.n % 3 === 1) Classements.pousser();  // 9.4 : classements (seulement si les valeurs ont changé)
+    if (this.n % 3 === 2 && !enJeu) Compte.tirer().then(neuf => { if (neuf) { chargerTheme(); if (enAccueil) accueil(); } }).catch(() => {});  // 10.2 : correction faite par l'administrateur appliquée sans relancer
     await this.relever(); this.ecouter();
   },
   async relever() {  // demandes d'amis et invitations reçues

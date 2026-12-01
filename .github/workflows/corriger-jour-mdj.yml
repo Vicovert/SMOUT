@@ -1,0 +1,47 @@
+# Corrige le mot du jour d'un joueur pour un jour de la semaine en cours (onglet Actions → « Corriger un jour du mot du jour » → Run workflow).
+# Clé du compte de service : secret FIREBASE_SA (jamais affichée).
+name: Corriger un jour du mot du jour
+on:
+  workflow_dispatch:
+    inputs:
+      pseudo:
+        description: Pseudo du joueur (tel qu'affiché dans le jeu)
+        required: true
+      date:
+        description: Jour (AAAA-MM-JJ, ou « aujourd'hui ») de la semaine en cours
+        required: true
+        default: aujourd'hui
+      action:
+        description: Résultat de ce jour
+        type: choice
+        options: [trouvé, raté, supprimer]
+        default: trouvé
+      essais:
+        description: Nombre d'essais (1 à 7, si trouvé)
+        required: false
+      temps:
+        description: Temps (mm:ss, si trouvé ; vide = inchangé)
+        required: false
+      simulation:
+        description: Simulation seulement (rien n'est écrit)
+        type: boolean
+        default: false
+jobs:
+  corriger:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install google-auth requests
+      - name: Corriger
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          PSEUDO: ${{ github.event.inputs.pseudo }}
+          DATE: ${{ github.event.inputs.date }}
+          ACTION: ${{ github.event.inputs.action }}
+          ESSAIS: ${{ github.event.inputs.essais }}
+          TEMPS: ${{ github.event.inputs.temps }}
+          SIMULATION: ${{ github.event.inputs.simulation }}
+        run: python outils/corriger_jour_mdj.py "$PSEUDO" "$DATE" "$ACTION" "$ESSAIS" "$TEMPS" $( [ "$SIMULATION" = "true" ] && echo --simulation )
