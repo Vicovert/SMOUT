@@ -785,9 +785,9 @@ class Clavier(tk.Frame):
 
 class Stat(tk.Frame):
     """Bloc statistique : petite étiquette en capitales + grande valeur."""
-    def __init__(self, parent, titre, valeur="", couleur=None, taille=44, wrap=None):
+    def __init__(self, parent, titre, valeur="", couleur=None, taille=44, wrap=None, ecart=0):
         super().__init__(parent, bg=fond_parent(parent))
-        etiquette(self, espacer(titre), "texte", 13, P["texte2"], True, **({"wraplength": wrap, "justify": "center"} if wrap else {})).pack()  # wrap : intitulé long sur plusieurs lignes (9.25)
+        etiquette(self, espacer(titre), "texte", 13, P["texte2"], True, **({"wraplength": wrap, "justify": "center"} if wrap else {})).pack(pady=(0, ecart))  # ecart : espace sous l'intitulé ; wrap : intitulé long sur plusieurs lignes (9.25)
         self.f = tk.Frame(self, bg=fond_parent(parent)); self.f.pack()
         self.lbl = etiquette(self.f, valeur, "chiffres", taille, couleur or P["texte"]); self.lbl.pack(side="left")
         self.suffixe = etiquette(self.f, "", "chiffres", taille * 0.55, P["texte2"]); self.suffixe.pack(side="left", anchor="s", pady=(0, taille * 0.12))

@@ -333,11 +333,11 @@ def fiche_joueur(fenetre, uid):
     pastille_flamme(tl, int(cm.get("actuelle") or 0), grande=True).pack(side="left", padx=(8, 0))  # 9.12
     etiquette(i, f"Joueur depuis {depuis}" if depuis else "Ancienneté inconnue", "texte", 14, P["texte2"]).pack()
     st = tk.Frame(i, bg=i["bg"]); st.pack(pady=(10, 6))
-    design.Stat(st, "Total de mots du jour trouvés", str(cm.get("trouves") or 0), BLEU_MDJ, 28, wrap=120).pack(side="left", padx=8, anchor="center")
+    design.Stat(st, "Total de mots du jour trouvés", str(cm.get("trouves") or 0), BLEU_MDJ, 28, wrap=120, ecart=10).pack(side="left", padx=8, anchor="center")
     try: nb_coupes = premieres().get(uid, 0)
     except Exception: nb_coupes = 0
-    design.Stat(st, "Premières places", f"🏆 {nb_coupes}", P["mal"], 28, wrap=100).pack(side="left", padx=8, anchor="center")  # 9.25
-    design.Stat(st, "Record marathon", design.nombre(cr.get("score") or 0), P["mal"], 28, wrap=100).pack(side="left", padx=8, anchor="center")
+    design.Stat(st, "Premières places", f"🏆 {nb_coupes}", P["mal"], 28, wrap=100, ecart=10).pack(side="left", padx=8, anchor="center")  # 9.25
+    design.Stat(st, "Record marathon", design.nombre(cr.get("score") or 0), P["mal"], 28, wrap=100, ecart=10).pack(side="left", padx=8, anchor="center")
     msg = etiquette(i, "", "texte", 13, P["succes"], True); msg.pack()
     bf = tk.Frame(i, bg=i["bg"]); bf.pack(pady=(8, 0))
     design.Bouton(bf, "Fermer", o.destroy, largeur=120, hauteur=44, variante="discret", taille=14).pack(side="left")
