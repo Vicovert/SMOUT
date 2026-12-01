@@ -9,9 +9,15 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
   const err = [], t0 = Date.now();
   const autres = [];
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const lundi = (n = 0) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * n); return iso(d); };  // lundi de cette semaine (n = 0) ou d'il y a n semaines
+  const SEM = lundi(0), SEMP = lundi(1);
   for (const [n, m, r, moy, tr] of [["ZEBULON", 900 % 401, 58, 4, 98], ["YANN", 30, 44, 5, 30], ["WALTER", 7, 10, 2.5, 9]]) {  // joueurs déjà classés (Walter : autant de mots trouvés qu'Alice, meilleure moyenne)
     const u = (await (await fetch(BASE + "/signup", { method: "POST", body: "{}" })).json()).localId; autres.push(u);
     await fetch(`${BASE}/v7/classements/mdj/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, meilleure: m, actuelle: 1, moyenne: moy, trouves: tr, maj: { ".sv": "timestamp" } }) });
+    const hebdo = { ZEBULON: [6, 4, 90], YANN: [5, 5, 120], WALTER: [4, 2.5, 60] }[n], prec = { ZEBULON: 6, YANN: 7, WALTER: 5 }[n];  // cette semaine : mots, moyenne, temps ; la semaine dernière : mots
+    await fetch(`${BASE}/v7/classements/hebdo/${SEM}/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, mots: hebdo[0], moyenne: hebdo[1], temps: hebdo[2], actuelle: 1, maj: { ".sv": "timestamp" } }) });
+    await fetch(`${BASE}/v7/classements/hebdo/${SEMP}/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, mots: prec, moyenne: 3, actuelle: 1, maj: { ".sv": "timestamp" } }) });
     await fetch(`${BASE}/v7/classements/marathon/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, record: r, score: r * 1000, maj: { ".sv": "timestamp" } }) });
     await fetch(`${BASE}/v7/profils/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, code: "", vu: { ".sv": "timestamp" }, salon: "", cree: Date.UTC(2026, 9, 3) }) });
   }
@@ -24,22 +30,38 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
     if (r.method() === "OPTIONS") return r.respond({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Allow-Headers": "*" } });
     const x = await fetch(c, { method: r.method(), body: r.postData(), headers: { "Content-Type": r.headers()["content-type"] || "application/json" } });
     r.respond({ status: x.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: await x.text() }); });
-  await p.evaluateOnNewDocument(() => { if (!sessionStorage.getItem("i")) { const d = new Date(), auj = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    localStorage.setItem("smout_config", JSON.stringify({ pseudo: "ALICE", last_mdj: auj, stats: { historique: [{ d: auj, g: "mdj", m: "MAISON", v: true, e: 3, s: 0 }],  mdj: { parties: 9, victoires: 9, repartition: { 3: 4, 4: 5 }, serie: 0, meilleure_serie: 7, meilleur_score: 0, temps_total: 918, temps_nb: 9 }, marathon: { parties: 3, record: 12, record_score: 0, mots: 30, meilleur_points: 12345, meilleur_detail: { mots: 12, essais: 6, lmin: 6, lmax: 10, difficile: false } } } })); sessionStorage.setItem("i", "1"); } });
+  await p.evaluateOnNewDocument(sem => { if (!sessionStorage.getItem("i")) { const d = new Date(), auj = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    localStorage.setItem("smout_config", JSON.stringify({ pseudo: "ALICE", last_mdj: auj, stats: { historique: [{ d: auj, g: "mdj", m: "MAISON", v: true, e: 3, s: 0 }],  mdj: { parties: 9, victoires: 9, repartition: { 3: 4, 4: 5 }, serie: 0, meilleure_serie: 7, meilleur_score: 0, temps_total: 918, temps_nb: 9 }, mdj_sem: { sem, parties: 5, mots: 4, essais_total: 18, temps_total: 408, temps_nb: 4 }, marathon: { parties: 3, record: 12, record_score: 0, mots: 30, meilleur_points: 12345, meilleur_detail: { mots: 12, essais: 6, lmin: 6, lmax: 10, difficile: false } } } })); sessionStorage.setItem("i", "1"); } }, SEM);
   await p.goto(SITE, { waitUntil: "networkidle0" });
   const ev = (f, ...a) => p.evaluate(f, ...a);
   const attendre = async (f, t = 12000, ...a) => { const fin = Date.now() + t; while (Date.now() < fin) { try { if (await ev(f, ...a)) return true; } catch (e) {} await sleep(250); } return false; };
   ok("sans compte : classement affiché, invitation à créer un compte", await attendre(() => document.querySelectorAll(".classement-mdj .cl-l").length >= 2 && /Crée un compte/.test(document.querySelector(".classement-mdj").textContent)));
   await ev(async m => { await FB.jeton(); await Compte.creer(m, "secret1"); }, `alice${t0}@test.fr`); await ev(() => accueil());
-  ok("avec compte : ma ligne apparaît (9 mots trouvés)", await attendre(() => [...document.querySelectorAll(".classement-mdj .cl-l.moi")].some(x => /Alice/.test(x.textContent) && x.querySelector(".cl-tr")?.textContent === "9")));
+  ok("avec compte : ma ligne apparaît (4 mots trouvés cette semaine)", await attendre(() => [...document.querySelectorAll(".classement-mdj .cl-l.moi")].some(x => /Alice/.test(x.textContent) && x.querySelector(".cl-tr")?.textContent === "4")));
   const uid = await ev(() => FB.uid), d = (await db()).v7.classements;
   ok("envoyé à la base : mot du jour (avec le résultat du jour) et marathon", d.mdj[uid].meilleure === 7 && d.mdj[uid].essais === 3 && d.mdj[uid].moyenne === 3.56 && d.mdj[uid].trouves === 9 && d.marathon[uid].record === 12 && d.marathon[uid].score === 12345 && d.marathon[uid].mots === 12 && d.marathon[uid].essais === 6, JSON.stringify([d.mdj[uid], d.marathon[uid]]));
   ok("classement trié (le plus de mots du jour trouvés en premier, 9.11)", await ev(() => { const v = [...document.querySelectorAll(".classement-mdj .cl-l .cl-tr")].map(x => +x.textContent); return v.length >= 2 && v.every((x, i) => !i || v[i - 1] >= x); }));
   ok("autant de mots trouvés : la meilleure moyenne passe devant (Walter 2,5 avant Alice 3,6)", await ev(() => { const n = [...document.querySelectorAll(".classement-mdj .cl-l .n")].map(x => x.firstChild.textContent); return n.indexOf("Walter") >= 0 && n.indexOf("Walter") < n.indexOf("Alice"); }));
   ok("colonne « moy. essais » : 3,6 en jaune pour moi (vert jusqu'à 3,5), 2,5 en vert pour Walter", await ev(() => { const c = document.querySelector(".classement-mdj"); return /Moyenne/.test(c.textContent) && c.querySelector(".cl-l.moi .cl-cm .p-moyen")?.textContent === "3,6" && [...c.querySelectorAll(".cl-cm .p-ok")].some(x => x.textContent === "2,5"); }));
-  ok("colonnes trouvés / moy. essais / série, « Aujourd'hui » sous le pseudo (3 essais pour moi, pas joué pour les autres)", await ev(() => { const c = document.querySelector(".classement-mdj"); return /Mots/.test(c.textContent) && /Moyenne/.test(c.textContent) && c.querySelector(".cl-l.moi .det")?.textContent === "Aujourd'hui : 3 essais" && c.querySelector(".cl-l.moi .cl-tr")?.textContent === "9" && [...c.querySelectorAll(".det")].some(x => x.textContent === "Aujourd'hui : pas joué") && !/série en cours/.test(c.textContent); }));
+  ok("colonnes trouvés / moy. essais / série, « Aujourd'hui » sous le pseudo (3 essais pour moi, pas joué pour les autres)", await ev(() => { const c = document.querySelector(".classement-mdj"); return /Mots/.test(c.textContent) && /Moyenne/.test(c.textContent) && c.querySelector(".cl-l.moi .det")?.textContent === "Aujourd'hui : 3 essais" && c.querySelector(".cl-l.moi .cl-tr")?.textContent === "4" && [...c.querySelectorAll(".det")].some(x => x.textContent === "Aujourd'hui : pas joué") && !/série en cours/.test(c.textContent); }));
   ok("9.24 : colonne « Temps moy. » : mon temps moyen 1:42 (102 s)", await ev(() => { const c = document.querySelector(".classement-mdj"); return /Temps moy\./.test(c.querySelector(".cl-tete").textContent) && c.querySelector(".cl-l.moi .cl-ct")?.textContent === "1:42"; }));
   ok("9.24 : temps moyen envoyé à la base (102 s)", ((await db()).v7.classements.mdj[uid] || {}).temps === 102);
+  // 9.25 : classement de la semaine
+  { const h = ((await db()).v7.classements.hebdo || {})[SEM] || {};
+    ok("9.25 : ma ligne de la semaine envoyée (4 mots, moyenne 3,6, temps 102 s)", (h[uid] || {}).mots === 4 && h[uid].moyenne === 3.6 && h[uid].temps === 102, JSON.stringify(h[uid])); }
+  ok("9.25 : titre « Classement de la semaine » avec les dates de la semaine", await ev(() => { const t = document.querySelector(".classement-mdj .tt"); return /Classement de la semaine/.test(t.textContent) && /\d+ – \d+ \S+|\d+ \S+ – \d+ \S+/.test(t.textContent); }));
+  // la semaine dernière : Yann 7, Zebulon 6, Walter 5 (Alice n'a pas joué)
+  await ev(async u => { await FB.ok("PUT", `classements/hebdo/${lundiPrecedent(lundiDe())}/${u}`, { pseudo: "ALICE", mots: 3, moyenne: 3.5, actuelle: 1, maj: SV }); }, uid);
+  await ev(() => accueil());
+  ok("9.25 : bloc « Semaine dernière » : podium Yann, Zebulon, Walter et « Toi : 4e »", await attendre(() => { const p = document.querySelector(".classement-mdj .cl-prec"); return p && /Semaine dernière/.test(p.textContent) && /🥇 Yann/.test(p.textContent) && /🥈 Zebulon/.test(p.textContent) && /🥉 Walter/.test(p.textContent) && /Toi : 4e/.test(p.textContent); }));
+  ok("9.25 : le bloc n'a pas de dates ; il est AVANT les intitulés de colonnes", await ev(() => { const c = document.querySelector(".classement-mdj"), p = c.querySelector(".cl-prec"); return !/\d/.test(p.textContent.replace("Toi : 4e", "")) && !!(p.compareDocumentPosition(c.querySelector(".cl-tete")) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+  { const pod = ((await db()).v7.podiums || {})[SEMP] || {};
+    ok("9.25 : podium de la semaine dernière enregistré une seule fois (Yann 1er, 7 mots)", pod.p1 && pod.p1.pseudo === "YANN" && pod.p1.mots === 7 && pod.nb >= 3, JSON.stringify(pod)); }
+  await ev(() => { Classements.podiumsCache = null; accueil(); });
+  ok("9.25 : pastille 🏆 1 sur la ligne de Yann (ordinateur)", await attendre(() => { const l = [...document.querySelectorAll(".classement-mdj .cl-l")].find(x => /Yann/.test(x.textContent)); return l && /🏆 1/.test(l.querySelector(".coupe")?.textContent || ""); }));
+  await ev(() => [...document.querySelectorAll(".classement-mdj .cl-l")].find(x => /Yann/.test(x.textContent)).click());
+  ok("9.25 : fiche joueur : « Total de mots du jour trouvés » et « Premières places 🏆 1 », plus de « Moyenne »", await attendre(() => { const f = document.querySelector(".fiche-joueur:not(.cache)"); return f && /Total de mots du jour trouvés/i.test(f.textContent) && /Premières places/i.test(f.textContent) && /🏆 1/.test(f.textContent) && !/Moyenne/i.test(f.textContent); }));
+  await ev(() => document.querySelector(".fiche-joueur:not(.cache) button")?.click()); await sleep(400);
   await ev(() => menuSolo());
   ok("menu Solo : classement du marathon", await attendre(() => document.querySelectorAll(".classement-marathon .cl-l").length >= 3));
   ok("marathon : mots et réglages de ma meilleure partie (9.10)", await ev(() => { const l = document.querySelector(".classement-marathon .cl-l.moi"); return !!l && l.querySelector(".cl-mots")?.textContent === "12" && /6 essais · 6–10 lettres/.test(l.textContent); }));

@@ -56,7 +56,7 @@ def peut_lire(uid, p):
         if len(p) >= 4 and p[3] == uid: return True
         return lire(DATA, ["v7", "lobbies", p[2], "settings", "host_id"]) == uid
     if len(p) >= 3 and p[1] == "comptes": return p[2] == uid  # compte : lisible par son seul propriétaire
-    if p[1:2] in (["codes_amis"], ["classements"], ["pseudos"]) or (len(p) >= 3 and p[1] == "profils"): return True  # 9.4 : classements publics  # 9.2 : codes amis et profils publics
+    if p[1:2] in (["codes_amis"], ["classements"], ["pseudos"], ["podiums"]) or (len(p) >= 3 and p[1] == "profils"): return True  # 9.4 : classements publics  # 9.2 : codes amis et profils publics
     if len(p) >= 4 and p[1] == "amis_demandes" and p[3] == uid: return True  # 9.15 : on peut relire la demande qu'on a envoyée
     if len(p) >= 3 and p[1] in ("amis", "amis_demandes", "invitations"): return p[2] == uid  # 9.2 : sa liste, ses demandes, ses invitations
     if len(p) >= 5 and p[1] == "pieges":  # mot piégé : lisible par les participants de la manche, sauf par celui qui doit le deviner
@@ -91,6 +91,8 @@ def regle_ecriture(uid, niveau, D, N):
         return (not existe(d) and n == uid) or (not existe(n) and d == uid) or (d == uid and n == uid)
     if len(niveau) == 3 and niveau[1] == "profils": return niveau[2] == uid
     if len(niveau) == 4 and niveau[1] == "classements" and niveau[2] in ("mdj", "marathon"): return niveau[3] == uid  # 9.4
+    if len(niveau) == 5 and niveau[1] == "classements" and niveau[2] == "hebdo": return niveau[4] == uid  # 9.25 : ma ligne de la semaine
+    if len(niveau) == 3 and niveau[1] == "podiums": return not existe(lire(D, niveau)) and existe(lire(N, niveau))  # 9.25 : un podium s'écrit une seule fois
     if len(niveau) == 4 and niveau[1] == "amis":
         u, a = niveau[2], niveau[3]
         if uid == u: return True
@@ -205,7 +207,7 @@ def valider(N, cible):
             if "pseudo" in n and not (isinstance(n["pseudo"], str) and len(n["pseudo"]) <= 30): return False
             if "vu" in n and not (isinstance(n["vu"], (int, float)) and n["vu"] <= maintenant() + 5000): return False
             if "salon" in n and not (isinstance(n["salon"], str) and len(n["salon"]) <= 4): return False
-    if len(cible) >= 4 and cible[1] == "classements":  # 9.4
+    if len(cible) >= 4 and cible[1] == "classements" and cible[2] in ("mdj", "marathon"):  # 9.4
         n, d = lire(N, cible[:4]), lire(D := DATA, cible[:4])
         if existe(n):
             cles = {"mdj": ({"pseudo", "meilleure", "maj"}, {"actuelle", "jour", "essais", "moyenne", "trouves", "temps"}), "marathon": ({"pseudo", "record", "maj"}, {"score", "mots", "essais", "lmin", "lmax", "difficile"})}.get(cible[2])
@@ -229,6 +231,26 @@ def valider(N, cible):
                 if "moyenne" in n and not (isinstance(n["moyenne"], (int, float)) and 1 <= n["moyenne"] <= 8): return False  # 9.8
                 if "trouves" in n and not (isinstance(n["trouves"], (int, float)) and 0 <= n["trouves"] <= 100000): return False  # 9.11
                 if "temps" in n and not (isinstance(n["temps"], (int, float)) and 0 < n["temps"] <= 86400): return False  # 9.24
+    if len(cible) >= 5 and cible[1] == "classements" and cible[2] == "hebdo":  # 9.25
+        n = lire(N, cible[:5])
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", cible[3]): return False
+        if existe(n):
+            if not isinstance(n, dict) or not {"pseudo", "mots", "maj"} <= set(n) or set(n) - {"pseudo", "mots", "maj", "moyenne", "temps", "actuelle", "jour", "essais"}: return False
+            if not isinstance(n["pseudo"], str) or len(n["pseudo"]) > 30 or not isinstance(n["maj"], (int, float)) or n["maj"] > maintenant() + 5000: return False
+            nb = lambda k, a, b, ouvert=False: k not in n or (isinstance(n[k], (int, float)) and not isinstance(n[k], bool) and (a < n[k] if ouvert else a <= n[k]) and n[k] <= b)
+            if not (nb("mots", 0, 7) and nb("moyenne", 1, 8) and nb("temps", 0, 86400, True) and nb("actuelle", 0, 365) and nb("essais", 0, 8)): return False
+            if "jour" in n and not (isinstance(n["jour"], str) and len(n["jour"]) <= 10): return False
+    if len(cible) >= 3 and cible[1] == "podiums":  # 9.25
+        n = lire(N, cible[:3])
+        if existe(n):
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", cible[2]) or not isinstance(n, dict) or not {"p1", "nb"} <= set(n) or set(n) - {"p1", "p2", "p3", "nb"}: return False
+            if not (isinstance(n["nb"], (int, float)) and 1 <= n["nb"] <= 100000): return False
+            for k in ("p1", "p2", "p3"):
+                if k not in n: continue
+                p = n[k]
+                if not isinstance(p, dict) or set(p) != {"uid", "pseudo", "mots"} or not isinstance(p["uid"], str) or not isinstance(p["pseudo"], str) or len(p["pseudo"]) > 30: return False
+                if not (isinstance(p["mots"], (int, float)) and 0 <= p["mots"] <= 7) or not existe(lire(N, ["v7", "classements", "hebdo", cible[2], p["uid"]])): return False
+            if lire(N, ["v7", "classements", "hebdo", cible[2], n["p1"]["uid"], "mots"]) != n["p1"]["mots"]: return False
     if len(cible) >= 4 and cible[1] == "amis":
         n = lire(N, cible[:4])
         if existe(n) and (n is not True or cible[2] == cible[3]): return False

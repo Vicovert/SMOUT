@@ -2,6 +2,14 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 9.25
+- Classement HEBDOMADAIRE du mot du jour (demandé par Victor), remis à zéro chaque lundi (heure locale, comme le mot du jour) : mots trouvés, moyenne d'essais et temps moyen de la semaine ; tri mots, puis moyenne, puis temps moyen. Données : `classements/hebdo/<lundi>/<uid>` (nouvelles règles Firebase, `mots` 0–7, `moyenne` 1–8, `temps` 1–86 400…) ; le compteur de la semaine est dans les statistiques (`stats.mdj_sem`, synchronisé avec le compte, repris depuis l'historique la 1re fois ; `synchroSemaine` / `synchro_semaine`).
+- Bloc « Semaine dernière » (sans dates) au-dessus des intitulés de colonnes : podium des 3 premiers et « Toi : 8e ». La 1re personne qui ouvre le jeu après le lundi enregistre le podium dans `podiums/<lundi>` (écrit une seule fois : règle de la base ; le 1er doit figurer au classement de la semaine avec le même nombre de mots).
+- « Premières places 🏆 » : nombre de semaines gagnées (podiums/*/p1/uid), dans la fiche joueur, et pastille 🏆 N à côté de la flamme dans le classement (ordinateur et appli PC ; masquée sur téléphone, pseudo trop serré).
+- Fiche joueur : « Mots du jour » devient « Total de mots du jour trouvés » (ne se remet jamais à zéro) ; « Moyenne » retiré. Classement un peu plus large sur ordinateur (540 px site, 520 px appli).
+- Tests : `test_regles` 162, `classements_web` 23, `test_classements_pc` 15 ; outils de capture `capt_hebdo_reel.js`, `capt_hebdo_pc.py`.
+- Limites : le classement de la semaine en cours repart de l'historique existant (sans temps) ; la correction des doublons du mot du jour (9.21) ne recalcule pas la semaine ; les médailles du bloc sont des pastilles de couleur sur PC (Tk n'affiche pas l'émoji en couleur).
+
 ## 9.24
 - Classement du mot du jour : colonne « Temps moy. » (demandée par Victor ; maquette validée sur pages complètes) à droite de « Moyenne » : temps moyen des mots du jour trouvés, au format `1:42`, « – » si aucun. Le temps de chaque mot du jour trouvé est cumulé dans les statistiques (`temps_total`, `temps_nb`, synchronisés avec le compte ; seuls les mots trouvés à partir de la 9.24 comptent), envoyé au classement (`classements/mdj/<uid>/temps`, 1 à 86 400 s ; règles Firebase mises à jour) et relu. PC et web (`tempsMoyenMdj` / `temps_moyen_mdj`, `texteTemps` / `texte_temps`).
 - Tests : `test_regles` 150, `classements_web` et `test_classements_pc` (temps 1:42 envoyé et affiché).

@@ -427,6 +427,42 @@
             }
           }
         },
+        "hebdo": {
+          "$sem": {
+            ".validate": "$sem.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['pseudo', 'mots', 'maj'])",
+              "pseudo": {
+                ".validate": "newData.isString() && newData.val().length <= 30"
+              },
+              "mots": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7"
+              },
+              "moyenne": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 8"
+              },
+              "temps": {
+                ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 86400"
+              },
+              "actuelle": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 365"
+              },
+              "jour": {
+                ".validate": "newData.isString() && newData.val().length <= 10"
+              },
+              "essais": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8"
+              },
+              "maj": {
+                ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+              },
+              "$autre": {
+                ".validate": false
+              }
+            }
+          }
+        },
         "marathon": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid",
@@ -461,6 +497,19 @@
             "$autre": {
               ".validate": false
             }
+          }
+        }
+      },
+      "podiums": {
+        ".read": "auth != null",
+        "$sem": {
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "$sem.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.hasChildren(['p1', 'nb']) && root.child('v7/classements/hebdo/' + $sem + '/' + newData.child('p1/uid').val()).exists() && root.child('v7/classements/hebdo/' + $sem + '/' + newData.child('p1/uid').val() + '/mots').val() === newData.child('p1/mots').val()",
+          "nb": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+          },
+          "$p": {
+            ".validate": "($p === 'p1' || $p === 'p2' || $p === 'p3') && newData.hasChildren(['uid', 'pseudo', 'mots']) && newData.child('uid').isString() && newData.child('pseudo').isString() && newData.child('pseudo').val().length <= 30 && newData.child('mots').isNumber() && newData.child('mots').val() >= 0 && newData.child('mots').val() <= 7 && root.child('v7/classements/hebdo/' + $sem + '/' + newData.child('uid').val()).exists()"
           }
         }
       },
