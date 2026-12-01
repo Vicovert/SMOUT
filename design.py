@@ -406,10 +406,12 @@ class CarteMenu(tk.Canvas):
     """Carte cliquable : titre, sous-titre, chevron ou badge. Avec `couleur`, la carte est pleine (texte `texte`).
     Avec `icone` (jouer, infini, engrenage), un pictogramme est dessiné à gauche ; `degrade` = 2e couleur d'un dégradé horizontal ;
     `rond` = pictogramme dans un disque ; `grand` = titre en 38 px."""
-    def __init__(self, parent, titre, sous_titre, commande, largeur=540, hauteur=94, badge=None, couleur=None, texte=None, icone=None, degrade=None, rond=False, grand=False, fond_icone=None):
+    def __init__(self, parent, titre, sous_titre, commande, largeur=540, hauteur=94, badge=None, couleur=None, texte=None, icone=None, degrade=None, rond=False, grand=False, fond_icone=None,
+                 contour=None, encre_icone=None, texte2=None):
         super().__init__(parent, width=largeur, height=hauteur, bg=fond_parent(parent), highlightthickness=0, cursor="hand2")
         self.titre, self.sous, self.commande, self.badge, self.l, self.h = titre, sous_titre, commande, badge, largeur, hauteur
         self.couleur, self.texte, self.icone, self.degrade, self.rond, self.grand, self.fond_icone = couleur, texte, icone, degrade, rond, grand, fond_icone
+        self.contour, self.encre_icone, self.texte2 = contour, encre_icone, texte2  # 10.0 : carte Paramètres aux couleurs du thème
         self.survol = False
         self.bind("<Enter>", lambda e=None: self._s(True)); self.bind("<Leave>", lambda e=None: self._s(False))
         self.bind("<ButtonRelease-1>", lambda e=None: self.commande())
@@ -420,7 +422,7 @@ class CarteMenu(tk.Canvas):
         self.delete("all")
         if self.couleur:
             fond, t1 = (eclaircir(self.couleur, 1.08) if self.survol else self.couleur), self.texte
-            t2, tb = melanger(t1, self.couleur, 0.15), t1
+            t2, tb = self.texte2 or melanger(t1, self.couleur, 0.15), t1
         else:
             fond, t1, t2, tb = (P["survol"] if self.survol else P["panneau"]), P["texte"], P["texte2"], P["mal"]
         if self.degrade:  # dégradé horizontal : deux extrémités arrondies, bandes de 2 px entre les deux
@@ -428,7 +430,7 @@ class CarteMenu(tk.Canvas):
             arrondi(self, 1, 1, 36, self.h - 1, 16, fill=fond, outline=""); arrondi(self, self.l - 36, 1, self.l - 1, self.h - 1, 16, fill=fin, outline="")
             for x in range(18, self.l - 18, 2): self.create_rectangle(x, 1, x + 2, self.h, fill=melanger(fond, fin, x / self.l), outline="")
         else:
-            arrondi(self, 1, 1, self.l - 1, self.h - 1, 16, fill=fond, outline="")
+            arrondi(self, 1, 1, self.l - 1, self.h - 1, 16, fill=fond, outline=self.contour or "", width=1.5)
         x0 = 30
         if self.icone:
             d = 88 if self.rond else (56 if self.h > 90 else 48); x0 = 34 + d + 22
@@ -436,7 +438,7 @@ class CarteMenu(tk.Canvas):
             ton = self.fond_icone or melanger(fond, t1, 0.18)
             if self.rond: self.create_oval(cx - d/2, cy - d/2, cx + d/2, cy + d/2, fill=ton, outline="")
             else: arrondi(self, cx - d/2, cy - d/2, cx + d/2, cy + d/2, 16, fill=ton, outline="")
-            glyphe(self, self.icone, cx, cy, d * 0.27, t1)
+            glyphe(self, self.icone, cx, cy, d * 0.27, self.encre_icone or t1)
         ty = 38 if self.grand else 26
         self.create_text(x0, self.h / 2 - (14 if self.grand else 12), text=self.titre, anchor="w", fill=t1, font=police("titre", ty))
         self.create_text(x0, self.h / 2 + (24 if self.grand else 17), text=self.sous, anchor="w", fill=t2, font=police("texte", 17 if self.grand else 16))

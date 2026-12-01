@@ -119,8 +119,8 @@ async function jeuPiege(manche) {
     R.code = await ev(() => M.lobby); log("partie reprise", R.code, "score", await ev(() => M.score));
   } else if (S.role === "host") {
     await clicTexte("button", "Créer un salon"); await sleep(400);
-    if (S.prive) await clicTexte(".choix", "Privé");
-    if (S.mdp) { await ev(() => document.querySelector(".case").click()); await p.type('input[placeholder="Mot de passe"]', S.mdp); }
+    if (S.prive) await clicTexte(".rg-seg button", "Privé");
+    if (S.mdp) { await ev(() => [...document.querySelectorAll(".rg-l")].find(x => x.textContent.includes("Mot de passe")).querySelector(".rg-sw").click()); await p.type('input[placeholder="Mot de passe"]', S.mdp); }
     await clicTexte("button", "Créer le salon");
     if (!(await attendre(() => M.lobby !== "", 20000))) { log("ÉCHEC création"); return fin(false); }
     R.code = await ev(() => M.lobby); log("salon créé", R.code);

@@ -397,6 +397,7 @@ const SVG = {
   amis: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.3 5 2.7 5 5.8"/>',
   salon: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',  // flèche de retour (bouton « Lobby »)
   stats: '<path d="M6 20v-7M12 20V6M18 20v-10"/>',
+  entrer: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M4 12h11M11 8l4 4-4 4"/>', oeil: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   // 10.0 : icônes des pages de réglages (mêmes dessins dans design.py, ICONES_REGLAGES)
   enveloppe: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7l8 6 8-6"/>', horloge: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   ami_ok: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5 1.6 0 3 .5 4 1.3"/><path d="M15 18l2.2 2.2L22 15.5"/>',
@@ -583,8 +584,13 @@ function dialogue(titre, texte, boutons, largeur = 480) {
 }
 const confirmer = (titre, texte, oui = "Confirmer", non = "Annuler") => dialogue(titre, texte, [[non, false, "discret"], [oui, true]]);
 const informer = (texte, titre = "SMOUT") => dialogue(titre, texte, [["OK", true]]);
-function entete(titre, onRetour, droite) {
-  return h("div.entete", {}, onRetour ? icone("retour", onRetour, false, "Retour") : h("div", { style: { width: "40px" } }), h("div.milieu", {}, titre), droite || h("div", { style: { width: "40px" } }));
+// 10.0 : bouton retour avec le nom de la page où l'on revient (« ‹ Accueil »), comme BoutonRetour du PC
+function boutonRetour(onRetour, nom, aria = "Retour") {
+  return h("button.icone.retour-pill", { type: "button", "aria-label": aria, onclick: () => onRetour(), html: `${svg("retour")}<span>${nom}</span>` });
+}
+const nomRetour = f => f === accueil ? "Accueil" : f === menuSolo ? "Solo" : f === multiAccueil ? "Multijoueur" : f === themes ? "Thèmes" : "Retour";
+function entete(titre, onRetour, droite, nom) {
+  return h("div.entete", {}, onRetour ? boutonRetour(onRetour, nom || nomRetour(onRetour)) : h("div", { style: { width: "40px" } }), h("div.milieu", {}, titre), droite || h("div", { style: { width: "40px" } }));
 }
 function fenetreAide() {
   const ex = etat => { const t = tuile(38); t.maj("A", etat); return t; };
@@ -787,14 +793,7 @@ async function solo(mode = "libre") {
   if (mode === "mdj" && Compte.email()) { try { await Compte.tirer(); } catch (e) {} }  // 9.17 : déjà joué sur un autre appareil du compte ?
   const conf = configSolo(); const auj = aujourdhui();
   const difficile = !!conf.difficile && mode !== "mdj";
-  if (mode === "mdj" && conf.last_mdj === auj) {
-    const [serie] = serieMotDuJour();
-    ecran(entete("Mot du jour", accueil), h("div.centre", { style: { flex: 1, justifyContent: "center", gap: "10px" } },
-      h("div.titre", { style: { fontSize: "44px", textAlign: "center" } }, "Déjà joué aujourd'hui"),
-      h("div.t2", { style: { fontSize: "18px", marginBottom: "18px", textAlign: "center" } }, (serie ? `Série en cours : ${serie} jour${serie > 1 ? "s" : ""}. ` : "") + "Revenez demain pour un nouveau mot."),
-      bouton("Retour à l'accueil", accueil, { largeur: 240, hauteur: 52 })));
-    return;
-  }
+  if (mode === "mdj" && conf.last_mdj === auj) { mdjDejaJoue(); return; }  // 10.0 : résultat du jour, compte à rebours, classement
   let mot, essais;
   if (mode === "mdj") { mot = await motGraine(trier(MOTS.liste), "mdj:" + auj); essais = 7; }  // la journée ne compte comme jouée que lorsque le mot est vu (victoire, défaite ou abandon) : en quittant avant, on reprend avec ses essais
   else {
@@ -817,8 +816,8 @@ async function solo(mode = "libre") {
   // taille de la grille (− 100 % +) et aide
   const zm = h("span.t2", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round(lireZoom() * 100)} %`);
   const zoom = d => { const z = Math.round(Math.max(0.6, Math.min(1.6, lireZoom() + d)) * 100) / 100; majConfig({ user_zoom: z }); zm.textContent = `${Math.round(z * 100)} %`; g.cases.flat().forEach(t => t.taille(taille())); kb.zoom(z); };
-  ecran(entete(titre, quitter, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide"))),
-    h("div.centre", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sTot), h("div", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));
+  ecran(entete(titre, quitter, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide")), mode === "mdj" ? "Accueil" : "Solo"),
+    h("div.centre.jeu-solo", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sTot), h("div.zone-grille", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));  // 10.0 : sur téléphone, grille centrée et clavier en bas
   enJeu = true;
   if (mode === "marathon") {  // 9.4 : classement en direct (colonne à gauche sur grand écran ; une ligne sous les stats sinon)
     const b = classementBloc("marathon", { valeur: marathon.score });
@@ -902,6 +901,8 @@ async function solo(mode = "libre") {
       if (mode === "mdj") {
         const d = new Date(); const t = `Mot du jour ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}` + (difficile ? " (difficile)" : "");
         partage = textePartage(t, S.historique, essaisTxt.replace(/ /g, ""), null, D.url_web);
+        // 10.0 : grille du jour gardée pour la page « déjà joué » (lettres masquées tant qu'on ne demande pas à les voir)
+        majConfig({ mdj_resultat: { d: auj, v: !!victoire, e: nEssais, max: essais, t: ec, partage, lignes: S.lignes.map(([t, r]) => [(Array.isArray(t) ? t.join("") : String(t)), r.map(x => ({ bien: "b", mal: "m" }[x] || "a")).join("")]) } });
       }
       titreFin = victoire ? (mode === "mdj" ? "Bravo, mot du jour trouvé !" : "Bravo, mot trouvé !") : "Perdu…";
       stats = mode === "mdj" ? [["Temps", mmss(ec)], ["Essais", essaisTxt]] : [["Temps", mmss(ec)], ["Score", nombre(sc), "var(--mal-t)"], ["Essais", essaisTxt]];
@@ -1032,6 +1033,30 @@ function enregistrerMarathon(nb, score, dernier = "", reglages = null) {
   majConfig({ stats: st }); return nouveau;
 }
 
+/* 10.0 : mot du jour déjà joué : ma grille (lettres cachées par défaut pour ne pas divulgâcher), temps, essais, série,
+   compte à rebours jusqu'au prochain mot, partage et classement de la semaine (comme mdj_deja_joue de page_solo.py) */
+function tempsAvantDemain() {
+  const d = new Date(), m = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d, hh = Math.floor(m / 3600000), mn = Math.floor(m % 3600000 / 60000);
+  return hh ? `${hh} h ${String(mn).padStart(2, "0")}` : `${Math.max(1, mn)} min`;
+}
+function mdjDejaJoue() {
+  const r = lireConfig().mdj_resultat, [serie] = serieMotDuJour(), ok = r && r.d === aujourdhui() && Array.isArray(r.lignes);
+  const carte = h("div.rg-carte.mdj-fini"), msg = h("div.gras.msg-copie");
+  const compte = h("b"), prochain = h("div.t2.prochain", {}, "Prochain mot dans ", compte);
+  const majCompte = () => { compte.textContent = tempsAvantDemain(); if (enAccueil === false && !document.body.contains(compte)) clearInterval(minuteur); };
+  const minuteur = setInterval(majCompte, 20000); nettoyageEcran.push(() => clearInterval(minuteur)); majCompte();
+  const stats = h("div.stats", {}, ...(ok ? [stat("Temps", mmss(r.t || 0), null, 26), stat("Essais", r.v ? `${r.e} / ${r.max}` : `– / ${r.max}`, null, 26)] : []), stat("Série", `🔥 ${serie || 0}`, null, 26));
+  if (ok) {
+    const grille = h("div.mdj-grille"); let montre = false;
+    const dessiner = () => grille.replaceChildren(...r.lignes.map(([m, e]) => h("div.ligne", {}, [...e].map((c, i) => { const t = tuile(32, true); t.maj(montre ? (m[i] || "") : "", { b: "bien", m: "mal" }[c] || "absent"); return t; }))));
+    const voir = bouton("Afficher les lettres", () => { montre = !montre; dessiner(); voir.textContent = montre ? "Masquer les lettres" : "Afficher les lettres"; }, { variante: "discret", largeur: 220 });
+    dessiner();
+    carte.append(h("div.gras.mdj-titre", {}, r.v ? `Trouvé en ${r.e} essai${r.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"), grille, voir, stats, prochain,
+      r.partage ? bouton("Partager le résultat", () => partager(r.partage, msg), { largeur: 260, variante: "secondaire" }) : null, msg);
+  } else carte.append(h("div.gras.mdj-titre", {}, "Déjà joué aujourd'hui"), stats, prochain);
+  ecran(entete("", accueil), h("div.rg.page-mdj-fini", {}, h("div.rg-titre", {}, "Mot du jour"), carte, h("div", { style: { height: "20px" } }), classementBloc("mdj")));
+}
+
 /* ------------------------------------------------------------------ statistiques */
 function statistiques() {
   const st = lireStats();
@@ -1039,7 +1064,8 @@ function statistiques() {
     const taux = s.parties ? Math.round(100 * s.victoires / s.parties) : 0, mx = Math.max(1, ...Object.values(s.repartition));
     const barres = [1, 2, 3, 4, 5, 6, 7, 8].filter(n => n <= 7 || s.repartition[n]).map(n => { const v = s.repartition[n] || 0;
       return h("div.ligne", { style: { gap: "8px", margin: "2px 0" } }, h("span.chiffres.t2", { style: { width: "14px", fontSize: "13px" } }, String(n)),
-        h("div", { style: { width: `calc(18px + ${Math.round(70 * v / mx)}%)`, background: v && v === mx ? "var(--bien)" : "var(--tuile)", color: v && v === mx ? "var(--sur-bien)" : "var(--texte)", borderRadius: "5px", fontSize: "11px", textAlign: "right", padding: "1px 6px", fontFamily: "var(--f-chiffres)" } }, String(v))); });
+        v ? h("div", { style: { width: `calc(18px + ${Math.round(70 * v / mx)}%)`, background: v === mx ? "var(--bien)" : "var(--tuile)", color: v === mx ? "var(--sur-bien)" : "var(--texte)", borderRadius: "5px", fontSize: "11px", textAlign: "right", padding: "1px 6px", fontFamily: "var(--f-chiffres)" } }, String(v))
+          : h("div.barre-vide", { style: { width: "10px", height: "6px", borderRadius: "3px", background: "var(--tuile)", margin: "6px 0" } })); });  // 10.0 : plus de pastille « 0 »
     return h("div.panneau", { style: { padding: "20px", flex: "1 1 280px" } }, h("div.gras", { style: { fontSize: "18px" } }, nom),
       h("div.ligne", { style: { gap: "14px", margin: "8px 0 10px" } }, stat("Parties", String(s.parties), null, 22), stat("Réussite", `${taux} %`, null, 22), stat("Série", String(s.serie), null, 22), stat("Max", String(s.meilleure_serie), null, 22)), ...barres);
   };
@@ -1328,7 +1354,7 @@ const SV = { ".sv": "timestamp" };
    « Se connecter » ailleurs reprend ce joueur et son avancement (le compte remplace les données de l'appareil).
    L'avancement est copié sous /v7/comptes/<uid> (lisible par son seul propriétaire), envoyé après chaque changement, relu au chargement. */
 const CLES_SYNCHRO = ["pseudo", "theme", "custom_themes", "daltonien", "user_zoom", "nb_essais", "nb_lettres_min", "nb_lettres_max", "difficile",
-  "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours"];
+  "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat"];
 const ERREURS_COMPTE = {
   EMAIL_EXISTS: "Cette adresse a déjà un compte : utilise « Se connecter ».", INVALID_EMAIL: "Adresse e-mail invalide.", MISSING_PASSWORD: "Entre un mot de passe.",
   WEAK_PASSWORD: "Mot de passe trop court (6 caractères minimum).", INVALID_LOGIN_CREDENTIALS: "E-mail ou mot de passe incorrect.",
@@ -1495,7 +1521,7 @@ function boutonSalon(question) {
 }
 function barreHaut(onRetour, droite = "") {
   const d = h("div.droite", {}, droite);
-  const e = h("div.barre-haut", {}, icone("retour", onRetour, true, "Retour"), h("div.titre", { style: { fontSize: "24px" } }, "SMOUT"), d); e.droite = d; return e;
+  const e = h("div.barre-haut", {}, boutonRetour(onRetour, "Quitter"), h("div.titre", { style: { fontSize: "24px" } }, "SMOUT"), d); e.droite = d; return e;
 }
 
 /* ---------- Multijoueur : créer ou rejoindre */
@@ -1538,13 +1564,15 @@ async function multiAccueil() {
     if (!(await FB.jeton())) return informer("Connexion au serveur impossible.", "Pas de connexion");
     if (!(await rejoindre(pe.code, pe.mdp || "", true, Number(pe.score) || 0))) { M.oublier(); afficherReprise(); informer("Cette partie est terminée ou le salon n'existe plus.", "Partie terminée"); }
   }
-  const tuileAction = (cls, t, st, f) => h("button.action." + cls, { onclick: f }, h("div.t", {}, t), h("div.s", {}, st));
-  ecran(h("div.entete", {}, icone("retour", accueil, false, "Retour"), h("div.milieu", { style: { color: "var(--texte)", fontWeight: 600, fontSize: "18px" } }, "Multijoueur"), h("div.ligne", { style: { gap: "10px" } }, puce)),  // 9.13 : plus de bouton Amis (le pseudo ouvre le panneau profil + amis)
-    h("div.centre", { style: { flex: 1, justifyContent: "center", paddingBottom: "60px" } }, h("div", { style: { width: "min(800px, 94vw)" } },
+  // 10.0 : titre à gauche en haut, cartes compactes avec une icône
+  const tuileAction = (cls, ic, t, st, f) => h("button.action." + cls, { onclick: f }, h("span.ico", { html: svg(ic, 24) }), h("div", {}, h("div.t", {}, t), h("div.s", {}, st)));
+  ecran(h("div.entete", {}, boutonRetour(accueil, "Accueil"), h("div.milieu"), h("div.ligne", { style: { gap: "10px" } }, puce)),  // 9.13 : plus de bouton Amis (le pseudo ouvre le panneau profil + amis)
+    h("div.centre", { style: { paddingBottom: "40px" } }, h("div.page-multi", { style: { width: "min(800px, 94vw)" } },
+      h("div.rg-titre", {}, "Multijoueur"),
       zoneReprise,
       h("div.actions", {},
-        tuileAction("a-creer", "Créer un salon", "Choisis le mode et invite tes amis", async () => pseudoOk(multiAccueil) && await pseudoLibreOuProfil(multiAccueil) && creerSalon()),
-        tuileAction("a-rejoindre", "Rejoindre un salon", "Avec un code ou depuis la liste", async () => pseudoOk(multiAccueil) && await pseudoLibreOuProfil(multiAccueil) && rejoindreSalon())))));
+        tuileAction("a-creer", "plus", "Créer un salon", "Choisis le mode et invite tes amis", async () => pseudoOk(multiAccueil) && await pseudoLibreOuProfil(multiAccueil) && creerSalon()),
+        tuileAction("a-rejoindre", "entrer", "Rejoindre un salon", "Avec un code ou depuis la liste", async () => pseudoOk(multiAccueil) && await pseudoLibreOuProfil(multiAccueil) && rejoindreSalon())))));
   afficherReprise();
 }
 
@@ -1841,6 +1869,9 @@ function classementBloc(type, live = null) {
     const i = l.findIndex(e => (live ? e.vivant : e.uid === moiUid) && (live || moiUid));
     const lignes = l.map((e, k) => ligne(Object.assign(e, { coupes: coupes[e.uid] || 0, prec: precDe[e.uid] || null }), rangDe(k), k === i));  // 9.8 : tout le classement (5 lignes visibles, on fait défiler ; ma ligne reste collée en haut ou en bas)
     corps.replaceChildren(...(lignes.length ? lignes : [h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Personne pour le moment.")]));
+    // 10.0 : cadre de 5 lignes exactement (sinon le haut de la 5e dépassait derrière ma ligne collée en bas)
+    const ajuster = () => { if (lignes.length < 2) return; const pas = lignes[1].offsetTop - lignes[0].offsetTop; if (pas > 0) corps.style.maxHeight = `${pas * 4 + lignes[0].offsetHeight}px`; };
+    requestAnimationFrame(ajuster); setTimeout(ajuster, 400);
     if (live) { const devant = i > 0 ? l[i - 1] : null; note.textContent = devant ? `Encore ${nombre(devant.valeur - live.valeur + 1)} pts pour dépasser ${capitaliser(devant.pseudo)}` : "Tu es en tête !";
       b.rang = i + 1; b.devant = devant; b.dispatchEvent(new Event("pret")); }
     else if (!Compte.email()) note.textContent = "Crée un compte pour apparaître dans le classement.";
@@ -1999,7 +2030,7 @@ async function rejoindreSalon() {
   let vueMdp = null;
   mdp.addEventListener("keydown", e => e.key === "Enter" && verifierMdp());
   async function verifierMdp() { if (!(await rejoindre(codeCible, mdp.value.trim(), true))) erreurMdp.textContent = "Mot de passe incorrect"; }
-  ecran(h("div.entete", {}, icone("retour", multiAccueil, false, "Retour")),
+  ecran(h("div.entete", {}, boutonRetour(multiAccueil, "Multijoueur")),
     h("div.centre", {}, h("div", { style: { width: "min(748px, 94vw)" } },
       h("div.titre", { style: { fontSize: "min(46px, 10vw)", margin: "6px 0 20px" } }, "Rejoindre un salon"),
       h("div.ligne.rejoindre", { style: { marginTop: "0" } }, h("span.gras", {}, "Code du salon"), code,
@@ -2040,18 +2071,16 @@ async function rejoindreSalon() {
 }
 
 /* ---------- création */
-function creerSalon() {
+function creerSalon() {  // 10.0 : en liste, comme les Paramètres (visibilité en sélecteur, cadenas sur « Privé » ; mot de passe en interrupteur)
   let pub = true;
-  const cPub = choix("Public", "Visible dans la liste des salons", () => setVis(true), 306, "var(--succes)"), cPri = choix("Privé", "Seulement avec le code", () => setVis(false), 306, "var(--mal)", "cadenas");
-  const setVis = v => { pub = v; cPub.sel(v); cPri.sel(!v); };
-  const champ = h("input.champ.cache", { placeholder: "Mot de passe", style: { width: "100%", marginTop: "10px" } });
-  const caseMdp = caseACocher("Mot de passe", false, v => { champ.classList.toggle("cache", !v); if (v) champ.focus(); else champ.value = ""; });
-  ecran(h("div.entete", {}, icone("retour", multiAccueil, false, "Retour")), h("div.centre", {}, h("div", { style: { width: "min(700px, 94vw)" } },
-    h("div.titre", { style: { fontSize: "min(46px, 10vw)", margin: "14px 0 24px" } }, "Créer un salon"),
-    h("div.panneau", { style: { padding: "30px" } }, h("div.gras", { style: { fontSize: "18px", marginBottom: "12px" } }, "Visibilité"),
-      h("div.ligne", { style: { gap: "12px", flexWrap: "wrap" } }, cPub, cPri), h("div", { style: { height: "26px" } }), caseMdp, champ,
-      h("div", { style: { marginTop: "24px" } }, bouton("Créer le salon", valider, { grand: true, largeur: 632 }))))));
-  setVis(true);
+  const vis = segments(["Public", "Privé"], "Public", v => { pub = v === "Public"; });
+  vis.classList.add("rg-seg-texte"); vis.querySelectorAll("button")[1].insertAdjacentHTML("afterbegin", svg("cadenas", 16));
+  const champ = h("input.champ", { placeholder: "Mot de passe", style: { width: "100%" } });
+  const ligneMdp = h("div.rg-l.cache", {}, champ);
+  const caseMdp = interrupteur(false, v => { ligneMdp.classList.toggle("cache", !v); if (v) champ.focus(); else champ.value = ""; });
+  ecran(h("div.entete", {}, boutonRetour(multiAccueil, "Multijoueur")), h("div.rg.page-creer", {}, h("div.rg-titre", {}, "Créer un salon"),
+    h("div.rg-gt", {}, "Salon"), h("div.rg-carte", {}, ligneReglage("oeil", "Visibilité", vis), ligneReglage("cadenas", "Mot de passe", caseMdp), ligneMdp),
+    h("div", { style: { height: "22px" } }), (b => { b.style.width = "100%"; return b; })(bouton("Créer le salon", valider, { grand: true, largeur: 9999 }))));
   async function valider() {
     Object.assign(M.reglages, { password: caseMdp.valeur ? champ.value.trim() : "", visible: pub, game_mode: "CLASSIQUE", rounds: 3, essais: 8, min: 6, max: 7, timer: 180 });
     if (!(await FB.jeton())) return informer("Connexion au serveur impossible.", "Pas de connexion");
@@ -2100,7 +2129,7 @@ function salon() {
   const zoneHote = h("div", {}, h("div.caps.section", {}, "Mode de jeu"), gm, regle);
   const zoneReglages = h("div", {}, h("div.caps.section", {}, "Réglages de la partie"), h("div.grille-reglages", {}, cRounds, sTemps, sEssais, cLettres), h("div", { style: { marginTop: "10px" } }, cCache), noteChoix);
   const noteInvite = h("div.t2", { style: { fontSize: "14px", marginTop: "14px" } }, "L'hôte choisit le mode et les réglages.");
-  const panneauPartie = h("div.panneau.salon-partie", { style: { flex: 1, minWidth: "min(300px, 100%)", padding: "22px" } }, bandeau, zoneHote, zoneReglages, noteInvite, h("div", { style: { marginTop: "18px" } }, lancer));
+  const panneauPartie = h("div.panneau.salon-partie", { style: { flex: 1, minWidth: "min(300px, 100%)", padding: "22px" } }, bandeau, zoneHote, zoneReglages, noteInvite, h("div.barre-lancer", { style: { marginTop: "18px" } }, lancer));  // 10.0 : sur téléphone, « Lancer » reste en bas de l'écran
   ecran(barre, h("div", { style: { padding: "18px 4vw 30px" } },
     h("div.ligne.salon-tete", {}, h("div", { style: { minWidth: "0" } }, titre, statut), h("div.ligne", { style: { marginLeft: "auto", gap: "12px", flexWrap: "wrap", justifyContent: "flex-end" } }, btnInviter, boite)),
     h("div.ligne", { style: { marginTop: "20px", gap: "20px", alignItems: "flex-start", flexWrap: "wrap" } },
@@ -2135,13 +2164,13 @@ function salon() {
   }
   [cLettres, cRounds, sEssais, sTemps].forEach(w => { const s0 = w.set; w.set = (...a) => { s0(...a); majModes(); }; });  // le bandeau suit les réglages
   // action (9.1) : [texte, fonction] → « Passer spectateur » sur sa propre ligne, « Prendre la place » sur une place libre (spectateur)
-  function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, couleur) {  // donner : « Donner l'hôte » (affiché pour l'hôte sur la ligne des autres joueurs)
+  function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, couleur, libres) {  // donner : « Donner l'hôte » (affiché pour l'hôte sur la ligne des autres joueurs)
     // 9.16 : couleur du thème du joueur (sa couleur principale publiée en entrant), autour de son nom et sur son avatar
     const cj = nom && /^#[0-9a-fA-F]{6}$/.test(couleur || "") ? couleur : couleurAvatar(i);
     slot.className = "joueur" + (nom ? " plein" : ""); slot.innerHTML = ""; slot.style.setProperty("--jc", cj); slot.style.boxShadow = nom ? `inset 0 0 0 2px ${cj}` : "";
     const avatar = (n, t, k) => { const e = window.avatar(n, t, k); e.style.background = cj; e.style.color = contraste(cj); return e; };
     const lienAction = action ? h("button.lien.action-place", { style: { color: "var(--mal-t)", fontWeight: 600, fontSize: "14px", marginLeft: "auto" }, onclick: action[1] }, action[0]) : null;
-    if (!nom) { slot.append(h("div.avatar", { style: { width: "36px", height: "36px", background: "var(--vide)" } }), h("span.n", { style: { color: "var(--texte-absent-t)" } }, "Place libre"), lienAction || ""); return; }
+    if (!nom) { slot.className = "joueur libre"; slot.append(h("span.n", { style: { color: "var(--texte-absent-t)" } }, libres > 1 ? `+ ${libres} places libres` : "+ 1 place libre"), lienAction || ""); return; }  // 10.0 : une seule ligne pour les places libres
     if (lienAction && !hote && !donner && !deco) { slot.append(avatar(nom, 36, i), h("span.n", {}, capitaliser(nom) + (moi ? " (vous)" : "")), lienAction); return; }
     slot.append(...[avatar(nom, 36, i), h("span.n", {}, capitaliser(nom) + (moi ? " (vous)" : "")),
       donner ? h("button.lien.r.donner-hote", { style: { color: "var(--mal-t)", fontWeight: 600, fontSize: "14px" }, onclick: donner }, "Donner l'hôte") :
@@ -2178,11 +2207,12 @@ function salon() {
         const pids = Object.keys(p), n = pids.length;
         const sp = Object.entries(d.spectateurs || {}).filter(([, v]) => !serverNow || serverNow - ((v || {}).last_seen || 0) <= 25000).length;
         nbSpect.textContent = `👁  ${sp} spectateur${sp > 1 ? "s" : ""}`; nbSpect.classList.toggle("cache", !sp);
-        let libreVu = false;
+        let libreVu = false; const nLibres = slots.length - pids.length;
         slots.forEach((sl, i) => { const pid = pids[i]; if (pid) dessinerJoueur(sl, i, p[pid].name, pid === hid, serverNow > 0 && (serverNow - (p[pid].last_seen || 0)) / 1000 > 12, pid === FB.uid,
           M.estHote && pid !== FB.uid && pid !== hid ? () => donnerHote(pid, p[pid].name) : null, pid === FB.uid && !M.estHote ? ["Passer spectateur", passerSpectateur] : null,
           (p[pid].theme || {}).c || (pid === FB.uid ? P.accent : null));
-          else { dessinerJoueur(sl, i, null, false, false, false, null, M.spectateur && !libreVu ? ["Prendre la place", prendrePlace] : null); libreVu = true; } });
+          else if (libreVu) { sl.className = "joueur cache"; sl.innerHTML = ""; }
+          else { dessinerJoueur(sl, i, null, false, false, false, null, M.spectateur ? ["Prendre la place", prendrePlace] : null, null, nLibres); libreVu = true; } });
         statut.textContent = `En attente des joueurs · ${n} sur ${MAX_JOUEURS}` + (M.reglages.visible ? "" : "  ·  salon privé");
         [cRounds, sEssais, cLettres, sTemps].forEach(w => w.activer(M.estHote)); Object.values(cartes).forEach(c => c.disabled = !M.estHote);
         zoneHote.classList.toggle("cache", !M.estHote); noteInvite.classList.toggle("cache", M.estHote); bandeau.classList.toggle("cache", M.estHote);
@@ -2339,7 +2369,7 @@ async function partie() {
     h("div.t2", { style: { fontSize: "12px", marginTop: "auto" } }, "Le jeu continue : tu peux jouer pendant que ce panneau est ouvert."));
   let tInviter = null;  // 9.2 : inviter des amis pendant la partie (ils entrent en spectateurs) ; panneau créé au 1er clic, après ecran()
   const barreDroite = spect ? h("div", { style: { width: "40px" } }) : h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("amis", () => (tInviter = tInviter || panneauInviter()).ouvrir(), false, "Inviter des amis"), cloche);
-  ecran(h("div.entete", {}, h("div.ligne.gauche", {}, (e => { e.dataset.dialogue = "1"; return e; })(icone("retour", quitterJeu, false, "Quitter")), btnSalon), info, barreDroite),
+  ecran(h("div.entete", {}, h("div.ligne.gauche", {}, (e => { e.dataset.dialogue = "1"; return e; })(boutonRetour(quitterJeu, "Quitter", "Quitter")), btnSalon), info, barreDroite),
     spect ? h("div.centre.vue-spect", {}, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, sCode), h("div.bandeau-spect", {}, "👁  Spectateur · tu regardes la partie"), advZone) :
     large ? h("div.ligne", { style: { alignItems: "flex-start", flexWrap: "wrap", justifyContent: "center" } },
       h("div.centre", { style: { flex: 1, minWidth: "320px" } }, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, sS, sCode), zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "8px 0 4px" } }, msg, lienDef), suivant, h("div", { style: { margin: "4px 0 16px" } }, kb)),

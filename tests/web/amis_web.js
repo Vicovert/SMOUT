@@ -47,7 +47,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("liste : Bob et Chloe « En ligne »", await attendre(A, () => [...document.querySelectorAll(".ti-ami")].filter(x => /En ligne/.test(x.textContent)).length === 2, 12000));
   // A crée un salon protégé et invite B
   await ev(A, () => multiAccueil()); await sleep(400); await ev(A, () => document.querySelector("button.a-creer").click()); await sleep(400);
-  await ev(A, () => { [...document.querySelectorAll(".case")].find(x => x.textContent.includes("Mot de passe")).click(); document.querySelector("input[placeholder='Mot de passe']").value = "chat"; [...document.querySelectorAll("button")].find(x => x.textContent === "Créer le salon").click(); }); await sleep(1500);
+  await ev(A, () => { [...document.querySelectorAll(".rg-l")].find(x => x.textContent.includes("Mot de passe")).querySelector(".rg-sw").click(); document.querySelector("input[placeholder='Mot de passe']").value = "chat"; [...document.querySelectorAll("button")].find(x => x.textContent === "Créer le salon").click(); }); await sleep(1500);
   const code = await ev(A, () => M.lobby);
   await ev(A, () => Amis.tic());
   ok("salon : bouton « Inviter des amis »", await ev(A, () => !!document.querySelector(".btn-inviter-amis:not(.cache)")));

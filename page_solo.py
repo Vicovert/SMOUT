@@ -364,7 +364,6 @@ class PageJeu(tk.Frame):
             case.set_curseur(i == len(self.mot_tape))
 
 
-COULEUR_PARAMETRES = "#EDEFF7"  # bouton Paramètres clair, bien distinct du fond (même que .carte-menu.params du web)
 COULEUR_MARATHON = "#A78BFA"  # couleur propre au Marathon (même que COULEUR_MARATHON de smout.js)
 
 def resume_reglages(c):
@@ -391,7 +390,8 @@ class PageMenuSolo(tk.Frame):
         CarteMenu(ligne, "Marathon", f"Record {nombre(rec)} pts" if rec else "Jusqu'à l'erreur", controller.ouvrir_marathon, largeur=390, hauteur=96,
                   couleur=COULEUR_MARATHON, texte="#14182A", icone="infini").pack(side="left", padx=(0, 16))
         CarteMenu(ligne, "Paramètres", resume_reglages(charger_config_solo()), controller.ouvrir_parametres, largeur=390, hauteur=96,
-                  couleur=COULEUR_PARAMETRES, texte="#14182A", icone="engrenage").pack(side="left")
+                  couleur=melanger(P["panneau"], P["mal"], 0.2), texte=P["texte"], texte2=P["texte2"], contour=melanger(P["panneau"], P["mal"], 0.6),
+                  fond_icone=P["mal"], encre_icone=P["sur_mal"], icone="engrenage").pack(side="left")  # 10.0 : aux couleurs du thème, plus voyante (plus de blanc fixe)
         import classements  # 9.9 : classement du marathon sous les cartes, centré
         classements.PanneauClassement(centre, "marathon", largeur=440, on_fiche=lambda u: classements.fiche_joueur(controller, u)).pack(pady=(22, 0))
 

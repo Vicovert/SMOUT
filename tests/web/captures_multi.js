@@ -27,7 +27,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
     await p.screenshot({ path: `/tmp/wm_rejoindre_${l}.png` });
     await p.evaluate(() => multiAccueil()); await sleep(800);
     await p.evaluate(() => document.querySelector("button.a-creer").click()); await sleep(600);
-    ok(`${l}px création : cadenas sur Privé, couleurs différentes`, await p.evaluate(() => { const c = [...document.querySelectorAll(".choix")]; const pri = c.find(x => x.textContent.includes("Privé")), pub = c.find(x => x.textContent.includes("Public")); return !!pri.querySelector(".ico svg") && !pub.querySelector(".ico") && getComputedStyle(pri).getPropertyValue("--mc") !== getComputedStyle(pub).getPropertyValue("--mc") && !document.body.innerText.includes("Protéger") && !document.body.innerText.includes("jamais enregistré"); }));
+    ok(`${l}px création : cadenas sur Privé`, await p.evaluate(() => { const b = [...document.querySelectorAll(".rg-seg button")]; const pri = b.find(x => x.textContent.includes("Privé")), pub = b.find(x => x.textContent.includes("Public")); return !!pri && !!pri.querySelector("svg") && !pub.querySelector("svg"); }));  // 10.0 : sélecteur en liste
     await p.screenshot({ path: `/tmp/wm_creation_${l}.png` });
     await p.evaluate(() => [...document.querySelectorAll("button")].find(x => x.textContent === "Créer le salon").click()); await sleep(2500);
     ok(`${l}px salon créé`, await p.evaluate(() => !!M.lobby && M.estHote));
