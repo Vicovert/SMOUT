@@ -1,4 +1,5 @@
 # Leçons apprises
+- 01/12/2026 (10.0) : pour une refonte visuelle, faire un audit capturé de toutes les pages puis des avant/après injectés dans le vrai site (données réalistes : 8 joueurs, 10+ au classement) avant de coder ; Victor rejette les pages « empilées » sans conception.
 - Les parcours de test doivent vérifier TOUT l'état visible d'une partie reprise (chrono, score, essais, couleurs du clavier), pas seulement une partie de l'état (29/11/2026 : le chrono du mot du jour repartait de zéro malgré un parcours « quitter puis revenir »).
 - 24/11/2026 : CI découpé en 8 jobs courts (base-pc, base-web, 6 tranches de parties) : ~4 min au lieu de 10-25 ; un cache npm exige package-lock.json (ignoré par git) : ne pas l'activer.
 - 24/11/2026 : avant de pousser, chercher dans tests/ les textes et boutons modifiés (robots web et PC) : sinon CI rouge à coup sûr.
