@@ -920,7 +920,6 @@ async function solo(mode = "libre") {
       hist, msgCopie,
       h("div.ligne", { style: { gap: "16px", flexWrap: "wrap", justifyContent: "center" } },
         rejouer ? bouton("Rejouer", rejouer, { largeur: 210, grand: true }) : null,
-        partage ? bouton("Partager le résultat", () => partager(partage, msgCopie), { largeur: 250, grand: true, variante: "secondaire" }) : null,
         bouton("Retour", mode === "mdj" ? accueil : menuSolo, { largeur: 230, grand: true, variante: "discret" }))));
     document.body.append(v); nettoyageEcran.push(() => v.remove());
   }
@@ -1052,7 +1051,7 @@ function mdjDejaJoue() {
     const voir = bouton("Afficher les lettres", () => { montre = !montre; dessiner(); voir.textContent = montre ? "Masquer les lettres" : "Afficher les lettres"; }, { variante: "discret", largeur: 220 });
     dessiner();
     carte.append(h("div.gras.mdj-titre", {}, r.v ? `Trouvé en ${r.e} essai${r.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"), grille, voir, stats, prochain,
-      r.partage ? bouton("Partager le résultat", () => partager(r.partage, msg), { largeur: 260, variante: "secondaire" }) : null, msg);
+      msg);
   } else carte.append(h("div.gras.mdj-titre", {}, "Déjà joué aujourd'hui"), stats, prochain);
   ecran(entete("", accueil), h("div.rg.page-mdj-fini", {}, h("div.rg-titre", {}, "Mot du jour"), carte), h("div.centre", { style: { padding: "0 0 30px" } }, h("div.cl-place")));
   placerClassement(classementBloc("mdj"), "droite");  // même place et même largeur que sur l'accueil

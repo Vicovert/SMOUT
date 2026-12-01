@@ -85,7 +85,6 @@ class EcranFin(tk.Frame):
         self.msg = etiquette(c, "", "texte", 14, P["succes"], True); self.msg.pack(pady=(0, 6))
         bf = tk.Frame(c, bg=P["fond"]); bf.pack()
         if rejouer: Bouton(bf, "Rejouer", self._rejouer, largeur=210, hauteur=54, taille=17).pack(side="left", padx=8)
-        if partage: Bouton(bf, "Copier le résultat", lambda: self._copier(partage), largeur=230, hauteur=54, taille=17, variante="secondaire").pack(side="left", padx=8)
         Bouton(bf, "Retour", self.menu_cmd, largeur=230, hauteur=54, variante="discret", taille=17).pack(side="left", padx=8)
         self.place(relx=0, rely=0, relwidth=1, relheight=1); self.tkraise()
 
@@ -556,9 +555,4 @@ def mdj_deja_joue(page, ctl):
     def tic():
         if compte_l.winfo_exists(): compte_l.config(text=temps_avant_demain()); compte_l.after(20000, tic)
     compte_l.after(20000, tic)
-    if ok and r.get("partage"):
-        msg = etiquette(col, "", "texte", 13, P["succes"]); 
-        def copier():
-            page.clipboard_clear(); page.clipboard_append(r["partage"]); msg.config(text="Résultat copié ✓ — colle-le à tes amis")
-        Bouton(col, "Copier le résultat", copier, largeur=260, hauteur=46, variante="secondaire").pack(pady=(16, 0)); msg.pack(pady=(6, 0))
     classements.PanneauClassement(corps, "mdj", largeur=560, on_fiche=lambda u: classements.fiche_joueur(ctl.controller if hasattr(ctl, "controller") else ctl, u)).pack(pady=(20, 0))

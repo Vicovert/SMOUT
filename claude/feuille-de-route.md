@@ -18,8 +18,9 @@ Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la pro
   - PC aligné sur le site : touches ⌫ et ↵, pastille « avatar + pseudo ✎ » dans le multijoueur, cadenas bien fermé ;
   - Multijoueur : titre à gauche en haut, cartes compactes avec icône ; Créer un salon en liste (Public / 🔒 Privé, mot de passe en interrupteur) ;
   - carte Paramètres du menu Solo aux couleurs du thème (plus de blanc fixe) ;
-  - mot du jour déjà joué : ma grille (lettres cachées, bouton « Afficher les lettres »), temps, essais, série, « Prochain mot dans … », partage, classement de la semaine (`mdj_resultat`, synchronisé avec le compte) ;
+  - mot du jour déjà joué : ma grille (lettres cachées, bouton « Afficher les lettres »), temps, essais, série, « Prochain mot dans … », classement de la semaine (`mdj_resultat`, synchronisé avec le compte) ;
   - statistiques : plus de pastilles « 0 » ;
+  - plus aucun bouton « Partager / Copier le résultat » (demandé par Victor : inutile) ;
   - classements : cadre de 5 lignes exactement (le haut de la 5e dépassait derrière ma ligne collée en bas).
 - Règles Firebase : `v7/push/<uid>` (abos, prefs, joue), lisible et modifiable par son seul propriétaire. Tests : `test_regles` 174, `amis_web` 20 (serveur prévenu), outils de capture `capt_notifs.js` / `capt_notifs_pc.py`.
 - Non vérifiable dans le cloud : réception réelle sur un téléphone et notification Windows (à tester par Victor).
