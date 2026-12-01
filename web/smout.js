@@ -1712,7 +1712,7 @@ const Classements = {
 function classementBloc(type, live = null) {
   const titre = type === "mdj" ? "Classement de la semaine" : "Marathon", sous = live ? "en direct" : type === "mdj" ? texteSemaine(lundiDe()) : "meilleur score";
   const corps = h("div.cl-corps", {}, h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Chargement…")), note = h("div.cl-note");
-  const tete = type === "mdj" && !live ? h("div.cl-tete", {}, h("span.n", {}), h("span.cl-tr", {}, "Mots"), h("span.cl-cm", {}, "Moyenne"), h("span.cl-ct", {}, "Temps moy."))  // 9.12
+  const tete = type === "mdj" && !live ? h("div.cl-tete", {}, h("span.n", {}), h("span.cl-sp", {}, "Sem. dernière"), h("span.cl-tr", {}, "Mots"), h("span.cl-cm", {}, "Moyenne"), h("span.cl-ct", {}, "Temps moy."))  // 9.12 ; 9.25 : place de la semaine dernière
     : !live ? h("div.cl-tete", {}, h("span.n", {}), h("span.cl-mots", {}, "mots"), h("span.cl-meil", {}, "meilleur")) : null;  // 9.10 : marathon
   const moyTxt = m => m === null || m === undefined ? ["–", "pas"] : [m.toFixed(1).replace(".", ","), m <= 3.5 ? "ok" : m <= 4.5 ? "moyen" : "rate"];  // 9.8 : vert ≤ 3,5, jaune ≤ 4,5, rouge au-delà
   const b = h("div.classement.classement-" + type, {}, h("div.tt", {}, h("span", { html: svg(type === "mdj" ? "stats" : "infini", 18) }), titre, tete && type !== "mdj" ? null : h("span.s", {}, sous)), tete, corps, note);
@@ -1723,6 +1723,7 @@ function classementBloc(type, live = null) {
     h("span.cl-mots", {}, h("span.puce.p-neutre", {}, e.det ? String(e.det.mots) : "–")), h("span.cl-meil", {}, h("span.puce.p-serie", {}, nombre(e.valeur))));
   const ligneMdj = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 9.11 : « Aujourd'hui » sous le pseudo
     h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo), flamme(e.actuelle), e.coupes ? h("span.coupe", { title: "Semaines gagnées" }, "🏆 " + e.coupes) : null), h("span.det.j-" + jourTxt(e)[1], {}, "Aujourd'hui : " + jourTxt(e)[0])),
+    h("span.cl-sp", {}, e.prec ? (e.prec === 1 ? "1er" : e.prec + "e") : "–"),
     h("span.cl-tr", {}, h("span.puce.p-mots", {}, String(e.valeur))), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-ct", {}, h("span.puce.p-temps", {}, texteTemps(e.temps))));  // 9.12 : série 🔥 à droite du pseudo
   const ligne = (e, rang, moi) => mdj ? ligneMdj(e, rang, moi) : type === "marathon" && !live ? ligneMarathon(e, rang, moi) : h("div.cl-l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },
     h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("span.n", {}, moi && live ? "Toi" : capitaliser(e.pseudo)),
@@ -1730,18 +1731,20 @@ function classementBloc(type, live = null) {
   (async () => {
     if (!(await FB.jeton())) { corps.replaceChildren(h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Hors ligne")); return; }
     await Classements.pousser();
-    if (type === "mdj" && !live) Classements.semainePrecedente().then(r => {  // 9.25 : bloc « Semaine dernière » (podium + ma place)
-      if (!r || !b.isConnected) return; const med = ["🥇", "🥈", "🥉"];
+    const r = type === "mdj" && !live ? await Classements.semainePrecedente().catch(() => null) : null;  // 9.25 : semaine dernière (podium, ma place, place de chacun)
+    const precDe = {}; if (r) r.liste.forEach((e, k) => { precDe[e.uid] = 1 + r.liste.findIndex(x => Classements.memeRang(x, e)); });
+    if (r) {
+      const med = ["🥇", "🥈", "🥉"];
       const bloc = h("div.cl-prec", {}, h("div.cl-prec-t", {}, h("b", {}, "Semaine dernière")),
         h("div.cl-prec-p", {}, ...r.liste.slice(0, 3).map((e, k) => h("span", {}, med[k] + " " + capitaliser(e.pseudo)))), r.rang ? h("div.cl-prec-m", {}, "Toi : ", h("b", {}, r.rang === 1 ? "1er" : r.rang + "e")) : null);
       (tete || corps).before(bloc);  // le résumé d'abord, puis les intitulés de colonnes et le tableau (les intitulés ne coupent pas la lecture)
-    }).catch(() => {});
+    }
     let l = type === "mdj" && !live ? await Classements.lireHebdo(lundiDe()) : await Classements.lire(type); const moiUid = Compte.email() ? FB.uid : null;
     const coupes = mdj ? await Classements.premieres().catch(() => ({})) : {};
     if (live) { l = l.filter(e => e.uid !== moiUid); l.push({ uid: moiUid, pseudo: pseudo(), valeur: live.valeur, vivant: true }); l.sort((a, b) => b.valeur - a.valeur || (a.vivant ? -1 : 1)); }
     const rangDe = i => 1 + l.findIndex(x => x.valeur === l[i].valeur && (live || type !== "mdj" || (x.moy ?? 9) === (l[i].moy ?? 9) && (x.temps ?? 1e9) === (l[i].temps ?? 1e9)));  // ex aequo : même rang
     const i = l.findIndex(e => (live ? e.vivant : e.uid === moiUid) && (live || moiUid));
-    const lignes = l.map((e, k) => ligne(Object.assign(e, { coupes: coupes[e.uid] || 0 }), rangDe(k), k === i));  // 9.8 : tout le classement (5 lignes visibles, on fait défiler ; ma ligne reste collée en haut ou en bas)
+    const lignes = l.map((e, k) => ligne(Object.assign(e, { coupes: coupes[e.uid] || 0, prec: precDe[e.uid] || null }), rangDe(k), k === i));  // 9.8 : tout le classement (5 lignes visibles, on fait défiler ; ma ligne reste collée en haut ou en bas)
     corps.replaceChildren(...(lignes.length ? lignes : [h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Personne pour le moment.")]));
     if (live) { const devant = i > 0 ? l[i - 1] : null; note.textContent = devant ? `Encore ${nombre(devant.valeur - live.valeur + 1)} pts pour dépasser ${capitaliser(devant.pseudo)}` : "Tu es en tête !";
       b.rang = i + 1; b.devant = devant; b.dispatchEvent(new Event("pret")); }

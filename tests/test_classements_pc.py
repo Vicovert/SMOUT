@@ -76,5 +76,6 @@ f.destroy() if hasattr(f, "destroy") else None
 app.creer_menu_accueil(); pump(0.5); page = app.container.winfo_children()[0]
 ok("9.25 : accueil : bloc « Semaine dernière » (podium, « Toi ») avant les intitulés de colonnes", attendre(lambda: pan(page) and pan(page)[0].fait.is_set() and getattr(pan(page)[0], "prec", None) and len(pan(page)[0].zone_prec.winfo_children()) > 0), "")
 tp = " ".join(w.cget("text") for w in tous(pan(page)[0].zone_prec) if isinstance(w, tk.Label))
+ok("9.25 : colonne « Sem. dernière » : Zebulon 1er la semaine dernière", getattr(pan(page)[0], "prec_de", {}).get(uz) == 1, getattr(pan(page)[0], "prec_de", None))
 ok("9.25 : le bloc montre le podium, sans date", "Semaine dernière" in tp and "Zebulon" in tp and not any(c.isdigit() for c in tp.replace("Toi", "")), tp)
 print(f"{sum(res)}/{len(res)} conformes"); app.destroy()

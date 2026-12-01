@@ -4,6 +4,7 @@ Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la pro
 
 ## 9.25
 - Classement HEBDOMADAIRE du mot du jour (demandé par Victor), remis à zéro chaque lundi (heure locale, comme le mot du jour) : mots trouvés, moyenne d'essais et temps moyen de la semaine ; tri mots, puis moyenne, puis temps moyen. Données : `classements/hebdo/<lundi>/<uid>` (nouvelles règles Firebase, `mots` 0–7, `moyenne` 1–8, `temps` 1–86 400…) ; le compteur de la semaine est dans les statistiques (`stats.mdj_sem`, synchronisé avec le compte, repris depuis l'historique la 1re fois ; `synchroSemaine` / `synchro_semaine`).
+- Colonne « Sem. dernière » (place de chacun la semaine dernière : 1er, 2e… ou « – ») entre le pseudo et « Mots » (demandée par Victor ; le nom « S-1 » est remplacé).
 - Bloc « Semaine dernière » (sans dates) au-dessus des intitulés de colonnes : podium des 3 premiers et « Toi : 8e ». La 1re personne qui ouvre le jeu après le lundi enregistre le podium dans `podiums/<lundi>` (écrit une seule fois : règle de la base ; le 1er doit figurer au classement de la semaine avec le même nombre de mots).
 - « Premières places 🏆 » : nombre de semaines gagnées (podiums/*/p1/uid), dans la fiche joueur, et pastille 🏆 N à côté de la flamme dans le classement (ordinateur et appli PC ; masquée sur téléphone, pseudo trop serré).
 - Fiche joueur : « Mots du jour » devient « Total de mots du jour trouvés » (ne se remet jamais à zéro) ; « Moyenne » retiré. Classement un peu plus large sur ordinateur (540 px site, 520 px appli).

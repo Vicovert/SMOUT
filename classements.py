@@ -153,6 +153,7 @@ class PanneauClassement(tk.Frame):
             etiquette(tt, "Temps moy.", "texte", 11, P["texte2"], True, width=9, anchor="e").pack(side="right", padx=(0, 4))  # 9.24
             etiquette(tt, "Moyenne", "texte", 11, P["texte2"], True, width=8, anchor="e").pack(side="right", padx=(0, 4))  # 9.12
             etiquette(tt, "Mots", "texte", 11, P["texte2"], True, width=7, anchor="e").pack(side="right")
+            etiquette(tt, "Sem. dernière", "texte", 11, P["texte2"], True, width=11, anchor="e").pack(side="right")  # 9.25 : place de la semaine dernière
         self.mar = type_ == "marathon" and live is None  # 9.10 : 2 lignes (pseudo puis réglages), colonnes « mots » et « meilleur »
         if self.mar:
             t.winfo_children()[-1].pack_forget()
@@ -170,7 +171,9 @@ class PanneauClassement(tk.Frame):
             pousser()
             if self.type == "mdj" and self.live is None:
                 self.res = lire_hebdo(design.lundi_de())
-                try: self.prec = semaine_precedente(); self.coupes = premieres()
+                try:
+                    self.prec = semaine_precedente(); self.coupes = premieres()
+                    self.prec_de = {e["uid"]: 1 + next(k for k, x in enumerate(self.prec["liste"]) if meme_rang(x, e)) for e in self.prec["liste"]} if self.prec else {}
                 except Exception: self.prec, self.coupes = None, {}
             else: self.res = lire(self.type)
         except Exception: self.res = None
@@ -232,6 +235,8 @@ class PanneauClassement(tk.Frame):
                 puce(f, texte_temps(e.get("temps")), P["texte"], 64, gras=e.get("temps") is not None).pack(side="right", padx=(4, 2))  # 9.24 : temps moyen
                 puce(f, "–" if m is None else f"{m:.1f}".replace(".", ","), mc, 64, gras=m is not None).pack(side="right", padx=(4, 2))
                 puce(f, str(e["valeur"]), BLEU_MDJ, 56).pack(side="right", padx=4)
+                p_prec = (getattr(self, "prec_de", None) or {}).get(e["uid"])  # 9.25 : place la semaine dernière (« 1er », « 2e », « – »)
+                etiquette(f, "–" if not p_prec else "1er" if p_prec == 1 else f"{p_prec}e", "texte", 11, P["texte2"], True, width=8, anchor="e").pack(side="right")
             elif self.mar:
                 puce(f, design.nombre(e["valeur"]), P["mal"], 78).pack(side="right", padx=(4, 2))
                 puce(f, str(e["det"]["mots"]) if e.get("det") else "–", P["texte"], 48).pack(side="right", padx=4)
