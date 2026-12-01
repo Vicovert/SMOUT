@@ -48,11 +48,10 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   ok(`défaite après ${essais} essais`, t3.includes("Perdu") || t3.includes("Bravo"), faux.slice(0, 2).join(","));
   // paramètres
   await p.evaluate(() => parametres()); await sleep(200);
-  ok("paramètres : page centrée", await p.evaluate(() => { const r = document.querySelector(".page-parametres .panneau").getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 3; }));
-  // tuiles « − valeur + » : essais 6 → 4 (deux clics sur −), lettres : le minimum monté à 10 pousse le maximum (10.0 : la taille de la grille se règle en jeu)
+  ok("paramètres : colonne centrée", await p.evaluate(() => { const r = document.querySelector(".page-parametres").getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 3; }));
+  // 10.0 : liste de réglages enregistrée aussitôt : essais en sélecteur (4), longueur « − 6 + à − 10 + » (le minimum monté à 10 pousse le maximum)
   ok("10.0 : plus de taille de la grille dans les paramètres du solo", await p.evaluate(() => !/taille de la grille/i.test(document.querySelector(".page-parametres").innerText)));
-  await p.evaluate(() => { const t = [...document.querySelectorAll(".tuile-reglage")]; const clic = (i, k, n) => { for (let j = 0; j < n; j++) t[i].querySelectorAll(".pas")[k].click(); };
-    clic(0, 0, 5); clic(1, 1, 4); [...document.querySelectorAll("button")].find(x => x.textContent === "Enregistrer").click(); });
+  await p.evaluate(() => { [...document.querySelectorAll(".rg-seg button")].find(b => b.textContent === "4").click(); for (let k = 0; k < 4; k++) document.querySelectorAll(".rg-plage .rg-pas")[0].querySelectorAll("button")[1].click(); });
   const conf = await p.evaluate(() => configSolo());
   ok("paramètres enregistrés (4 essais, 10 lettres)", conf.nb_essais === 4 && conf.nb_lettres_min === 10 && conf.nb_lettres_max === 10, JSON.stringify(conf));
   await p.evaluate(() => solo(false)); await sleep(300);

@@ -2,7 +2,7 @@ import tkinter as tk
 import json, random, os, sys, time, datetime
 import design
 from design import (P, police, etiquette, espacer, Tuile, Bouton, Panneau, Icone, Clavier, Stat, Chips, Superposition, entete, fenetre_aide,
-                    Champ, Interrupteur, CarteMenu, Curseur, melanger, TuileReglage)
+                    Champ, Interrupteur, CarteMenu, Curseur, melanger, TuileReglage, Bascule, Segments, PasPlage, ChoixHeure, CarteReglages)
 
 
 def get_data_path(filename):
@@ -444,62 +444,61 @@ class PageStats(tk.Frame):
 
 
 class PageParametres(tk.Frame):
-    """Réglages du solo (ouverts depuis le menu Solo), centrés : mêmes tuiles « − valeur + » que le salon multijoueur."""
+    """Paramètres du solo (ouverts depuis le menu Solo), en liste comme parametres() du site (10.0) : enregistrés à chaque changement.
+    La taille de la grille se règle en jeu (− 100 % +), comme en multijoueur."""
     def __init__(self, parent, controller):
         super().__init__(parent, bg=P["fond"]); self.controller = controller
         self.config = charger_config_solo()
         entete(self, "", controller.ouvrir_menu_solo, retour_nom="Solo")
-        corps = tk.Frame(self, bg=P["fond"]); corps.place(relx=0.5, rely=0.47, anchor="center")
-        etiquette(corps, "Paramètres", "titre", 46).pack()
-        tk.Frame(corps, bg=P["fond"], height=16).pack()  # 9.14 : plus de « le mot du jour se joue toujours en 7 essais »
-        L = 600; p = Panneau(corps, padding=26, largeur=L + 52); p.pack()
-        i = p.interieur
-        def section(t, haut=0): etiquette(i, espacer(t), "texte", 11, P["texte2"], True).pack(anchor="w", pady=(haut, 8))
-        section("Partie")
-        g = tk.Frame(i, bg=i["bg"]); g.pack(anchor="w")
-        self.c_essais = TuileReglage(g, "Essais", 4, 8, self.config["nb_essais"], largeur=L)  # 10.0 : la taille de la grille se règle en jeu (− 100 % +)
-        self.c_lettres = TuileReglage(g, "Longueur des mots", 6, 10, (self.config["nb_lettres_min"], self.config["nb_lettres_max"]), plage=True, largeur=L)
-        self.c_essais.grid(row=0, column=0, pady=(0, 10)); self.c_lettres.grid(row=1, column=0)
-        section("Options", 20)
-        self.i_diff = Interrupteur(i, "Mode difficile (lettres trouvées obligatoires)", bool(self.config.get("difficile")), largeur=L); self.i_diff.pack(anchor="w", pady=(0, 20))  # 9.14 : plus de mode daltonien
-        self.btn = Bouton(i, "Enregistrer", self.save, largeur=L, hauteur=54, taille=17); self.btn.pack()
+        corps = page_reglages(self, "Paramètres")
+        g = CarteReglages(corps, "Partie"); g.pack(anchor="w")
+        g.ligne("lignes", "Essais par mot", lambda p, L: self._mem("c_essais", Segments(p, [4, 5, 6, 7, 8], self.config["nb_essais"], lambda v: self.save(), largeur=L)), dessous=True)
+        g.ligne("regle", "Longueur des mots", lambda p, L: self._mem("c_lettres", PasPlage(p, 6, 10, (self.config["nb_lettres_min"], self.config["nb_lettres_max"]), lambda v: self.save())))
+        g = CarteReglages(corps, "Difficulté"); g.pack(anchor="w")
+        g.ligne("eclair", "Mode difficile", lambda p, L: self._mem("i_diff", Bascule(p, bool(self.config.get("difficile")), lambda v: self.save())),
+                desc="Les lettres trouvées doivent être réutilisées")
+
+    def _mem(self, nom, w): setattr(self, nom, w); return w
 
     def save(self):
-        changement = bool(design.lire_config().get("daltonien"))
-        design.maj_config(nb_essais=self.c_essais.get(), nb_lettres_min=self.c_lettres.get()[0], nb_lettres_max=self.c_lettres.get()[1],
-                          difficile=self.i_diff.valeur, daltonien=False)
-        if changement and hasattr(self.controller, "apply_theme"): self.controller.apply_theme(self.controller.current_theme_name, save=False)
-        self.controller.ouvrir_menu_solo()
+        a, b = self.c_lettres.get()
+        design.maj_config(nb_essais=self.c_essais.get(), nb_lettres_min=a, nb_lettres_max=b, difficile=self.i_diff.valeur, daltonien=False)  # 9.14 : plus de mode daltonien
+
+
+def page_reglages(page, titre):
+    """10.0 : colonne de 560 px en haut de la page, titre à gauche (pages en liste, comme .rg du site)."""
+    corps = tk.Frame(page, bg=P["fond"]); corps.pack(anchor="n", pady=(2, 30))
+    etiquette(corps, titre, "titre", 34).pack(anchor="w", padx=4)
+    return corps
 
 
 class PageReglages(tk.Frame):
-    """10.0 : page Réglages (engrenage de l'accueil), comme reglages() du site : pour l'instant les notifications.
-    Préférences du compte (communes au site, le téléphone reçoit selon elles) + notifications Windows (SMOUT ouvert en arrière-plan)."""
+    """10.0 : page Réglages (engrenage de l'accueil), comme reglages() du site : pour l'instant les notifications,
+    enregistrées à chaque changement (préférences du compte, communes au site) + notifications Windows de cet appareil."""
     def __init__(self, parent, controller):
         import amis, compte
-        super().__init__(parent, bg=P["fond"]); self.controller = controller; self.notifs = None
+        super().__init__(parent, bg=P["fond"]); self.controller = controller; self.notifs = None; self._attente = None
         entete(self, "", controller.creer_menu_accueil, retour_nom="Accueil")
-        corps = tk.Frame(self, bg=P["fond"]); corps.place(relx=0.5, rely=0.47, anchor="center")
-        etiquette(corps, "Réglages", "titre", 46).pack()
-        tk.Frame(corps, bg=P["fond"], height=16).pack()
-        L = 600; p = Panneau(corps, padding=26, largeur=L + 52); p.pack()
-        i = p.interieur
-        etiquette(i, espacer("Notifications"), "texte", 11, P["texte2"], True).pack(anchor="w", pady=(0, 8))
+        corps = page_reglages(self, "Réglages")
         if not compte.email():
-            etiquette(i, "Crée un compte (avatar → Profil) pour recevoir des notifications.", "texte", 13, P["texte2"], wraplength=L, justify="left").pack(anchor="w", pady=(0, 20))
-        else:
-            self.i_win = Interrupteur(i, "Notifications Windows (SMOUT ouvert en arrière-plan)", bool(design.lire_config().get("notifs_windows", True)), largeur=L)
-            self.i_win.pack(anchor="w", pady=(0, 10))
-            pr = amis.prefs_notifs(); g2 = tk.Frame(i, bg=i["bg"]); g2.pack(anchor="w", pady=(0, 10)); self.notifs = {}
-            for n, (k, t) in enumerate(amis.TYPES_NOTIFS):
-                self.notifs[k] = Interrupteur(g2, t, bool(pr[k]), largeur=(L - 18) // 2); self.notifs[k].grid(row=n // 2, column=n % 2, sticky="w", padx=(0, 18 if n % 2 == 0 else 0), pady=(0, 8))
-            self.c_heure = TuileReglage(i, "Heure du rappel", 8, 22, max(8, min(22, int(pr.get("heure") or 19))), formater=lambda v: f"{v} h", largeur=L)
-            self.c_heure.pack(anchor="w", pady=(0, 20))
-        Bouton(i, "Enregistrer", self.save, largeur=L, hauteur=54, taille=17).pack()
+            g = CarteReglages(corps, "Notifications"); g.pack(anchor="w")
+            g.ligne("cloche", "Notifications", lambda p, L: Bouton(p, "Créer un compte", controller.ouvrir_compte, largeur=150, hauteur=36, taille=13, variante="discret"),
+                    desc="Avec un compte seulement")
+            return
+        g = CarteReglages(corps, "Cet appareil"); g.pack(anchor="w")
+        g.ligne("cloche", "Notifications Windows", lambda p, L: self._mem("i_win", Bascule(p, bool(design.lire_config().get("notifs_windows", True)), lambda v: self.save())))
+        g = CarteReglages(corps, "Me prévenir pour"); g.pack(anchor="w")
+        pr = amis.prefs_notifs(); self.notifs = {}
+        for k, t, ic in amis.TYPES_NOTIFS:
+            g.ligne(ic, t, lambda p, L, k=k: self.notifs.setdefault(k, Bascule(p, bool(pr[k]), lambda v: self.save())))
+        g.ligne("horloge", "Heure du rappel", lambda p, L: self._mem("c_heure", ChoixHeure(p, max(8, min(22, int(pr.get("heure") or 19))), lambda v: self.save())))
+
+    def _mem(self, nom, w): setattr(self, nom, w); return w
 
     def save(self):
-        if self.notifs is not None:
-            import amis
-            design.maj_config(notifs_windows=self.i_win.valeur)
-            amis.enregistrer_prefs({**{k: c.valeur for k, c in self.notifs.items()}, "heure": self.c_heure.get()})
-        self.controller.creer_menu_accueil()
+        if self.notifs is None: return
+        import amis
+        design.maj_config(notifs_windows=self.i_win.valeur)
+        if self._attente: self.after_cancel(self._attente)
+        p = {**{k: c.valeur for k, c in self.notifs.items()}, "heure": self.c_heure.get()}
+        self._attente = self.after(300, lambda: amis.enregistrer_prefs(p))

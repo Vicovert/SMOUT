@@ -153,7 +153,7 @@ def effacer_invitation(code): ok("delete", f"invitations/{uid()}/{code}")
 # ---------------------------------------------------------------- 10.0 : notifications (comme l'objet Notifs du site)
 NOTIFS_URL = "https://smout-notifs.vicdosreis.workers.dev"  # serveur des vraies notifications (serveur/notifs, Cloudflare)
 PREFS_NOTIFS = {"ami": True, "accepte": True, "invitation": True, "rappel": True, "heure": 19}
-TYPES_NOTIFS = [("ami", "Demandes d'ami"), ("invitation", "Invitations à une partie"), ("accepte", "Ami accepté"), ("rappel", "Rappel du mot du jour")]
+TYPES_NOTIFS = [("ami", "Demandes d'ami", "amis"), ("invitation", "Invitations à une partie", "enveloppe"), ("accepte", "Ami accepté", "ami_ok"), ("rappel", "Rappel du mot du jour", "calendrier")]  # (clé, intitulé, icône)
 
 
 def prefs_notifs():

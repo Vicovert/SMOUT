@@ -397,6 +397,12 @@ const SVG = {
   amis: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.3 5 2.7 5 5.8"/>',
   salon: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',  // flèche de retour (bouton « Lobby »)
   stats: '<path d="M6 20v-7M12 20V6M18 20v-10"/>',
+  // 10.0 : icônes des pages de réglages (mêmes dessins dans design.py, ICONES_REGLAGES)
+  enveloppe: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7l8 6 8-6"/>', horloge: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  ami_ok: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5 1.6 0 3 .5 4 1.3"/><path d="M15 18l2.2 2.2L22 15.5"/>',
+  calendrier: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9.5 15l2 2 3.5-3.5"/>',
+  lignes: '<rect x="4" y="4" width="16" height="4" rx="1.2"/><rect x="4" y="10" width="16" height="4" rx="1.2"/><rect x="4" y="16" width="16" height="4" rx="1.2"/>',
+  regle: '<path d="M3 16.5L16.5 3 21 7.5 7.5 21z"/><path d="M7 12.5l2 2M10 9.5l2 2M13 6.5l2 2"/>', eclair: '<path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/>',
   crayon: '<path d="M4 20h4L19 9l-4-4L4 16z M14 6l4 4"/>',
   cadenas: '<rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
@@ -1067,54 +1073,78 @@ function majStatuts(statut, lettres, res) {
 }
 
 /* ------------------------------------------------------------------ paramètres */
-function parametres() {
-  // centrée, avec les mêmes tuiles « − valeur + » que le salon multijoueur
-  const c = configSolo(), cf = lireConfig();
-  const cE = tuileReglage("Essais", 4, 8, c.nb_essais, null), cL = tuileReglage("Longueur des mots", 6, 10, [c.nb_lettres_min, c.nb_lettres_max], null, { plage: true });
-  const cDiff = caseACocher("Mode difficile (lettres trouvées obligatoires)", !!c.difficile);  // 9.14 : plus de mode daltonien
-  ecran(entete("", menuSolo), h("div.centre.page-parametres", {},
-    h("div.titre", { style: { fontSize: "46px", textAlign: "center" } }, "Paramètres"),
-    h("div", { style: { height: "16px" } }),  // 9.14 : plus de « le mot du jour se joue toujours en 7 essais »
-    h("div.panneau", { style: { padding: "26px", width: "min(652px, 100%)" } },
-      h("div.caps.section", {}, "Partie"), h("div.grille-reglages.un", {}, cE, cL),  // 10.0 : la taille de la grille se règle en jeu (− 100 % +), comme en multijoueur
-      h("div.caps.section", { style: { marginTop: "20px" } }, "Options"), cDiff,
-      h("div", { style: { height: "22px" } }), bouton("Enregistrer", () => {
-        majConfig({ nb_essais: cE.valeur, nb_lettres_min: cL.vmin, nb_lettres_max: cL.vmax, difficile: cDiff.valeur, daltonien: false });
-        appliquerTheme(themeActuel); menuSolo(); }, { grand: true, largeur: 600 }))));
+/* ------------------------------------------------------------------ 10.0 : pages de réglages en liste (Paramètres du solo, Réglages)
+   Chaque ligne : icône, intitulé, contrôle à droite (ou dessous) ; enregistrement immédiat, sans bouton. Identique à design.py (LigneReglage…). */
+function interrupteur(valeur, onchange) {
+  const e = h("button.rg-sw", { type: "button", role: "switch", onclick: () => { e.set(!e.valeur); onchange && onchange(e.valeur); } });
+  e.set = v => { e.valeur = !!v; e.classList.toggle("on", e.valeur); e.setAttribute("aria-checked", String(e.valeur)); };
+  e.set(valeur); return e;
 }
-// 10.0 : page Réglages (engrenage de l'accueil) : réglages du jeu hors solo, pour l'instant les notifications
+function segments(valeurs, valeur, onchange) {
+  const e = h("div.rg-seg");
+  const bs = valeurs.map(v => h("button", { type: "button", onclick: () => { if (v === e.valeur) return; e.set(v); onchange && onchange(v); } }, String(v)));
+  e.set = v => { e.valeur = v; bs.forEach((b, i) => b.classList.toggle("on", valeurs[i] === v)); };
+  e.append(...bs); e.set(valeur); return e;
+}
+function pasPlage(mini, maxi, valeur, onchange) {  // longueur des mots : « − 6 + à − 10 + » (une valeur qui dépasse l'autre la pousse)
+  const v = [h("b"), h("b")], btn = (i, d) => h("button", { type: "button", "aria-label": (d < 0 ? "Moins" : "Plus") + (i ? " (maximum)" : " (minimum)"), onclick: () => {
+    const n = [...e.v]; n[i] = Math.max(mini, Math.min(maxi, n[i] + d)); if (i === 0 && n[0] > n[1]) n[1] = n[0]; if (i === 1 && n[1] < n[0]) n[0] = n[1]; e.choisir(n); } }, d < 0 ? "−" : "+");
+  const b = [[btn(0, -1), btn(0, 1)], [btn(1, -1), btn(1, 1)]];
+  const e = h("div.rg-plage", {}, h("div.rg-pas", {}, b[0][0], v[0], b[0][1]), h("span.rg-a", {}, "à"), h("div.rg-pas", {}, b[1][0], v[1], b[1][1]));
+  e.set = n => { e.v = [...n]; v.forEach((x, i) => x.textContent = String(e.v[i])); b[0][0].disabled = e.v[0] <= mini; b[1][1].disabled = e.v[1] >= maxi; b[0][1].disabled = e.v[0] >= maxi; b[1][0].disabled = e.v[1] <= mini; };
+  e.choisir = n => { if (n[0] === e.v[0] && n[1] === e.v[1]) return; e.set(n); onchange && onchange([...e.v]); };
+  e.set(valeur); return e;
+}
+function choixHeure(valeur, onchange) {  // heure du rappel : petit menu « 19 h ▾ »
+  const s = h("select", { "aria-label": "Heure du rappel", onchange: () => onchange(Number(s.value)) });
+  for (let n = 8; n <= 22; n++) s.append(h("option", { value: String(n) }, `${n} h`));
+  s.value = String(valeur); return h("label.rg-heure", {}, s, h("span", { html: svg("chevron", 14) }));
+}
+function ligneReglage(ic, nom, controle, o = {}) {  // o.desc : texte (ou élément) sous l'intitulé ; o.dessous : contrôle sous l'intitulé
+  const d = o.desc == null ? null : typeof o.desc === "string" ? h("div.rg-d", {}, o.desc) : o.desc;
+  const tete = [h("div.rg-ico", { html: svg(ic) }), h("div.rg-t", {}, h("div.rg-n", {}, nom), d)];
+  return o.dessous ? h("div.rg-l.dessous", {}, h("div.rg-r", {}, ...tete), controle) : h("div.rg-l" + (o.large ? ".large" : ""), {}, ...tete, controle);  // large : contrôle passé dessous sur téléphone
+}
+const groupeReglages = (titre, ...lignes) => [h("div.rg-gt", {}, titre), h("div.rg-carte", {}, ...lignes.filter(Boolean))];
+
+function parametres() {  // Paramètres du solo (la taille de la grille se règle en jeu : − 100 % +)
+  const c = configSolo();
+  if (lireConfig().daltonien) { majConfig({ daltonien: false }); appliquerTheme(themeActuel); }  // 9.14 : plus de mode daltonien
+  ecran(entete("", menuSolo), h("div.rg.page-parametres", {}, h("div.rg-titre", {}, "Paramètres"),
+    ...groupeReglages("Partie",
+      ligneReglage("lignes", "Essais par mot", segments([4, 5, 6, 7, 8], c.nb_essais, v => majConfig({ nb_essais: v })), { dessous: true }),
+      ligneReglage("regle", "Longueur des mots", pasPlage(6, 10, [c.nb_lettres_min, c.nb_lettres_max], v => majConfig({ nb_lettres_min: v[0], nb_lettres_max: v[1] })), { large: true })),
+    ...groupeReglages("Difficulté",
+      ligneReglage("eclair", "Mode difficile", interrupteur(!!c.difficile, v => majConfig({ difficile: v })), { desc: "Les lettres trouvées doivent être réutilisées" }))));
+}
+
+// 10.0 : page Réglages (engrenage de l'accueil) : pour l'instant les notifications (préférences du compte, communes au PC)
+const TYPES_NOTIFS = [["ami", "Demandes d'ami", "amis"], ["invitation", "Invitations à une partie", "enveloppe"], ["accepte", "Ami accepté", "ami_ok"], ["rappel", "Rappel du mot du jour", "calendrier"]];
 function reglages() {
-  const rn = reglagesNotifs();
-  ecran(entete("", accueil), h("div.centre.page-reglages", {},
-    h("div.titre", { style: { fontSize: "46px", textAlign: "center" } }, "Réglages"),
-    h("div", { style: { height: "16px" } }),
-    h("div.panneau", { style: { padding: "26px", width: "min(652px, 100%)" } },
-      h("div.caps.section", {}, "Notifications"), rn.el,
-      h("div", { style: { height: "22px" } }), bouton("Enregistrer", () => { rn.enregistrer(); accueil(); }, { grand: true, largeur: 600 }))));
-}
-// 10.0 : réglages des notifications (identiques au PC, sauf l'activation propre à chaque appareil)
-const TYPES_NOTIFS = [["ami", "Demandes d'ami"], ["invitation", "Invitations à une partie"], ["accepte", "Ami accepté"], ["rappel", "Rappel du mot du jour"]];
-function reglagesNotifs() {
-  const z = h("div.reglages-notifs"), etat = { prefs: null, tH: null };
-  const note = t => h("div.t2.note-notifs", {}, t);
-  if (!Compte.email()) { z.append(note("Crée un compte (avatar → Profil) pour recevoir des notifications.")); return { el: z, enregistrer() {} }; }
-  const appareil = h("div"), grille = h("div.grille-notifs"), heure = h("div");
+  const page = h("div.rg.page-reglages", {}, h("div.rg-titre", {}, "Réglages"));
+  ecran(entete("", accueil), page);
+  if (!Compte.email()) {
+    page.append(...groupeReglages("Notifications", ligneReglage("cloche", "Notifications", h("button.rg-puce", { type: "button", onclick: () => panneauProfil("profil") }, "Créer un compte"), { desc: "Avec un compte seulement" })));
+    return;
+  }
+  const appareil = h("div.rg-carte"), prevenir = h("div.rg-carte");
+  page.append(h("div.rg-gt", {}, "Cet appareil"), appareil, h("div.rg-gt", {}, "Me prévenir pour"), prevenir);
   const dessinerAppareil = async () => {
-    if (!Notifs.possible()) return appareil.replaceChildren(note(Notifs.iosNavigateur() ? "Sur iPhone : ajoute d'abord SMOUT à l'écran d'accueil (Partager → « Sur l'écran d'accueil »), puis ouvre-la depuis son icône." : "Ce navigateur ne peut pas recevoir de notifications."));
-    if (Notifs.bloquees()) return appareil.replaceChildren(note("Notifications bloquées : autorise-les pour ce site dans les réglages du navigateur."));
-    appareil.replaceChildren(caseACocher("Recevoir les notifications sur cet appareil", await Notifs.actives(), async v => {
+    const raison = !Notifs.possible() ? (Notifs.iosNavigateur() ? "Sur iPhone : ajoute SMOUT à l'écran d'accueil (Partager → « Sur l'écran d'accueil »)" : "Ce navigateur ne les reçoit pas")
+      : Notifs.bloquees() ? "Bloquées : autorise-les pour ce site dans les réglages du navigateur" : null;
+    if (raison) return appareil.replaceChildren(ligneReglage("cloche", "Notifications", h("span"), { desc: raison }));
+    appareil.replaceChildren(ligneReglage("cloche", "Notifications", interrupteur(await Notifs.actives(), async v => {
       const err = v ? await Notifs.activer() : (await Notifs.desactiver(), null);
       if (err) informer(err, "Notifications"); dessinerAppareil();
-    }));
+    })));
   };
   dessinerAppareil();
   Notifs.lirePrefs().then(p => {
-    etat.prefs = p; p.heure = Math.max(8, Math.min(22, Math.round(Number(p.heure) || 19)));
-    grille.replaceChildren(...TYPES_NOTIFS.map(([k, t]) => caseACocher(t, p[k] !== false, v => { p[k] = v; })));
-    etat.tH = tuileReglage("Heure du rappel", 8, 22, p.heure, null, { fmt: v => `${v} h` }); heure.replaceChildren(etat.tH);
+    p.heure = Math.max(8, Math.min(22, Math.round(Number(p.heure) || 19)));
+    let attente = null; const sauver = () => { clearTimeout(attente); attente = setTimeout(() => Notifs.enregistrerPrefs(p), 300); };
+    prevenir.replaceChildren(...TYPES_NOTIFS.map(([k, t, ic]) => ligneReglage(ic, t, interrupteur(p[k] !== false, v => { p[k] = v; sauver(); }))),
+      ligneReglage("horloge", "Heure du rappel", choixHeure(p.heure, v => { p.heure = v; sauver(); })));
   });
-  z.append(appareil, grille, heure);
-  return { el: z, enregistrer() { if (etat.prefs && etat.tH) { etat.prefs.heure = etat.tH.valeur; Notifs.enregistrerPrefs(etat.prefs); } } };
 }
 // taille de la grille choisie par le joueur (commune au solo et au multijoueur)
 function lireZoom() { const z = +lireConfig().user_zoom; return z ? Math.max(0.6, Math.min(1.6, z)) : 1; }

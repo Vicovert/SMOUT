@@ -26,6 +26,6 @@ app.ouvrir_reglages(); pump(2)
 os.system(f"import -window root {sortie}/notifs-pc.png 2>/dev/null")
 # enregistrer : préférences envoyées au compte
 p = [w for w in app.container.winfo_children()][-1]
-p.notifs["accepte"].basculer(); p.save(); pump(1.5)
+p.notifs["accepte"].basculer(); pump(1.5)
 import amis; print("préférences relues :", amis.lire(f"push/{compte.auth().uid}/prefs"))
 app.destroy()

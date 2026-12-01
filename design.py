@@ -886,6 +886,155 @@ class Interrupteur(tk.Canvas):
         self.create_text(44, 17, text=self.texte, anchor="w", fill=P["texte"], font=police("texte", 16))
 
 
+# ---------------------------------------------------------------- 10.0 : pages de réglages en liste (comme ligneReglage, interrupteur… de web/smout.js)
+# Icônes dessinées sur une grille de 24 (mêmes dessins que le SVG du site) : (forme, coordonnées…)
+ICONES_REGLAGES = {
+    "cloche": [("courbe", 6, 16, 6, 10, 7, 6.5, 12, 4.5, 17, 6.5, 18, 10, 18, 16), ("ligne", 4.5, 16, 19.5, 16), ("courbe", 10.5, 19.3, 12, 20.6, 13.5, 19.3)],
+    "amis": [("rond", 9, 8, 3.2), ("rond", 16.5, 9, 2.6), ("courbe", 3, 19, 4.5, 15.5, 9, 14, 13.5, 15.5, 15, 19), ("courbe", 15.5, 13.6, 18.5, 14, 21, 17.5)],
+    "enveloppe": [("rect", 3, 5, 21, 19, 2.5), ("ligne", 4, 7, 12, 13, 20, 7)],
+    "horloge": [("rond", 12, 12, 9), ("ligne", 12, 7, 12, 12, 15, 14)],
+    "ami_ok": [("rond", 9, 8, 3.5), ("courbe", 3, 20, 4.5, 16, 9, 14.5, 13, 15.8), ("ligne", 15, 18, 17.2, 20.2, 22, 15.5)],
+    "calendrier": [("rect", 3.5, 5, 20.5, 20, 2.5), ("ligne", 3.5, 10, 20.5, 10), ("ligne", 8, 3, 8, 7), ("ligne", 16, 3, 16, 7), ("ligne", 9.5, 15, 11.5, 17, 15, 13.5)],
+    "lignes": [("rect", 4, 4, 20, 8, 1.2), ("rect", 4, 10, 20, 14, 1.2), ("rect", 4, 16, 20, 20, 1.2)],
+    "regle": [("poly", 3, 16.5, 16.5, 3, 21, 7.5, 7.5, 21), ("ligne", 7, 12.5, 9, 14.5), ("ligne", 10, 9.5, 12, 11.5), ("ligne", 13, 6.5, 15, 8.5)],
+    "eclair": [("poly", 13, 2, 4.5, 13.5, 11, 13.5, 10, 22, 18.5, 10.5, 12, 10.5)],
+}
+
+
+def dessiner_icone_reglage(c, nom, x, y, taille, couleur, ep=2):
+    k = taille / 24; pt = lambda v: [x + a * k if i % 2 == 0 else y + a * k for i, a in enumerate(v)]
+    for f, *v in ICONES_REGLAGES.get(nom, []):
+        if f == "ligne": c.create_line(*pt(v), fill=couleur, width=ep, capstyle="round", joinstyle="round")
+        elif f == "courbe": c.create_line(*pt(v), fill=couleur, width=ep, capstyle="round", joinstyle="round", smooth=True)
+        elif f == "poly": c.create_polygon(*pt(v), fill="", outline=couleur, width=ep, joinstyle="round")
+        elif f == "rond": c.create_oval(x + (v[0] - v[2]) * k, y + (v[1] - v[2]) * k, x + (v[0] + v[2]) * k, y + (v[1] + v[2]) * k, outline=couleur, width=ep)
+        elif f == "rect": arrondi(c, x + v[0] * k, y + v[1] * k, x + v[2] * k, y + v[3] * k, v[4] * k, fill="", outline=couleur, width=ep)
+
+
+class Bascule(tk.Canvas):
+    """Interrupteur à bascule (rg-sw du site). .valeur, basculer(), set_valeur()."""
+    def __init__(self, parent, valeur=False, callback=None):
+        super().__init__(parent, width=50, height=30, bg=fond_parent(parent), highlightthickness=0, cursor="hand2")
+        self.valeur, self.callback = bool(valeur), callback
+        self.bind("<ButtonRelease-1>", lambda e: self.basculer()); self._dessiner()
+    def basculer(self):
+        self.valeur = not self.valeur; self._dessiner()
+        if self.callback: self.callback(self.valeur)
+    def set_valeur(self, v): self.valeur = bool(v); self._dessiner()
+    def _dessiner(self):
+        self.delete("all")
+        if self.valeur:
+            arrondi(self, 0, 0, 50, 30, 15, fill=P["mal"], outline=""); self.create_oval(23, 3, 47, 27, fill=P["sur_mal"], outline="")
+        else:
+            arrondi(self, 1, 1, 49, 29, 14, fill=P["tuile"], outline=P["bordure"], width=1.5); self.create_oval(3, 3, 27, 27, fill=P["texte2"], outline="")
+
+
+class Segments(tk.Canvas):
+    """Choix d'une valeur parmi quelques-unes en un appui (rg-seg du site). get(), set_valeur()."""
+    def __init__(self, parent, valeurs, valeur, callback=None, largeur=520):
+        super().__init__(parent, width=largeur, height=50, bg=fond_parent(parent), highlightthickness=0, cursor="hand2")
+        self.valeurs, self.valeur, self.callback, self.l = list(valeurs), valeur, callback, largeur
+        self.bind("<ButtonRelease-1>", self._clic); self._dessiner()
+    def get(self): return self.valeur
+    def set_valeur(self, v): self.valeur = v; self._dessiner()
+    def _clic(self, e):
+        n = len(self.valeurs); i = max(0, min(n - 1, int((e.x - 4) / ((self.l - 8) / n))))
+        if self.valeurs[i] != self.valeur:
+            self.set_valeur(self.valeurs[i])
+            if self.callback: self.callback(self.valeur)
+    def _dessiner(self):
+        self.delete("all"); n = len(self.valeurs); w = (self.l - 8 - 4 * (n - 1)) / n
+        arrondi(self, 0, 0, self.l, 50, 12, fill=P["fond"], outline="")
+        for i, v in enumerate(self.valeurs):
+            x = 4 + i * (w + 4); sel = v == self.valeur
+            if sel: arrondi(self, x, 4, x + w, 46, 9, fill=P["mal"], outline="")
+            self.create_text(x + w / 2, 25, text=str(v), fill=P["sur_mal"] if sel else P["texte2"], font=police("chiffres", 17))
+
+
+class PasPlage(tk.Canvas):
+    """Longueur des mots : « − 6 + à − 10 + » (rg-plage du site) ; une valeur qui dépasse l'autre la pousse. get(), set_valeur(a, b)."""
+    G = 116  # largeur d'un groupe − valeur +
+    def __init__(self, parent, mini, maxi, valeur, callback=None):
+        super().__init__(parent, width=2 * self.G + 34, height=40, bg=fond_parent(parent), highlightthickness=0, cursor="hand2")
+        self.mini, self.maxi, self.v, self.callback = mini, maxi, list(valeur), callback
+        self.bind("<ButtonRelease-1>", self._clic); self._dessiner()
+    def get(self): return tuple(self.v)
+    def set_valeur(self, a, b): self.v = [a, b]; self._dessiner()
+    def _boutons(self):  # (x, groupe, sens)
+        return [(x0 + dx, i, d) for i, x0 in enumerate((0, self.G + 34)) for dx, d in ((4, -1), (self.G - 36, 1))]
+    def _actif(self, i, d): return (self.v[i] + d >= self.mini) and (self.v[i] + d <= self.maxi)
+    def _clic(self, e):
+        for x, i, d in self._boutons():
+            if x <= e.x <= x + 32 and self._actif(i, d):
+                n = list(self.v); n[i] += d
+                if i == 0 and n[0] > n[1]: n[1] = n[0]
+                if i == 1 and n[1] < n[0]: n[0] = n[1]
+                self.v = n; self._dessiner()
+                if self.callback: self.callback(tuple(n))
+                return
+    def _dessiner(self):
+        self.delete("all"); bg = fond_parent(self)
+        for i, x0 in enumerate((0, self.G + 34)):
+            arrondi(self, x0, 0, x0 + self.G, 40, 12, fill=P["fond"], outline="")
+            self.create_text(x0 + self.G / 2, 20, text=str(self.v[i]), fill=P["texte"], font=police("chiffres", 18))
+        self.create_text(self.G + 17, 20, text="à", fill=P["texte2"], font=police("texte", 14))
+        for x, i, d in self._boutons():
+            on = self._actif(i, d); fond = P["tuile"] if on else melanger(P["fond"], P["tuile"], 0.35)
+            arrondi(self, x, 4, x + 32, 36, 9, fill=fond, outline="")
+            c = P["mal_t"] if on else melanger(P["fond"], P["mal_t"], 0.35)
+            self.create_line(x + 10, 20, x + 22, 20, fill=c, width=2.2, capstyle="round")
+            if d > 0: self.create_line(x + 16, 14, x + 16, 26, fill=c, width=2.2, capstyle="round")
+
+
+class ChoixHeure(tk.Canvas):
+    """Petit menu « 19 h ⌄ » (heure du rappel, comme le menu déroulant du site)."""
+    def __init__(self, parent, valeur, callback=None, mini=8, maxi=22):
+        super().__init__(parent, width=88, height=36, bg=fond_parent(parent), highlightthickness=0, cursor="hand2")
+        self.valeur, self.callback, self.choix = valeur, callback, list(range(mini, maxi + 1))
+        self.bind("<ButtonRelease-1>", self._menu); self._dessiner()
+    def get(self): return self.valeur
+    def _dessiner(self):
+        self.delete("all"); c = P["mal_t"]
+        arrondi(self, 0, 0, 88, 36, 10, fill=P["fond"], outline="")
+        self.create_text(14, 18, text=f"{self.valeur} h", anchor="w", fill=c, font=police("chiffres", 16))
+        self.create_line(66, 15, 70, 19, 74, 15, fill=c, width=2, capstyle="round", joinstyle="round")
+    def _menu(self, e):
+        m = tk.Menu(self, tearoff=0, bg=P["panneau"], fg=P["texte"], activebackground=P["mal"], activeforeground=P["sur_mal"], font=police("chiffres", 14), bd=0)
+        for n in self.choix: m.add_command(label=f"{n} h", command=lambda n=n: self._choisir(n))
+        try: m.tk_popup(self.winfo_rootx(), self.winfo_rooty() + 38)
+        finally: m.grab_release()
+    def _choisir(self, n):
+        self.valeur = n; self._dessiner()
+        if self.callback: self.callback(n)
+
+
+class CarteReglages(tk.Frame):
+    """Groupe de lignes de réglages : titre en petites capitales, puis carte arrondie. ligne(icone, nom, controle, desc, dessous)."""
+    def __init__(self, parent, titre, largeur=560):
+        super().__init__(parent, bg=fond_parent(parent)); self.l, self.n = largeur, 0
+        etiquette(self, espacer(titre), "texte", 11, P["texte2"], True).pack(anchor="w", padx=6, pady=(22, 8))
+        self.p = Panneau(self, padding=6, rayon=16, largeur=largeur); self.p.pack(anchor="w")
+    def ligne(self, icone, nom, controle, desc=None, dessous=False):
+        """controle : fonction (parent, largeur disponible) → widget. Renvoie l'étiquette de la description (modifiable)."""
+        i = self.p.interieur; L = self.l - 12
+        if self.n: tk.Frame(i, bg=P["bordure"], height=1, width=L).pack(fill="x")
+        self.n += 1
+        f = tk.Frame(i, bg=i["bg"], width=L); f.pack(fill="x")
+        haut = tk.Frame(f, bg=i["bg"]); haut.pack(fill="x", padx=10, pady=(10, 10 if not dessous else 0))
+        ic = tk.Canvas(haut, width=36, height=36, bg=i["bg"], highlightthickness=0); ic.pack(side="left")
+        arrondi(ic, 0, 0, 36, 36, 10, fill=melanger(i["bg"], P["mal"], 0.18), outline="")
+        if icone in ICONES_REGLAGES: dessiner_icone_reglage(ic, icone, 8.5, 8.5, 19, P["mal_t"], 1.8)
+        t = tk.Frame(haut, bg=i["bg"]); t.pack(side="left", padx=(14, 0), fill="x", expand=True)
+        etiquette(t, nom, "texte", 16, None, True).pack(anchor="w")
+        d = etiquette(t, desc or "", "texte", 13, P["texte2"], wraplength=L - 160, justify="left")
+        if desc: d.pack(anchor="w")
+        if dessous:
+            w = controle(f, L - 20); w.pack(padx=10, pady=(12, 12))
+        else:
+            w = controle(haut, L - 20); w.pack(side="right")
+        return d
+
+
 class Superposition(tk.Frame):
     """Fenêtre posée au-dessus d'un écran (aide, mot de passe, fin de partie)."""
     def __init__(self, parent, largeur=520):
