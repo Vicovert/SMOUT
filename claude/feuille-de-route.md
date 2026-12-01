@@ -9,6 +9,7 @@ Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la pro
 - « Premières places 🏆 » : nombre de semaines gagnées (podiums/*/p1/uid), dans la fiche joueur, et pastille 🏆 N à côté de la flamme dans le classement (ordinateur et appli PC ; masquée sur téléphone, pseudo trop serré).
 - Fiche joueur : « Mots du jour » devient « Total de mots du jour trouvés » (ne se remet jamais à zéro) ; « Moyenne » retiré. Classement un peu plus large sur ordinateur (540 px site, 520 px appli).
 - Tests : `test_regles` 162, `classements_web` 23, `test_classements_pc` 15 ; outils de capture `capt_hebdo_reel.js`, `capt_hebdo_pc.py`.
+- Semaine du 30/11 (demandé par Victor) : le classement repart du lundi 30/11 et la semaine du 23/11 est archivée (positions + podium) par l'outil `archiver-semaines.yml` (`outils/archiver_semaines.py`, simulation par défaut, lancé à la main) à partir de l'historique des comptes : semaine archivée YLO 1er (7 mots), JO 2e, VICTOR 3e ; podium `podiums/2026-11-23` écrit (1 première place pour YLO) ; semaine en cours reconstituée sans écraser les lignes déjà envoyées par les joueurs. Fiche joueur : les chiffres sont alignés sur la même ligne.
 - Limites : le classement de la semaine en cours repart de l'historique existant (sans temps) ; la correction des doublons du mot du jour (9.21) ne recalcule pas la semaine ; les médailles du bloc sont des pastilles de couleur sur PC (Tk n'affiche pas l'émoji en couleur).
 
 ## 9.24
