@@ -85,7 +85,7 @@ const SCAN = () => {
   await ev(B, () => multiAccueil()); await sleep(400); await ev(B, () => document.querySelector("button.a-rejoindre").click()); await sleep(600);
   await B.type('input[placeholder="CODE"]', code); await B.keyboard.press("Enter"); await attendre(A, () => M.nbJoueurs >= 2);
   const pages = [  // [nom, préparation (sur Alice)]
-    ["accueil", () => accueil()], ["solo (menu)", () => menuSolo()], ["statistiques", () => statistiques()], ["paramètres", () => parametres()], ["thèmes", () => themes()],
+    ["accueil", () => accueil()], ["solo (menu)", () => menuSolo()], ["statistiques", () => statistiques()], ["paramètres", () => parametres()], ["réglages", () => reglages()], ["thèmes", () => themes()],
     ["profil", () => panneauProfil("profil")], ["amis", () => panneauProfil("amis")], ["compte", () => ouvrirCompte()], ["aide", () => fenetreAide()],
     ["fiche joueur", async () => { accueil(); await new Promise(r => setTimeout(r, 900)); const l = [...document.querySelectorAll(".classement-mdj .cl-l")].find(x => /Zebulon/.test(x.textContent)); if (l) l.click(); }],
     ["solo : partie", async () => { await solo("libre"); }], ["marathon : partie", async () => { await solo("marathon"); }],

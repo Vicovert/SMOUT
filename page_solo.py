@@ -457,16 +457,34 @@ class PageParametres(tk.Frame):
         def section(t, haut=0): etiquette(i, espacer(t), "texte", 11, P["texte2"], True).pack(anchor="w", pady=(haut, 8))
         section("Partie")
         g = tk.Frame(i, bg=i["bg"]); g.pack(anchor="w")
-        self.c_essais = TuileReglage(g, "Essais", 4, 8, self.config["nb_essais"], largeur=(L - 10) // 2)
-        self.c_zoom = TuileReglage(g, "Taille de la grille", 60, 160, round(lire_zoom() * 100), pas=10, formater=lambda v: f"{v} %", largeur=(L - 10) // 2)
+        self.c_essais = TuileReglage(g, "Essais", 4, 8, self.config["nb_essais"], largeur=L)  # 10.0 : la taille de la grille se règle en jeu (− 100 % +)
         self.c_lettres = TuileReglage(g, "Longueur des mots", 6, 10, (self.config["nb_lettres_min"], self.config["nb_lettres_max"]), plage=True, largeur=L)
-        self.c_essais.grid(row=0, column=0, padx=(0, 10), pady=(0, 10)); self.c_zoom.grid(row=0, column=1, pady=(0, 10))
-        self.c_lettres.grid(row=1, column=0, columnspan=2)
+        self.c_essais.grid(row=0, column=0, pady=(0, 10)); self.c_lettres.grid(row=1, column=0)
         section("Options", 20)
-        self.i_diff = Interrupteur(i, "Mode difficile (lettres trouvées obligatoires)", bool(self.config.get("difficile")), largeur=L); self.i_diff.pack(anchor="w", pady=(0, 0))  # 9.14 : plus de mode daltonien
-        # 10.0 : notifications (préférences du compte, communes au site ; ici les notifications Windows, SMOUT ouvert en arrière-plan)
+        self.i_diff = Interrupteur(i, "Mode difficile (lettres trouvées obligatoires)", bool(self.config.get("difficile")), largeur=L); self.i_diff.pack(anchor="w", pady=(0, 20))  # 9.14 : plus de mode daltonien
+        self.btn = Bouton(i, "Enregistrer", self.save, largeur=L, hauteur=54, taille=17); self.btn.pack()
+
+    def save(self):
+        changement = bool(design.lire_config().get("daltonien"))
+        design.maj_config(nb_essais=self.c_essais.get(), nb_lettres_min=self.c_lettres.get()[0], nb_lettres_max=self.c_lettres.get()[1],
+                          difficile=self.i_diff.valeur, daltonien=False)
+        if changement and hasattr(self.controller, "apply_theme"): self.controller.apply_theme(self.controller.current_theme_name, save=False)
+        self.controller.ouvrir_menu_solo()
+
+
+class PageReglages(tk.Frame):
+    """10.0 : page Réglages (engrenage de l'accueil), comme reglages() du site : pour l'instant les notifications.
+    Préférences du compte (communes au site, le téléphone reçoit selon elles) + notifications Windows (SMOUT ouvert en arrière-plan)."""
+    def __init__(self, parent, controller):
         import amis, compte
-        section("Notifications", 24); self.notifs = None
+        super().__init__(parent, bg=P["fond"]); self.controller = controller; self.notifs = None
+        entete(self, "", controller.creer_menu_accueil, retour_nom="Accueil")
+        corps = tk.Frame(self, bg=P["fond"]); corps.place(relx=0.5, rely=0.47, anchor="center")
+        etiquette(corps, "Réglages", "titre", 46).pack()
+        tk.Frame(corps, bg=P["fond"], height=16).pack()
+        L = 600; p = Panneau(corps, padding=26, largeur=L + 52); p.pack()
+        i = p.interieur
+        etiquette(i, espacer("Notifications"), "texte", 11, P["texte2"], True).pack(anchor="w", pady=(0, 8))
         if not compte.email():
             etiquette(i, "Crée un compte (avatar → Profil) pour recevoir des notifications.", "texte", 13, P["texte2"], wraplength=L, justify="left").pack(anchor="w", pady=(0, 20))
         else:
@@ -477,15 +495,11 @@ class PageParametres(tk.Frame):
                 self.notifs[k] = Interrupteur(g2, t, bool(pr[k]), largeur=(L - 18) // 2); self.notifs[k].grid(row=n // 2, column=n % 2, sticky="w", padx=(0, 18 if n % 2 == 0 else 0), pady=(0, 8))
             self.c_heure = TuileReglage(i, "Heure du rappel", 8, 22, max(8, min(22, int(pr.get("heure") or 19))), formater=lambda v: f"{v} h", largeur=L)
             self.c_heure.pack(anchor="w", pady=(0, 20))
-        self.btn = Bouton(i, "Enregistrer", self.save, largeur=L, hauteur=54, taille=17); self.btn.pack()
+        Bouton(i, "Enregistrer", self.save, largeur=L, hauteur=54, taille=17).pack()
 
     def save(self):
-        changement = bool(design.lire_config().get("daltonien"))
-        design.maj_config(nb_essais=self.c_essais.get(), nb_lettres_min=self.c_lettres.get()[0], nb_lettres_max=self.c_lettres.get()[1],
-                          difficile=self.i_diff.valeur, daltonien=False, user_zoom=self.c_zoom.get() / 100)
-        if self.notifs is not None:  # 10.0
+        if self.notifs is not None:
             import amis
             design.maj_config(notifs_windows=self.i_win.valeur)
             amis.enregistrer_prefs({**{k: c.valeur for k, c in self.notifs.items()}, "heure": self.c_heure.get()})
-        if changement and hasattr(self.controller, "apply_theme"): self.controller.apply_theme(self.controller.current_theme_name, save=False)
-        self.controller.ouvrir_menu_solo()
+        self.controller.creer_menu_accueil()

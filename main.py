@@ -3,7 +3,7 @@ import os, sys, json, colorsys, threading, traceback
 import design, compte, amis, classements
 from design import P, police, etiquette, Bouton, Panneau, Icone, Avatar, Logo, CarteMenu, Defilant, Champ, Superposition, arrondi, calculer_palette, melanger, contraste
 design.charger_polices()  # avant la création de la fenêtre
-from page_solo import PageSolo, PageMenuSolo, PageParametres, PageStats, apply_theme_solo
+from page_solo import PageSolo, PageMenuSolo, PageParametres, PageReglages, PageStats, apply_theme_solo
 from page_multi import PageMulti, apply_theme_multi
 
 THEME_PAR_DEFAUT = "PLATEAU DE NUIT"
@@ -558,6 +558,7 @@ class MenuPrincipal(tk.Tk):
         self.avatar = Avatar(haut, self.pseudo(), 46, lambda: self.panneau_profil(), serie=design.serie_mot_du_jour()[0]); self.avatar.pack(side="right", padx=(10, 0))
         n = self.notifications_amis()  # 9.14 : demandes d'amis + invitations en pastille rouge sur l'avatar
         if n: self.after(60, lambda: tk.Label(page, text=str(n), bg=P["danger"], fg="#ffffff", font=police("texte", 10, True), padx=4).place(in_=self.avatar, relx=0.0, rely=0.0, x=34, y=-4, anchor="nw") if self.avatar.winfo_exists() else None)
+        Icone(haut, "engrenage", self.ouvrir_reglages).pack(side="right", padx=8)  # 10.0 : page Réglages (notifications)
         Icone(haut, "stats", self.ouvrir_stats).pack(side="right", padx=8)
         Icone(haut, "palette", self.show_skins).pack(side="right", padx=8)
         centre = tk.Frame(page, bg=P["fond"])
@@ -612,6 +613,9 @@ class MenuPrincipal(tk.Tk):
 
     def show_custom_creator(self):
         self.vider(); PageCustomTheme(self.container, self).pack(fill="both", expand=True)
+
+    def ouvrir_reglages(self):
+        self.vider(); PageReglages(self.container, self).pack(fill="both", expand=True)
 
     def ouvrir_parametres(self):
         self.vider(); PageParametres(self.container, self).pack(fill="both", expand=True)

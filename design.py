@@ -479,6 +479,14 @@ class Icone(tk.Canvas):
             for i in range(8):
                 a = i * math.pi / 4
                 self.create_line(m + math.cos(a) * 7*k, m + math.sin(a) * 7*k, m + math.cos(a) * 11*k, m + math.sin(a) * 11*k, fill=c, width=w, capstyle="round")
+        elif self.nom == "engrenage":  # 10.0 : page Réglages (même roue dentée que la carte Paramètres du solo)
+            import math
+            pts = []
+            for i in range(8):
+                a0 = i * math.pi / 4
+                for da, rr in ((-0.20, 0.72), (-0.13, 1.0), (0.13, 1.0), (0.20, 0.72)): pts += [m + math.cos(a0 + da) * 11*k * rr, m + math.sin(a0 + da) * 11*k * rr]
+            self.create_polygon(*pts, outline=c, fill="", width=w, joinstyle="round")
+            self.create_oval(m - 3.3*k, m - 3.3*k, m + 3.3*k, m + 3.3*k, outline=c, width=w)
         elif self.nom == "copier":
             arrondi(self, m - 3*k, m - 3*k, m + 9*k, m + 9*k, 3*k, fill="", outline=c, width=w)
             self.create_line(m - 9*k + 0, m + 4*k, m - 9*k, m - 9*k, m + 4*k, m - 9*k, fill=c, width=w, capstyle="round", joinstyle="round")

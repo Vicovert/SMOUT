@@ -19,7 +19,10 @@ app = Mn.MenuPrincipal()
 def pump(t):
     end = time.time() + t
     while time.time() < end: app.update(); time.sleep(0.01)
-app.geometry("1280x900+0+0"); pump(1); app.ouvrir_parametres(); pump(2)
+app.geometry("1280x900+0+0"); pump(1); app.creer_menu_accueil(); pump(2)
+os.system(f"import -window root {sortie}/accueil-pc.png 2>/dev/null")
+app.ouvrir_parametres(); pump(1.5); os.system(f"import -window root {sortie}/params-pc.png 2>/dev/null")
+app.ouvrir_reglages(); pump(2)
 os.system(f"import -window root {sortie}/notifs-pc.png 2>/dev/null")
 # enregistrer : préférences envoyées au compte
 p = [w for w in app.container.winfo_children()][-1]

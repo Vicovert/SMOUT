@@ -49,13 +49,15 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   // paramètres
   await p.evaluate(() => parametres()); await sleep(200);
   ok("paramètres : page centrée", await p.evaluate(() => { const r = document.querySelector(".page-parametres .panneau").getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 3; }));
-  // tuiles « − valeur + » : essais 6 → 4 (deux clics sur −), lettres : le minimum monté à 10 pousse le maximum ; taille de la grille 100 → 120 %
+  // tuiles « − valeur + » : essais 6 → 4 (deux clics sur −), lettres : le minimum monté à 10 pousse le maximum (10.0 : la taille de la grille se règle en jeu)
+  ok("10.0 : plus de taille de la grille dans les paramètres du solo", await p.evaluate(() => !/taille de la grille/i.test(document.querySelector(".page-parametres").innerText)));
   await p.evaluate(() => { const t = [...document.querySelectorAll(".tuile-reglage")]; const clic = (i, k, n) => { for (let j = 0; j < n; j++) t[i].querySelectorAll(".pas")[k].click(); };
-    clic(0, 0, 5); clic(2, 1, 4); clic(1, 1, 2); [...document.querySelectorAll("button")].find(x => x.textContent === "Enregistrer").click(); });
-  ok("taille de la grille enregistrée (120 %)", await p.evaluate(() => lireConfig().user_zoom === 1.2));
+    clic(0, 0, 5); clic(1, 1, 4); [...document.querySelectorAll("button")].find(x => x.textContent === "Enregistrer").click(); });
   const conf = await p.evaluate(() => configSolo());
   ok("paramètres enregistrés (4 essais, 10 lettres)", conf.nb_essais === 4 && conf.nb_lettres_min === 10 && conf.nb_lettres_max === 10, JSON.stringify(conf));
   await p.evaluate(() => solo(false)); await sleep(300);
+  await p.evaluate(() => { for (let k = 0; k < 2; k++) document.querySelector('.entete [aria-label="Agrandir"]').click(); });
+  ok("taille de la grille réglée en jeu (120 %)", await p.evaluate(() => lireConfig().user_zoom === 1.2));
   ok("le solo applique les paramètres", await p.evaluate(() => document.body.innerText.includes("10 lettres") && document.querySelector(".grille").cases.length === 4));
   ok("paramètres conservés après rechargement", await (async () => { await p.reload({ waitUntil: "networkidle0" }); return (await p.evaluate(() => configSolo().nb_essais)) === 4; })());
   // mot du jour

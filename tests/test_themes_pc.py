@@ -82,7 +82,7 @@ def salon_multi(nom):
 
 def pages():
     return [("accueil", lambda: app.creer_menu_accueil()), ("solo (menu)", lambda: app.ouvrir_menu_solo()), ("statistiques", lambda: app.ouvrir_stats()),
-            ("paramètres", lambda: app.ouvrir_parametres()), ("thèmes", lambda: app.show_skins()), ("solo : partie", lambda: app.ouvrir_solo()), ("marathon : partie", lambda: app.ouvrir_marathon()),
+            ("paramètres", lambda: app.ouvrir_parametres()), ("réglages", lambda: app.ouvrir_reglages()), ("thèmes", lambda: app.show_skins()), ("solo : partie", lambda: app.ouvrir_solo()), ("marathon : partie", lambda: app.ouvrir_marathon()),
             ("multi (accueil)", lambda: app.ouvrir_multi()), ("multi : rejoindre", lambda: (app.ouvrir_multi(), app._multi.show_frame("PageRejoindre"))),
             ("multi : créer un salon", lambda: (app.ouvrir_multi(), app._multi.show_frame("PageHostSetup"))),
             ("mot du jour : déjà joué", lambda: (design.maj_config(last_mdj=__import__("datetime").date.today().isoformat()), app.ouvrir_solo(True))),

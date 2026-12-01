@@ -314,6 +314,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .salon-partie > div:nth-child(2) > .caps.section { margin-top: 0; }
 .grille-reglages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .salon-partie.rush .grille-reglages, .grille-reglages.deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grille-reglages.un, .page-parametres .grille-reglages.un { grid-template-columns: minmax(0, 1fr); }  /* 10.0 : paramètres du solo (essais, longueur) */
 .tuile-reglage { background: color-mix(in srgb, var(--panneau) 50%, var(--fond)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--panneau) 30%, var(--bordure)); border-radius: 14px; padding: 13px 10px 14px; text-align: center; min-width: 0; }
 .tuile-reglage.plage { grid-column: 1 / -1; }
 .tuile-reglage > .caps { font-size: 10px; }

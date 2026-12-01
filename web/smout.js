@@ -613,7 +613,7 @@ function accueil() {
   ecran(
     h("div.ligne", { style: { justifyContent: "flex-end", gap: "16px", padding: "22px 28px 0" } },
       h("div.t2.version", { style: { marginRight: "auto", fontSize: "14px" } }, `v${VERSION_APP}`),  // 9.9 : numéro de version en haut à gauche
-      icone("palette", () => themes(), true, "Thèmes"), icone("stats", () => statistiques(), true, "Statistiques"), h("div.avatar-accueil.bouton-amis", {}, avatar(pseudo(), 46, 0, () => panneauProfil()), serieMotDuJour()[0] ? flamme(serieMotDuJour()[0], ".sur-avatar") : null, h("span.badge.cache"))),  // 9.13 : l'avatar ouvre le panneau profil + amis (pastille rouge : demandes d'amis)  // 9.12 : ma série à côté de l'avatar
+      icone("palette", () => themes(), true, "Thèmes"), icone("stats", () => statistiques(), true, "Statistiques"), icone("engrenage", () => reglages(), true, "Réglages"), h("div.avatar-accueil.bouton-amis", {}, avatar(pseudo(), 46, 0, () => panneauProfil()), serieMotDuJour()[0] ? flamme(serieMotDuJour()[0], ".sur-avatar") : null, h("span.badge.cache"))),  // 9.13 : l'avatar ouvre le panneau profil + amis (pastille rouge : demandes d'amis)  // 9.12 : ma série à côté de l'avatar
     h("div.centre", { style: { flex: 1, justifyContent: "safe center", gap: "12px", padding: "16px 0 28px" } },
       logo(Math.min(88, Math.floor((window.innerWidth - 80) / 5.8)), 14),
       h("div.t2", { style: { fontSize: "19px", margin: "0 0 22px" } }, "Trouvez le mot caché."),
@@ -1071,19 +1071,26 @@ function parametres() {
   // centrée, avec les mêmes tuiles « − valeur + » que le salon multijoueur
   const c = configSolo(), cf = lireConfig();
   const cE = tuileReglage("Essais", 4, 8, c.nb_essais, null), cL = tuileReglage("Longueur des mots", 6, 10, [c.nb_lettres_min, c.nb_lettres_max], null, { plage: true });
-  const cZ = tuileReglage("Taille de la grille", 60, 160, Math.round(lireZoom() * 100), null, { pas: 10, fmt: v => `${v} %` });
   const cDiff = caseACocher("Mode difficile (lettres trouvées obligatoires)", !!c.difficile);  // 9.14 : plus de mode daltonien
-  const rn = reglagesNotifs();  // 10.0
   ecran(entete("", menuSolo), h("div.centre.page-parametres", {},
     h("div.titre", { style: { fontSize: "46px", textAlign: "center" } }, "Paramètres"),
     h("div", { style: { height: "16px" } }),  // 9.14 : plus de « le mot du jour se joue toujours en 7 essais »
     h("div.panneau", { style: { padding: "26px", width: "min(652px, 100%)" } },
-      h("div.caps.section", {}, "Partie"), h("div.grille-reglages.deux", {}, cE, cZ, cL),
+      h("div.caps.section", {}, "Partie"), h("div.grille-reglages.un", {}, cE, cL),  // 10.0 : la taille de la grille se règle en jeu (− 100 % +), comme en multijoueur
       h("div.caps.section", { style: { marginTop: "20px" } }, "Options"), cDiff,
-      h("div.caps.section", { style: { marginTop: "24px" } }, "Notifications"), rn.el,
       h("div", { style: { height: "22px" } }), bouton("Enregistrer", () => {
-        rn.enregistrer(); majConfig({ nb_essais: cE.valeur, nb_lettres_min: cL.vmin, nb_lettres_max: cL.vmax, difficile: cDiff.valeur, daltonien: false, user_zoom: cZ.valeur / 100 });
+        majConfig({ nb_essais: cE.valeur, nb_lettres_min: cL.vmin, nb_lettres_max: cL.vmax, difficile: cDiff.valeur, daltonien: false });
         appliquerTheme(themeActuel); menuSolo(); }, { grand: true, largeur: 600 }))));
+}
+// 10.0 : page Réglages (engrenage de l'accueil) : réglages du jeu hors solo, pour l'instant les notifications
+function reglages() {
+  const rn = reglagesNotifs();
+  ecran(entete("", accueil), h("div.centre.page-reglages", {},
+    h("div.titre", { style: { fontSize: "46px", textAlign: "center" } }, "Réglages"),
+    h("div", { style: { height: "16px" } }),
+    h("div.panneau", { style: { padding: "26px", width: "min(652px, 100%)" } },
+      h("div.caps.section", {}, "Notifications"), rn.el,
+      h("div", { style: { height: "22px" } }), bouton("Enregistrer", () => { rn.enregistrer(); accueil(); }, { grand: true, largeur: 600 }))));
 }
 // 10.0 : réglages des notifications (identiques au PC, sauf l'activation propre à chaque appareil)
 const TYPES_NOTIFS = [["ami", "Demandes d'ami"], ["invitation", "Invitations à une partie"], ["accepte", "Ami accepté"], ["rappel", "Rappel du mot du jour"]];

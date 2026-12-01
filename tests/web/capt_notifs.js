@@ -18,10 +18,12 @@ const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://1
         await r.respond({ status: x.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: await x.text() }); } catch (e) {} });
     await p.evaluateOnNewDocument(c => { if (!sessionStorage.getItem("i")) { localStorage.setItem("smout_config", JSON.stringify(Object.assign({ pseudo: "VICTOR" }, c ? { compte_email: "test@exemple.fr" } : {}))); sessionStorage.setItem("i", "1"); } }, compte);
     await p.goto(SITE, { waitUntil: "networkidle0" }); await p.evaluate(() => FB.jeton());
-    await p.evaluate(() => parametres()); await sleep(1500);
-    const txt = await p.evaluate(() => document.querySelector(".page-parametres").innerText);
-    console.log(nom, JSON.stringify(txt.split("NOTIFICATIONS")[1] || txt.slice(-200)));
+    await p.screenshot({ path: `${OUT}/accueil-${nom}.png`, fullPage: true });
+    await p.evaluate(() => [...document.querySelectorAll("[aria-label]")].find(x => x.getAttribute("aria-label") === "Réglages").click()); await sleep(1500);
+    console.log(nom, JSON.stringify(await p.evaluate(() => document.querySelector(".page-reglages").innerText)));
     await p.screenshot({ path: `${OUT}/notifs-${nom}.png`, fullPage: true });
+    await p.evaluate(() => parametres()); await sleep(500);
+    await p.screenshot({ path: `${OUT}/params-${nom}.png`, fullPage: true });
   }
   console.log(err.length ? "ERREURS " + err.join(" | ") : "aucune erreur de page");
   await b.close();
