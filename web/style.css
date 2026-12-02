@@ -592,3 +592,25 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .mdj-fini .stats { gap: 36px; }
 .mdj-fini .prochain { font-size: 14px; } .mdj-fini .prochain b { color: var(--texte); }
 .mdj-fini .msg-copie { color: var(--succes); font-size: 14px; min-height: 0; }
+
+/* 10.3 : partie multi sur petit téléphone : le pourcentage de zoom laisse la place aux boutons (la cloche dépassait) */
+@media (max-width: 420px) { .zm-pct { display: none; } }
+
+/* 10.3 : fin de partie du Coopératif */
+.fin-coop { width: min(620px, 100%); }
+.fin-coop-hero { background: linear-gradient(135deg, var(--bien), var(--hero-fin, var(--bien))); color: var(--sur-hero, var(--sur-bien)); border-radius: 22px; padding: 26px 18px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.fin-coop-hero.rate { background: var(--panneau); color: var(--texte); box-shadow: inset 0 0 0 1.5px var(--bordure); }
+.fin-coop-hero .ico { font-size: 48px; line-height: 1; }
+.fin-coop-hero .t { font-size: clamp(28px, 7vw, 40px); }
+.fin-coop-hero .sc { font-size: clamp(40px, 10vw, 54px); line-height: 1; }
+.fin-coop-hero .st { font-size: 15px; opacity: .9; }
+.fin-coop-hero .av { gap: 6px; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
+.fin-coop-hero .av .avatar { box-shadow: 0 0 0 3px rgba(255,255,255,.5); }
+.fin-coop-stats { justify-content: center; gap: clamp(24px, 6vw, 56px); margin: 18px 0 4px; }
+.fin-coop-manches { margin-top: 14px; }
+.fin-coop-manches .rg-l { flex-wrap: wrap; gap: 10px 14px; }
+.fin-coop-manches .caps { width: 86px; margin: 0; }
+.fin-coop-manches .qui { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+@media (max-width: 600px) { .fin-coop-manches .caps { width: 100%; } }
+.zone-fin-coop { width: 100%; }
+.fin-coop-manches .mot { display: flex; gap: 4px; }

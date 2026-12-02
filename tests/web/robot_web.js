@@ -172,9 +172,9 @@ async function jeuPiege(manche) {
     let debut = 1;
     if (S.role === "reprise") { await attendre(() => document.querySelector(".clavier") && document.querySelector(".stat .v"), 90000); debut = await ev(() => +document.querySelector(".stat .v").textContent || 1); log("reprend à la manche", debut); }
     for (let manche = debut; manche <= (S.manches || 1); manche++) {
-      if (manche > 1 && await ev(() => !!document.querySelector(".podium"))) { log("partie terminée avant la manche", manche); break; }
+      if (manche > 1 && await ev(() => !!document.querySelector(".podium, .fin-coop"))) { log("partie terminée avant la manche", manche); break; }
       if (!(await attendre(m => (document.querySelector(".clavier") || document.body.innerText.includes("Tu es éliminé")) && document.querySelector(".stat .v")?.textContent === String(m) && (M.reglages.game_mode === "PIEGE" || M.dernierMot), 90000, manche))) { log("ÉCHEC manche pas commencée", manche, JSON.stringify(await ev(() => ({ t: document.body.innerText.slice(0, 200), clavier: !!document.querySelector(".clavier"), v: document.querySelector(".stat .v")?.textContent, mot: M.dernierMot })))); return fin(false); }
-      if (await ev(() => document.body.innerText.includes("Tu es éliminé"))) { log(`manche ${manche} : éliminé, spectateur`); R.elimine = manche; await attendre(m => document.querySelector(".podium") || +document.querySelector(".stat .v").textContent > m, 300000, manche); continue; }
+      if (await ev(() => document.body.innerText.includes("Tu es éliminé"))) { log(`manche ${manche} : éliminé, spectateur`); R.elimine = manche; await attendre(m => document.querySelector(".podium, .fin-coop") || +document.querySelector(".stat .v").textContent > m, 300000, manche); continue; }
       await sleep(1200);
       const mot = S.mode === "PIEGE" ? "" : await ev(() => M.dernierMot); if (mot) R.mots.push(mot);
       if (S.capture_jeu && manche === 1) { await p.keyboard.type("ab"); await sleep(200); await p.screenshot({ path: S.capture_jeu }); await p.keyboard.press("Backspace"); await p.keyboard.press("Backspace");
@@ -207,12 +207,12 @@ async function jeuPiege(manche) {
       }
       await sleep(1000);
       await ev(() => { window.__clic = false; });
-      const ok = await attendre(m => { if (document.querySelector(".podium") || (document.querySelector(".stat .v") && +document.querySelector(".stat .v").textContent > m)) return true;
+      const ok = await attendre(m => { if (document.querySelector(".podium, .fin-coop") || (document.querySelector(".stat .v") && +document.querySelector(".stat .v").textContent > m)) return true;
         const b = [...document.querySelectorAll(".btn")].find(x => !x.classList.contains("cache") && /Manche suivante|Voir les résultats/.test(x.textContent));
         if (b && M.estHote && !window.__clic) { window.__clic = true; b.click(); } return false; }, 300000, manche);
       if (!ok) { log("ÉCHEC manche suivante / résultats"); return fin(false); }
     }
-    if (!(await attendre(() => document.querySelector(".podium"), 90000))) { log("ÉCHEC pas de résultats"); return fin(false); }
+    if (!(await attendre(() => document.querySelector(".podium, .fin-coop"), 90000))) { log("ÉCHEC pas de résultats"); return fin(false); }
     await sleep(2500);
     const d = await db(); const res = Object.fromEntries(Object.values(d.v7.lobbies[R.code].players).map(x => [x.name, x.score]));
     (R.resultats ||= []).push(res); log("résultats", JSON.stringify(res));

@@ -318,7 +318,30 @@ function recapMancheCalc(d, mode, mot) {
     const k = cles.find(n => { const c = ((rows[n] || {}).c || []).slice(mode === "MYSTERE" ? 1 : 0); return c.length > 0 && c.every(x => x === "B"); });  // Mystère : case 0 = lettre cachée
     res[pid] = k === undefined ? 0 : k + 1;
   }
-  return { mot: String(mot || ""), res };
+  const r = { mot: String(mot || ""), res };
+  if (mode === "COOP") {  // 10.3 : qui a proposé le mot gagnant, en combien de propositions de l'équipe
+    const lignes = fusionCoop(md, Number((d.settings || {}).essais) || 6), i = lignes.findIndex(([, , , v]) => (v.c || []).length > 0 && v.c.every(x => x === "B"));
+    r.coop = { par: i >= 0 ? lignes[i][1] : "", e: i >= 0 ? i + 1 : 0, n: lignes.length };
+  }
+  return r;
+}
+// 10.3 : fin de partie du Coopératif : bandeau d'équipe, chiffres, manche par manche (qui a trouvé, en combien d'essais)
+function finCoop(dd) {
+  const s = dd.settings || {}, p = dd.players || {}, rm = dd.recap_manches || {}, manches = trierManches(rm).map(k => rm[k] || {});
+  const n = Number(s.rounds) || manches.length || 1, trouves = manches.filter(r => (r.coop || {}).e > 0).length;
+  const parQui = {}; manches.forEach(r => { const q = (r.coop || {}).par; if (q && r.coop.e) parQui[q] = (parQui[q] || 0) + 1; });
+  const meilleurs = Object.entries(parQui).sort((a, b) => b[1] - a[1]), meilleur = meilleurs.length && (meilleurs.length === 1 || meilleurs[0][1] > meilleurs[1][1]) ? capitaliser((p[meilleurs[0][0]] || {}).name || "?") : "—";
+  const essais = manches.reduce((t, r) => t + ((r.coop || {}).n || 0), 0);
+  const ids = Object.keys(p), idx = pid => Math.max(0, ids.indexOf(pid));
+  const titre = trouves === n ? "Sans faute !" : trouves ? "Bravo l'équipe !" : "Pas cette fois…";
+  const hero = h("div.fin-coop-hero" + (trouves ? "" : ".rate"), {}, h("div.ico", {}, trouves ? "🏆" : "🤝"), h("div.titre.t", {}, titre),
+    h("div.chiffres.sc", {}, `${trouves} / ${n}`), h("div.st", {}, trouves > 1 ? "mots trouvés ensemble" : "mot trouvé ensemble"),
+    h("div.ligne.av", {}, ids.map(pid => avatar((p[pid] || {}).name || "?", 38, idx(pid)))));
+  const stats = h("div.stats.fin-coop-stats", {}, stat("Essais", String(essais), null, 28), stat("Joueurs", String(ids.length), null, 28), stat("Meilleur", meilleur, null, 24));
+  const liste = h("div.rg-carte.fin-coop-manches", {}, manches.map((r, k) => { const c = r.coop || {}, qui = c.par && p[c.par];
+    return h("div.rg-l", {}, h("div.caps", {}, `Manche ${k + 1}`), r.mot ? motEnCases(r.mot, c.e ? "bien" : "", 26) : null,
+      h("div.qui", {}, c.e && qui ? [avatar(qui.name || "?", 24, idx(c.par)), h("span", {}, `${capitaliser(qui.name || "?")} · ${c.e} essai${c.e > 1 ? "s" : ""}`)] : h("span.t2", {}, "Pas trouvé"))); }));
+  return h("div.rg.fin-coop", {}, hero, stats, manches.length ? liste : null);
 }
 const trierManches = o => Object.keys(o || {}).filter(k => /^r\d+$/.test(k)).sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)));
 const motEnCases = (mot, etat, t = 22) => { const m = h("div.mot"); for (const ch of String(mot)) { const x = tuile(t, true); x.maj(ch, etat); m.append(x); } return m; };
@@ -2325,13 +2348,14 @@ async function partie() {
   const advZone = h("div" + (large ? "" : ".adv-tel"), { style: large ? { display: "grid", gap: "14px 18px", padding: spect ? "14px 12px 0" : "20px 40px 0 10px", alignContent: "start", justifyContent: spect ? "center" : null } : {} });
   const adv = {};
   const opp = Object.entries((dm || {}).players || {}).filter(([pid]) => pid !== FB.uid);
-  const [colsAdv, tAdv, denseAdv] = spect ? dispositionAdv(opp.length, conf.essais || 6, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth - 32, 1500), hauteurFenetre() - 200, 44)
-    : large ? dispositionAdv(opp.length, conf.essais || 6, Math.max(G.mot.length, conf.max || 7), Math.max(300, window.innerWidth - 640), hauteurFenetre() - 140)  // adaptée au nombre de joueurs
-    : dispositionAdvTel(opp.length, conf.essais || 6, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth, 640) - 24, hauteurFenetre() * (piege ? (opp.length > 4 ? 0.34 : 0.3) : opp.length > 4 ? 0.25 : 0.2) * (hauteurFenetre() < 700 ? 0.8 : 1), piege ? 16 : 0);
+  const lignesAdv = mode === "COOP" ? 1 : conf.essais || 6;  // 10.3 : Coopératif : une ligne par joueur, tuiles plus grandes
+  const [colsAdv, tAdv, denseAdv] = spect ? dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth - 32, 1500), hauteurFenetre() - 200, 44)
+    : large ? dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.max(300, window.innerWidth - 640), hauteurFenetre() - 140)  // adaptée au nombre de joueurs
+    : dispositionAdvTel(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth, 640) - 24, hauteurFenetre() * (piege ? (opp.length > 4 ? 0.34 : 0.3) : opp.length > 4 ? 0.25 : 0.2) * (hauteurFenetre() < 700 ? 0.8 : 1), piege ? 16 : 0);
   if (large) { advZone.style.gridTemplateColumns = `repeat(${colsAdv}, auto)`; advZone.style.rowGap = opp.length > 2 ? "14px" : "26px"; }
   else advZone.style.gridTemplateColumns = `repeat(${colsAdv}, minmax(0, 1fr))`;
   function construireAdv(pid, nom, longueur) {
-    const g = grille(conf.essais || 6, longueur, G.tAdv || tAdv, true);
+    const g = grille(mode === "COOP" ? 1 : conf.essais || 6, longueur, G.tAdv || tAdv, true);  // 10.3 : Coopératif : une seule ligne (ce que le joueur tape en direct)
     if (!adv[pid]) {
       const f = !large ? [12, 12, 10] : denseAdv ? [14, 15, 12] : [17, 22, 14];
       const nm = h("div.gras", { style: { fontSize: f[0] + "px" } }, nom), sc = h("div.chiffres", { style: { fontSize: f[1] + "px", color: "var(--mal-t)" } }, "0"), et = h("div.t2", { style: { fontSize: f[2] + "px" } }), mm = h("div.gras", { style: { fontSize: (denseAdv ? 12 : 14) + "px", color: "var(--mal-t)", marginTop: denseAdv ? "0" : "4px" } });
@@ -2358,7 +2382,7 @@ async function partie() {
   // publie (au plus 5 fois par seconde) la ligne en cours de frappe : Mot piégé (devinette) et, depuis la 9.3, tous les modes
   // sauf Rush/Chaîne (chacun son mot) et Coopératif (grille commune). Les autres ne la voient qu'une fois LEUR manche finie (pas de triche).
   function piegeFrappe() {
-    if (spect || RUSHS.includes(mode) || mode === "COOP" || (piege && G.phase !== "devine")) return;
+    if (spect || RUSHS.includes(mode) || (piege && G.phase !== "devine")) return;  // 10.3 : en Coopératif aussi (chacun voit ce que l'équipe tape)
     frappeVoulue = (G.attenteVerdict == null && !G.fini) ? G.tape.join("") : "";
     if (frappeProg === null && frappeVoulue !== frappeEnv) frappeProg = setTimeout(() => { frappeProg = null; if (frappeVoulue !== frappeEnv && enJeu && gen === M.gen) { frappeEnv = frappeVoulue; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { frappe: frappeVoulue || null }); } }, 200);
   }
@@ -2373,7 +2397,7 @@ async function partie() {
       const txt = (denseAdv ? "Mot : " : "Mot à trouver : ") + sec.mot; if (a.mm.textContent !== txt) a.mm.textContent = txt;
     }
   }
-  const zm = h("span.t2", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round((lireConfig().user_zoom || 1) * 100)} %`);
+  const zm = h("span.t2.zm-pct", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round((lireConfig().user_zoom || 1) * 100)} %`);
   const zoom = d => { const z = Math.round(Math.max(0.6, Math.min(1.6, (lireConfig().user_zoom || 1) + d)) * 100) / 100; majConfig({ user_zoom: z }); zm.textContent = `${Math.round(z * 100)} %`; gMoi.cases.flat().forEach(t => t.taille(tailleMoi())); G.casesChoix?.forEach?.(t => t.taille(tailleMoi())); kb.zoom(z); };
   // 9.1 : cloche de l'hôte (demandes pour regarder la partie) et panneau latéral, sans voile : le jeu reste utilisable
   const badge = h("span.badge.cache"), cloche = h("button.icone.cloche.cache", { type: "button", title: "Demandes pour regarder la partie", "aria-label": "Demandes", html: svg("cloche", 22), onclick: () => tiroir.classList.toggle("cache") });
@@ -2386,10 +2410,10 @@ async function partie() {
   ecran(h("div.entete", {}, h("div.ligne.gauche", {}, (e => { e.dataset.dialogue = "1"; return e; })(boutonRetour(quitterJeu, "Quitter", "Quitter")), btnSalon), info, barreDroite),
     spect ? h("div.centre.vue-spect", {}, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, sCode), h("div.bandeau-spect", {}, "👁  Spectateur · tu regardes la partie"), advZone) :
     large ? h("div.ligne", { style: { alignItems: "flex-start", flexWrap: "wrap", justifyContent: "center" } },
-      h("div.centre", { style: { flex: 1, minWidth: "320px" } }, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, sS, sCode), zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "8px 0 4px" } }, msg, lienDef), suivant, h("div", { style: { margin: "4px 0 16px" } }, kb)),
+      h("div.centre", { style: { flex: 1, minWidth: "320px" } }, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "8px 0 4px" } }, msg, lienDef), suivant, h("div", { style: { margin: "4px 0 16px" } }, kb)),
       advZone)
     // téléphone (8.18) : tout sur un écran, sans défiler : adversaires en haut, ma grille au milieu, clavier en bas
-    : h("div.centre.jeu-tel", {}, h("div.stats", { style: { gap: "min(68px, 7.5vw)" } }, sM, sT, sS, sCode), advZone, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "4px 0 2px" } }, msg, lienDef), suivant, h("div.bas-tel", {}, kb)));
+    : h("div.centre.jeu-tel", {}, h("div.stats", { style: { gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), advZone, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "4px 0 2px" } }, msg, lienDef), suivant, h("div.bas-tel", {}, kb)));
   if (!large) zoneMoi.style.marginTop = "6px";
   // téléphone : ma grille prend la hauteur qui reste entre les adversaires et le clavier
   function ajusterTel() {
@@ -2895,7 +2919,7 @@ async function partie() {
       const pd = p[pid] || {}; const deco = !(p[pid] && (serverNow === 0 || (serverNow - (pd.last_seen || 0)) / 1000 <= 12));
       a.nm.textContent = capitaliser(pd.name || a.nm.textContent) + (pid === hid ? " ♛" : "");
       themeAdv(a, pd.theme);  // sa grille garde SES couleurs
-      a.sc.textContent = nombre(typeof pd.score === "number" ? pd.score : 0);
+      a.sc.textContent = mode === "COOP" ? "" : nombre(typeof pd.score === "number" ? pd.score : 0);  // 10.3 : pas de score individuel en Coopératif
       const advIdx = pd.rush_index ?? pd.score ?? 0;
       if (piege) { const nAdv = (((d.piege_pret || {})[pid]) || {}).n; if (typeof nAdv === "number" && a.longueur !== nAdv) construireAdv(pid, a.nm.textContent, nAdv); }
       if (RUSHS.includes(mode) && advIdx < motsRush.length && a.longueur !== motsRush[advIdx].length) construireAdv(pid, a.nm.textContent, motsRush[advIdx].length);
@@ -2913,6 +2937,10 @@ async function partie() {
       a.et.textContent = etat; a.et.style.color = coul;
       const voir = spect || (RUSHS.includes(mode) ? advIdx < G.rush : (G.fini || mode === "COOP" || piege));  // le spectateur voit tout  // Mot piégé : on voit les lettres de tout le monde
       const cible = a.g.cases.map(r => r.map(() => ["", ""]));
+      if (mode === "COOP") {  // 10.3 : une ligne : ce qu'il tape en direct (ses propositions arrivent dans la grille commune)
+        if (typeof pd.frappe === "string") [...pd.frappe.slice(0, cible[0].length)].forEach((ch, j) => { cible[0][j] = [ch, j === 0 ? "bien" : ""]; });
+        a.g.cases.forEach((r, i) => r.forEach((t, j) => t.maj(cible[i][j][0], cible[i][j][1]))); continue;
+      }
       for (const [i, v] of lignes) { if (i >= cible.length) continue; (v.c || []).forEach((c, j) => { if (j < cible[i].length) cible[i][j] = [voir ? ((v.l || [])[j] || "") : "", deCode(c)]; }); }
       if ((piege || (voir && !RUSHS.includes(mode) && mode !== "COOP")) && !fs[pid] && typeof pd.frappe === "string") {  // frappe en direct : la ligne qu'il est en train de remplir
         const ligne = Math.max(-1, ...lignes.map(([i]) => i)) + 1;
@@ -2985,6 +3013,9 @@ async function resultats() {
   const top = classement[0][1].score || 0, gagnants = classement.filter(([, v]) => (v.score || 0) === top).map(([, v]) => capitaliser(v.name));
   const rang = {}; let r = 0; classement.forEach(([pid, v], i) => { if (i > 0 && (v.score || 0) < (classement[i - 1][1].score || 0)) r = i; rang[pid] = r; });
   const ordre = classement.length >= 3 ? [1, 0, 2] : classement.length === 2 ? [1, 0] : [0];
+  const coop = mode === "COOP";  // 10.3 : Coopératif : résultat de l'équipe (finCoop), pas de classement
+  const zoneCoop = h("div.zone-fin-coop"), majCoop = dd => { const sig = JSON.stringify([dd.recap_manches, Object.keys(dd.players || {})]); if (zoneCoop.dataset.sig === sig) return; zoneCoop.dataset.sig = sig; zoneCoop.replaceChildren(finCoop(dd)); };
+  if (coop) majCoop(d);
   // 9.0 : « (hôte) » reste à côté du nom de l'hôte (en gris : la couronne est réservée au gagnant), mis à jour si l'hôte change
   const icoHote = pid => h("span.ico-hote", { "data-pid": pid }, pid === s.host_id ? "(hôte)" : "");
   const hauteurs = [150, 110, 84];  // indexées par le rang : ex aequo = même marche
@@ -3005,10 +3036,11 @@ async function resultats() {
   haut.firstChild.after(btnSalonFin); btnSalonFin.classList.toggle("cache", !M.estHote);
   ecran(haut,
     h("div.centre", { style: { padding: "18px 0 30px", gap: "0" } },
-      mot ? h("div.t2", { style: { fontSize: "17px" } }, "Le dernier mot était") : null,
-      mot ? h("div.ligne", { style: { gap: "8px", margin: "8px 0 12px" } }, [...mot].map(ch => { const t = tuile(46); t.maj(ch, "bien"); return t; })) : null,
-      h("div.titre", { style: { fontSize: "46px", margin: "0 0 14px", textAlign: "center" } }, gagnants.length === 1 ? `${gagnants[0]} remporte la partie` : "Égalité : " + gagnants.join(" et ")),
-      podium, h("div", { style: { height: "18px" } }), tab, h("div", { style: { height: "14px" } }), recap,
+      coop ? zoneCoop : null,
+      !coop && mot ? h("div.t2", { style: { fontSize: "17px" } }, "Le dernier mot était") : null,
+      !coop && mot ? h("div.ligne", { style: { gap: "8px", margin: "8px 0 12px" } }, [...mot].map(ch => { const t = tuile(46); t.maj(ch, "bien"); return t; })) : null,
+      coop ? null : h("div.titre", { style: { fontSize: "46px", margin: "0 0 14px", textAlign: "center" } }, gagnants.length === 1 ? `${gagnants[0]} remporte la partie` : "Égalité : " + gagnants.join(" et ")),
+      coop ? null : podium, coop ? null : h("div", { style: { height: "18px" } }), coop ? null : tab, coop ? null : h("div", { style: { height: "14px" } }), coop ? null : recap,
       h("div.ligne", { style: { gap: "16px", marginTop: "10px", flexWrap: "wrap", justifyContent: "center" } },
         M.estHote ? bouton("Rejouer dans ce salon", rejouer, { largeur: 280, grand: true }) : (() => { const b = bouton("En attente de l'hôte…", () => {}, { largeur: 280, grand: true, variante: "discret" }); b.disabled = true; return b; })(),
         bouton("Retour à l'accueil", () => { M.quitter(); accueil(); }, { largeur: 240, grand: true, variante: "discret" }))));
@@ -3027,7 +3059,7 @@ async function resultats() {
       majRecap(dd);
       const total = piegePoints(dd.piege_recap, FB.uid, Number((dd.settings || {}).essais || 8));
       if (total !== M.score) { M.score = total; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: total }); }
-    } else if (dd) majRecap(dd);  // le récapitulatif de la dernière manche peut arriver juste après
+    } else if (dd) { majRecap(dd); if (coop) majCoop(dd); }  // le récapitulatif de la dernière manche peut arriver juste après
   }
 }
 
