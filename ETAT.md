@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 28/11/2026**
 
 ## En ligne
-- Version : **10.1** (release `SMOUT.10.1.exe`, 01/12/2026 ; site à jour). Mot du jour réservé aux comptes ; outil « Débloquer le mot du jour » (onglet Actions → `debloquer-mdj.yml`, par pseudo, Victor le lance lui-même). 10.0 : vraies notifications, page Réglages, refonte des pages. À tester par Victor : notifications sur téléphone et Windows.
+- Version : **10.3** (release `SMOUT.10.3.exe`, 02/12/2026 ; site à jour). Coopératif : blocs d'une ligne avec la frappe en direct, plus de score, écran de fin d'équipe. 10.2 : outil « Corriger un jour du mot du jour » (Actions). 10.1 : mot du jour réservé aux comptes, outil « Débloquer le mot du jour ». 10.0 : vraies notifications, page Réglages, refonte des pages. À tester par Victor : notifications sur téléphone et Windows, une vraie partie Coopératif.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
