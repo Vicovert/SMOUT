@@ -318,7 +318,30 @@ function recapMancheCalc(d, mode, mot) {
     const k = cles.find(n => { const c = ((rows[n] || {}).c || []).slice(mode === "MYSTERE" ? 1 : 0); return c.length > 0 && c.every(x => x === "B"); });  // Mystère : case 0 = lettre cachée
     res[pid] = k === undefined ? 0 : k + 1;
   }
-  return { mot: String(mot || ""), res };
+  const r = { mot: String(mot || ""), res };
+  if (mode === "COOP") {  // 10.3 : qui a proposé le mot gagnant, en combien de propositions de l'équipe
+    const lignes = fusionCoop(md, Number((d.settings || {}).essais) || 6), i = lignes.findIndex(([, , , v]) => (v.c || []).length > 0 && v.c.every(x => x === "B"));
+    r.coop = { par: i >= 0 ? lignes[i][1] : "", e: i >= 0 ? i + 1 : 0, n: lignes.length };
+  }
+  return r;
+}
+// 10.3 : fin de partie du Coopératif : bandeau d'équipe, chiffres, manche par manche (qui a trouvé, en combien d'essais)
+function finCoop(dd) {
+  const s = dd.settings || {}, p = dd.players || {}, rm = dd.recap_manches || {}, manches = trierManches(rm).map(k => rm[k] || {});
+  const n = Number(s.rounds) || manches.length || 1, trouves = manches.filter(r => (r.coop || {}).e > 0).length;
+  const parQui = {}; manches.forEach(r => { const q = (r.coop || {}).par; if (q && r.coop.e) parQui[q] = (parQui[q] || 0) + 1; });
+  const meilleurs = Object.entries(parQui).sort((a, b) => b[1] - a[1]), meilleur = meilleurs.length && (meilleurs.length === 1 || meilleurs[0][1] > meilleurs[1][1]) ? capitaliser((p[meilleurs[0][0]] || {}).name || "?") : "—";
+  const essais = manches.reduce((t, r) => t + ((r.coop || {}).n || 0), 0);
+  const ids = Object.keys(p), idx = pid => Math.max(0, ids.indexOf(pid));
+  const titre = trouves === n ? "Sans faute !" : trouves ? "Bravo l'équipe !" : "Pas cette fois…";
+  const hero = h("div.fin-coop-hero" + (trouves ? "" : ".rate"), {}, h("div.ico", {}, trouves ? "🏆" : "🤝"), h("div.titre.t", {}, titre),
+    h("div.chiffres.sc", {}, `${trouves} / ${n}`), h("div.st", {}, trouves > 1 ? "mots trouvés ensemble" : "mot trouvé ensemble"),
+    h("div.ligne.av", {}, ids.map(pid => avatar((p[pid] || {}).name || "?", 38, idx(pid)))));
+  const stats = h("div.stats.fin-coop-stats", {}, stat("Essais", String(essais), null, 28), stat("Joueurs", String(ids.length), null, 28), stat("Meilleur", meilleur, null, 24));
+  const liste = h("div.rg-carte.fin-coop-manches", {}, manches.map((r, k) => { const c = r.coop || {}, qui = c.par && p[c.par];
+    return h("div.rg-l", {}, h("div.caps", {}, `Manche ${k + 1}`), r.mot ? motEnCases(r.mot, c.e ? "bien" : "", 26) : null,
+      h("div.qui", {}, c.e && qui ? [avatar(qui.name || "?", 24, idx(c.par)), h("span", {}, `${capitaliser(qui.name || "?")} · ${c.e} essai${c.e > 1 ? "s" : ""}`)] : h("span.t2", {}, "Pas trouvé"))); }));
+  return h("div.rg.fin-coop", {}, hero, stats, manches.length ? liste : null);
 }
 const trierManches = o => Object.keys(o || {}).filter(k => /^r\d+$/.test(k)).sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)));
 const motEnCases = (mot, etat, t = 22) => { const m = h("div.mot"); for (const ch of String(mot)) { const x = tuile(t, true); x.maj(ch, etat); m.append(x); } return m; };
@@ -2990,7 +3013,9 @@ async function resultats() {
   const top = classement[0][1].score || 0, gagnants = classement.filter(([, v]) => (v.score || 0) === top).map(([, v]) => capitaliser(v.name));
   const rang = {}; let r = 0; classement.forEach(([pid, v], i) => { if (i > 0 && (v.score || 0) < (classement[i - 1][1].score || 0)) r = i; rang[pid] = r; });
   const ordre = classement.length >= 3 ? [1, 0, 2] : classement.length === 2 ? [1, 0] : [0];
-  const coop = mode === "COOP", nbManches = s.rounds || 1;  // 10.3 : Coopératif : résultat de l'équipe, pas de classement
+  const coop = mode === "COOP";  // 10.3 : Coopératif : résultat de l'équipe (finCoop), pas de classement
+  const zoneCoop = h("div.zone-fin-coop"), majCoop = dd => { const sig = JSON.stringify([dd.recap_manches, Object.keys(dd.players || {})]); if (zoneCoop.dataset.sig === sig) return; zoneCoop.dataset.sig = sig; zoneCoop.replaceChildren(finCoop(dd)); };
+  if (coop) majCoop(d);
   // 9.0 : « (hôte) » reste à côté du nom de l'hôte (en gris : la couronne est réservée au gagnant), mis à jour si l'hôte change
   const icoHote = pid => h("span.ico-hote", { "data-pid": pid }, pid === s.host_id ? "(hôte)" : "");
   const hauteurs = [150, 110, 84];  // indexées par le rang : ex aequo = même marche
@@ -3011,10 +3036,11 @@ async function resultats() {
   haut.firstChild.after(btnSalonFin); btnSalonFin.classList.toggle("cache", !M.estHote);
   ecran(haut,
     h("div.centre", { style: { padding: "18px 0 30px", gap: "0" } },
-      mot ? h("div.t2", { style: { fontSize: "17px" } }, "Le dernier mot était") : null,
-      mot ? h("div.ligne", { style: { gap: "8px", margin: "8px 0 12px" } }, [...mot].map(ch => { const t = tuile(46); t.maj(ch, "bien"); return t; })) : null,
-      h("div.titre", { style: { fontSize: "46px", margin: "0 0 14px", textAlign: "center" } }, coop ? (top ? `L'équipe a trouvé ${top} mot${top > 1 ? "s" : ""} sur ${nbManches}` : "L'équipe n'a pas trouvé de mot") : gagnants.length === 1 ? `${gagnants[0]} remporte la partie` : "Égalité : " + gagnants.join(" et ")),
-      coop ? null : podium, coop ? null : h("div", { style: { height: "18px" } }), coop ? null : tab, h("div", { style: { height: "14px" } }), recap,
+      coop ? zoneCoop : null,
+      !coop && mot ? h("div.t2", { style: { fontSize: "17px" } }, "Le dernier mot était") : null,
+      !coop && mot ? h("div.ligne", { style: { gap: "8px", margin: "8px 0 12px" } }, [...mot].map(ch => { const t = tuile(46); t.maj(ch, "bien"); return t; })) : null,
+      coop ? null : h("div.titre", { style: { fontSize: "46px", margin: "0 0 14px", textAlign: "center" } }, gagnants.length === 1 ? `${gagnants[0]} remporte la partie` : "Égalité : " + gagnants.join(" et ")),
+      coop ? null : podium, coop ? null : h("div", { style: { height: "18px" } }), coop ? null : tab, coop ? null : h("div", { style: { height: "14px" } }), coop ? null : recap,
       h("div.ligne", { style: { gap: "16px", marginTop: "10px", flexWrap: "wrap", justifyContent: "center" } },
         M.estHote ? bouton("Rejouer dans ce salon", rejouer, { largeur: 280, grand: true }) : (() => { const b = bouton("En attente de l'hôte…", () => {}, { largeur: 280, grand: true, variante: "discret" }); b.disabled = true; return b; })(),
         bouton("Retour à l'accueil", () => { M.quitter(); accueil(); }, { largeur: 240, grand: true, variante: "discret" }))));
@@ -3033,7 +3059,7 @@ async function resultats() {
       majRecap(dd);
       const total = piegePoints(dd.piege_recap, FB.uid, Number((dd.settings || {}).essais || 8));
       if (total !== M.score) { M.score = total; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: total }); }
-    } else if (dd) majRecap(dd);  // le récapitulatif de la dernière manche peut arriver juste après
+    } else if (dd) { majRecap(dd); if (coop) majCoop(dd); }  // le récapitulatif de la dernière manche peut arriver juste après
   }
 }
 

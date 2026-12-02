@@ -3,7 +3,7 @@
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
 ## 10.3
-- Coopératif (demandé par Victor) : les blocs des coéquipiers n'ont plus qu'une ligne, avec ce que chacun tape en direct (la frappe est maintenant publiée aussi en Coopératif) ; plus de score individuel (bloc et en-tête) ; fin de partie sans podium ni tableau : « L'équipe a trouvé N mot(s) sur M » et le récapitulatif des manches. Site et PC.
+- Coopératif (demandé par Victor) : les blocs des coéquipiers n'ont plus qu'une ligne, avec ce que chacun tape en direct (la frappe est maintenant publiée aussi en Coopératif) ; plus de score individuel (bloc et en-tête) ; fin de partie d'équipe (demandée « moins triste ») : bandeau 🏆 « Bravo l'équipe ! » / « Sans faute ! » / 🤝 « Pas cette fois… », « N / M mots trouvés ensemble », avatars de l'équipe, essais, joueurs, meilleur trouveur, puis chaque manche (mot, qui l'a trouvé et en combien d'essais de l'équipe : `recap_manches/rN/coop = {par, e, n}`). Plus de podium ni de tableau. Site (`finCoop`) et PC (`fin_coop`).
 - Partie multi sur petit téléphone : le pourcentage de zoom est masqué sous 420 px (la cloche dépassait à droite).
 
 ## 10.2
