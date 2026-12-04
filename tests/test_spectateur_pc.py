@@ -85,6 +85,7 @@ req("PATCH", f"v7/lobbies/{code}", hote, {"status": "playing", "settings": dict(
 ok("partie : vue spectateur (pas de grille à soi ni de clavier)", attendre(lambda: J.active_sync and J.lbl_spect.winfo_ismapped() and not J.zone_clavier.winfo_ismapped() and not J.moi_side.winfo_ismapped(), 15))
 ok("partie : les grilles de tous les joueurs", len(J.adv_widgets) == len(db()["v7"]["lobbies"][code]["players"]), (len(J.adv_widgets), len(db()["v7"]["lobbies"][code]["players"])))
 ok("partie : code du salon affiché", J.s_code.lbl.cget("text") == code, J.s_code.lbl.cget("text"))
+ok("10.4 : vue omnisciente : le mot à trouver est affiché", attendre(lambda: J.lbl_mot_omni.winfo_ismapped() and J.mot in J.lbl_mot_omni.cget("text"), 5), J.lbl_mot_omni.cget("text"))
 ok("spectateur : aucune écriture dans la partie", m.fb_ok("put", f"lobbies/{code}/match_data/{moi}/0", {"c": ["B"], "l": ["A"]}) is False and moi not in (db()["v7"]["lobbies"][code].get("match_data") or {}))
 J.quitter_jeu(); pump(1)
 ok("le spectateur quitte : sa fiche est effacée", attendre(lambda: moi not in (db()["v7"]["lobbies"][code].get("spectateurs") or {}), 6))
