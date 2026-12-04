@@ -2332,6 +2332,15 @@ async function partie() {
   }
 
   const spect = M.spectateur;  // 9.1 : on regarde la partie (pas de grille à soi ni de clavier ; les grilles de tous les joueurs occupent la place)
+  // 9.18 : qui ne joue plus (spectateur, éliminé, hors manche de Mot piégé) voit tout : le mot, les lettres de chacun, qui a choisi le mot de qui
+  const omni = spect || G.elimine || (piege && G.phase === "spectateur");
+  const bMot = h("div.mot-omni.cache");
+  function majMotOmni() {
+    if (!omni || piege || RUSHS.includes(mode)) return;
+    bMot.replaceChildren("Mot à trouver : ", ...(mode === "MYSTERE" ? [h("span.lettre-cachee", { title: "Lettre cachée aux joueurs" }, G.mot[0]), G.mot.slice(1)] : [G.mot]));
+    bMot.classList.remove("cache");
+  }
+  majMotOmni();
   const kh = hauteurFenetre() >= 760 ? 50 : 40, large = window.innerWidth > 900 || spect;
   let hautTel = null;  // téléphone : hauteur laissée à ma grille par les adversaires (en haut) et le clavier (en bas), mesurée par ajusterTel
   const tailleMoi = () => Math.floor(Math.max(large ? 24 : 18, Math.min(70, Math.min(58, (hautTel === null ? hauteurFenetre() - 250 - 3 * (kh + 8) : hautTel) / (conf.essais || 6) - (large ? 8 : 5), (large ? (Math.min(window.innerWidth - 330, 640) - 30) / Math.max(G.mot.length, 5) - 8 : (Math.min(window.innerWidth, 640) - 24) / Math.max(G.mot.length, 5) - 5)) * (lireConfig().user_zoom || 1))));
@@ -2394,7 +2403,8 @@ async function partie() {
       if (!(pid in pret)) continue;
       if (pid === G.piegeCible && !cache && G.monMot) continue;  // « Ton mot : … » est déjà affiché sous sa grille
       const sec = piegeMot(pid); if (!sec) continue;
-      const txt = (denseAdv ? "Mot : " : "Mot à trouver : ") + sec.mot; if (a.mm.textContent !== txt) a.mm.textContent = txt;
+      const de = omni ? capitaliser(piegeNoms(d)[G.piegeDe[pid]] || "?") : "";  // 9.18 : qui a choisi ce mot (vue omnisciente)
+      const txt = de ? `${de} → ${capitaliser(piegeNoms(d)[pid] || "?")} : ${sec.mot}` : (denseAdv ? "Mot : " : "Mot à trouver : ") + sec.mot; if (a.mm.textContent !== txt) a.mm.textContent = txt;
     }
   }
   const zm = h("span.t2.zm-pct", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round((lireConfig().user_zoom || 1) * 100)} %`);
@@ -2408,12 +2418,12 @@ async function partie() {
   let tInviter = null;  // 9.2 : inviter des amis pendant la partie (ils entrent en spectateurs) ; panneau créé au 1er clic, après ecran()
   const barreDroite = spect ? h("div", { style: { width: "40px" } }) : h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("amis", () => (tInviter = tInviter || panneauInviter()).ouvrir(), false, "Inviter des amis"), cloche);
   ecran(h("div.entete", {}, h("div.ligne.gauche", {}, (e => { e.dataset.dialogue = "1"; return e; })(boutonRetour(quitterJeu, "Quitter", "Quitter")), btnSalon), info, barreDroite),
-    spect ? h("div.centre.vue-spect", {}, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, sCode), h("div.bandeau-spect", {}, "👁  Spectateur · tu regardes la partie"), advZone) :
+    spect ? h("div.centre.vue-spect", {}, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, sCode), h("div.bandeau-spect", {}, "👁  Spectateur · tu regardes la partie"), bMot, advZone) :
     large ? h("div.ligne", { style: { alignItems: "flex-start", flexWrap: "wrap", justifyContent: "center" } },
-      h("div.centre", { style: { flex: 1, minWidth: "320px" } }, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "8px 0 4px" } }, msg, lienDef), suivant, h("div", { style: { margin: "4px 0 16px" } }, kb)),
+      h("div.centre", { style: { flex: 1, minWidth: "320px" } }, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "8px 0 4px" } }, msg, lienDef), suivant, h("div", { style: { margin: "4px 0 16px" } }, kb)),
       advZone)
     // téléphone (8.18) : tout sur un écran, sans défiler : adversaires en haut, ma grille au milieu, clavier en bas
-    : h("div.centre.jeu-tel", {}, h("div.stats", { style: { gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), advZone, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "4px 0 2px" } }, msg, lienDef), suivant, h("div.bas-tel", {}, kb)));
+    : h("div.centre.jeu-tel", {}, h("div.stats", { style: { gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, advZone, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "4px 0 2px" } }, msg, lienDef), suivant, h("div.bas-tel", {}, kb)));
   if (!large) zoneMoi.style.marginTop = "6px";
   // téléphone : ma grille prend la hauteur qui reste entre les adversaires et le clavier
   function ajusterTel() {
@@ -2912,6 +2922,13 @@ async function partie() {
     const fc = actifs.filter(pid => fs[pid]).length;
     if (piege) piegeTick(d, s, p, actifs, fs);
     let roundFini = fc >= actifs.length || G.reste <= 0;
+    if (mode === "ELIMINATION" && !roundFini) {  // 9.18 : tous ont trouvé sauf un → il est éliminé de toute façon, la manche s'arrête
+      const [, vivants] = calculElimination({ players: p, settings: s }, Number(s.current_round || 1));
+      const rw = d.round_wins || {}, r = (!Array.isArray(rw) && rw[`r${Number(s.current_round || 1)}`]) || {};
+      if (vivants.length >= 2 && vivants.filter(x => typeof r[x] === "number").length >= vivants.length - 1) {
+        roundFini = true; if (!G.fini && !G.elimine) { finirRound(false); }
+      }
+    }
     if (piege && roundFini && !piegeRecapsComplets(d, actifs)) roundFini = false;
     if (roundFini) G.minuteur = false;
     if (G.fini && !G.agrandi && !spect) agrandirAdv();  // 9.3, téléphone : manche finie → les grilles des autres prennent la place
@@ -2931,11 +2948,12 @@ async function partie() {
       else if (mode === "ELIMINATION" && (s.elimines || []).includes(pid)) etat = "Éliminé";
       else if (mode === "COOP") etat = `${lignes.length} proposition${lignes.length > 1 ? "s" : ""}`;
       else if (piege && !fs[pid]) etat = piegeEtatAdv(pid, d, lignes.length);
-      else if (RUSHS.includes(mode)) etat = `Mot n° ${advIdx + 1}` + (advIdx < G.rush ? ` · ${motsRush[advIdx]}` : "");
+      else if (RUSHS.includes(mode)) etat = `Mot n° ${advIdx + 1}` + (!omni && advIdx < G.rush ? ` · ${motsRush[advIdx]}` : "");
       else if (fs[pid]) { etat = trouve ? `Trouvé en ${lignes.length}` : "Pas trouvé"; if (trouve) coul = "var(--succes)"; }
       else etat = `Essai ${Math.min(lignes.length + 1, conf.essais || 6)}`;
       a.et.textContent = etat; a.et.style.color = coul;
-      const voir = spect || (RUSHS.includes(mode) ? advIdx < G.rush : (G.fini || mode === "COOP" || piege));  // le spectateur voit tout  // Mot piégé : on voit les lettres de tout le monde
+      if (omni && RUSHS.includes(mode)) { const t = (denseAdv || !large ? "Mot : " : "Mot à trouver : ") + (motsRush[advIdx] || ""); if (a.mm.textContent !== t) a.mm.textContent = t; }  // 9.18 : vue omnisciente, le mot en cours
+      const voir = omni || (RUSHS.includes(mode) ? advIdx < G.rush : (G.fini || mode === "COOP" || piege));  // le spectateur voit tout  // Mot piégé : on voit les lettres de tout le monde
       const cible = a.g.cases.map(r => r.map(() => ["", ""]));
       if (mode === "COOP") {  // 10.3 : une ligne : ce qu'il tape en direct (ses propositions arrivent dans la grille commune)
         if (typeof pd.frappe === "string") [...pd.frappe.slice(0, cible[0].length)].forEach((ch, j) => { cible[0][j] = [ch, j === 0 ? "bien" : ""]; });

@@ -1210,6 +1210,7 @@ class PageJeu(tk.Frame):
         self.s_score = Stat(stats, "Score", "0", P["mal"]); self.s_score.pack(side="left", padx=34)
         self.s_code = Stat(stats, "Salon", "", P["texte2"]); self.s_code.pack(side="left", padx=34)  # 9.1 : le code, pour le donner à quelqu'un qui veut regarder
         self.lbl_spect = etiquette(self.colonne, "👁  Spectateur · tu regardes la partie", "texte", 14, P["texte"], True)  # 9.1
+        self.lbl_mot_omni = etiquette(self.colonne, "", "texte", 17, P["texte"], True)  # 10.4 : vue omnisciente : le mot à trouver
         self.lbl_timer = self.s_temps.lbl
         self.moi_side = tk.Frame(self.colonne, bg=P["fond"]); self.moi_side.pack(pady=(16, 0))
         self.msg_c = tk.Frame(self.colonne, bg=P["fond"]); self.msg_c.pack(pady=(10, 6))
@@ -1381,7 +1382,7 @@ class PageJeu(tk.Frame):
 
         spect = self.controller.spectateur  # 9.1 : on regarde (pas de grille à soi ni de clavier ; les grilles de tous les joueurs occupent la place)
         self.s_code.set(self.controller.code_affiche or self.controller.lobby_code)
-        self.s_score.pack_forget(); self.s_code.pack_forget(); self.lbl_spect.pack_forget(); self.moi_side.pack_forget(); self.msg_c.pack_forget(); self.zone_clavier.pack_forget()
+        self.s_score.pack_forget(); self.s_code.pack_forget(); self.lbl_spect.pack_forget(); self.lbl_mot_omni.pack_forget(); self.moi_side.pack_forget(); self.msg_c.pack_forget(); self.zone_clavier.pack_forget()
         if not spect and conf.get("game_mode") != "COOP": self.s_score.pack(side="left", padx=34)  # 10.3 : pas de score en Coopératif
         self.s_code.pack(side="left", padx=34)
         if spect:
@@ -1423,6 +1424,12 @@ class PageJeu(tk.Frame):
             for w in self.zone_clavier.winfo_children(): w.destroy()
             self.controller.fb_put(f"lobbies/{self.controller.lobby_code}/fini_states/{self.controller.player_id}", True)
             self.lbl_msg.config(text="Tu es éliminé : tu regardes la fin de la partie", fg=P["texte2"])
+        # 10.4 : qui ne joue plus (spectateur, éliminé, hors manche de Mot piégé) voit tout : le mot, les lettres et la frappe de chacun (comme omni du site)
+        self.omni = bool(spect or self.elimine or (self.piege and getattr(self, "phase", "") == "spectateur"))
+        if self.omni and not self.piege and mode not in RUSHS:
+            self.lbl_mot_omni.config(text=f"Mot à trouver : {self.mot}" + ("  (1re lettre cachée aux joueurs)" if mode == "MYSTERE" else ""))
+            if spect: self.lbl_mot_omni.pack(pady=(8, 0), after=self.lbl_spect)
+            else: self.lbl_mot_omni.pack(pady=(8, 0), before=self.moi_side)
 
     def restaurer(self):
         """9.20 : mes essais déjà joués dans cette manche (partie quittée puis reprise) ; manche déjà finie → on ne rejoue pas (comme restaurer du site)."""
@@ -1554,6 +1561,9 @@ class PageJeu(tk.Frame):
                 if adv_idx < self.rush_index:
                     mot_adv = self.rush_words[adv_idx] if adv_idx < len(self.rush_words) else "?"
                     etat = f"Mot n° {adv_idx + 1} · {mot_adv}"
+                if getattr(self, "omni", False):  # 10.4 : vue omnisciente : le mot de chacun
+                    t = ("Mot : " if a.dense else "Mot à trouver : ") + (self.rush_words[adv_idx] if adv_idx < len(self.rush_words) else "")
+                    if a.lbl_mot.cget("text") != t: a.lbl_mot.config(text=t)
             elif fs.get(pid): etat, coul = (f"Trouvé en {len(items)}", P["succes"]) if trouve else ("Pas trouvé", P["texte2"]), None
             else: etat, coul = f"Essai {min(len(items) + 1, s.get('essais', 6))}", P["texte2"]
             if isinstance(etat, tuple): etat, coul = etat
@@ -1562,6 +1572,12 @@ class PageJeu(tk.Frame):
         if mode == "COOP": self.coop_md = md; self.rendre_coop()
         if self.piege: self.piege_tick(d, s, p, active_pids, fs)
         round_over = (sum(1 for pid in active_pids if fs.get(pid)) >= len(active_pids)) or (self.temps_restant <= 0)
+        if mode == "ELIMINATION" and not round_over:  # 10.4 : tous ont trouvé sauf un → il est éliminé de toute façon, la manche s'arrête
+            _, vivants = calcul_elimination({"players": p, "settings": s, "round_wins": d.get("round_wins")}, int(s.get("current_round", 1) or 1))
+            rw = d.get("round_wins") or {}; r = (rw.get(f"r{int(s.get('current_round', 1) or 1)}") or {}) if isinstance(rw, dict) else {}
+            if len(vivants) >= 2 and sum(1 for x in vivants if isinstance(r.get(x), (int, float))) >= len(vivants) - 1:
+                round_over = True
+                if not self.fini_local and not self.elimine: self.finir_round(False)
         if self.piege and round_over and not self.piege_recaps_complets(d, active_pids): round_over = False
         fc = sum(1 for pid in active_pids if fs.get(pid))
         if round_over: self.timer_actif = False
@@ -1590,7 +1606,7 @@ class PageJeu(tk.Frame):
             if pid in md_p:
                 data_p = md[pid]
                 adv_idx = p.get(pid, {}).get("rush_index", p.get(pid, {}).get("score", 0))
-                show_letters = (adv_idx < self.rush_index) if mode in RUSHS else (self.fini_local or mode in ("COOP", "PIEGE"))  # Mot piégé : on voit les lettres de tout le monde
+                show_letters = getattr(self, "omni", False) or ((adv_idx < self.rush_index) if mode in RUSHS else (self.fini_local or mode in ("COOP", "PIEGE")))  # 10.4 : vue omnisciente  # Mot piégé : on voit les lettres de tout le monde
                 lignes = list(enumerate(data_p)) if isinstance(data_p, list) else list(data_p.items()) if isinstance(data_p, dict) else []
                 for l_idx, content in lignes:
                     try: idx = int(l_idx)
@@ -1603,7 +1619,7 @@ class PageJeu(tk.Frame):
                     if show_letters:
                         for c_idx, char in enumerate(content.get("l", [])):
                             if c_idx < len(grid[idx]): cible[idx][c_idx] = (char, cible[idx][c_idx][1])
-            voir_frappe = mode == "PIEGE" or (self.fini_local and mode not in RUSHS and mode != "COOP")  # 9.3 : tous les modes, une fois sa manche finie
+            voir_frappe = mode == "PIEGE" or ((self.fini_local or getattr(self, "omni", False)) and mode not in RUSHS and mode != "COOP")  # 9.3 : tous les modes, une fois sa manche finie
             if voir_frappe and not fs.get(pid) and nb_lignes < len(grid):  # frappe en direct : la ligne qu'il est en train de remplir
                 frappe = p.get(pid, {}).get("frappe")
                 if isinstance(frappe, str):
@@ -1770,7 +1786,8 @@ class PageJeu(tk.Frame):
             if pid == self.piege_cible and not cache and self.piege_mon_mot: continue  # « Ton mot : … » est déjà affiché sous sa grille
             sec = self.piege_mot(pid)
             if sec:
-                txt = ("Mot : " if a.dense else "Mot à trouver : ") + sec["mot"]
+                de = self.piege_noms(d).get(self.piege_de.get(pid), "?").capitalize() if getattr(self, "omni", False) else ""  # 10.4 : qui a choisi ce mot (vue omnisciente)
+                txt = f"{de} → {self.piege_noms(d).get(pid, '?').capitalize()} : {sec['mot']}" if de else ("Mot : " if a.dense else "Mot à trouver : ") + sec["mot"]
                 if a.lbl_mot.cget("text") != txt: a.lbl_mot.config(text=txt)
 
     def piege_maj_mon_mot(self, d=None):
