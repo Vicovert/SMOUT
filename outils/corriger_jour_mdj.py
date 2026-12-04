@@ -5,8 +5,9 @@ trouvé / raté / supprimé, nombre d'essais, temps. Met à jour ensemble :
 - sa ligne du classement de la semaine (classements/hebdo/<lundi>/<uid>) : mots, moyenne d'essais, temps moyen.
 Temps d'un jour joué avant la 10.2 (non enregistré jour par jour) : remplacé par le temps moyen de la semaine pour le calcul.
 La clé du compte de service est dans le secret GitHub FIREBASE_SA : jamais dans le dépôt ni dans une conversation.
-Usage : FIREBASE_SA='{...}' python outils/corriger_jour_mdj.py PSEUDO DATE ACTION [ESSAIS] [TEMPS] [--simulation]
-  DATE : AAAA-MM-JJ ou « aujourd'hui » ; ACTION : trouve | rate | supprimer ; ESSAIS : 1 à 7 ; TEMPS : mm:ss ou secondes (facultatif)"""
+Usage : FIREBASE_SA='{...}' python outils/corriger_jour_mdj.py PSEUDO DATE ACTION [ESSAIS] [TEMPS] [SERIE] [--simulation]
+  DATE : AAAA-MM-JJ ou « aujourd'hui » ; ACTION : trouve | rate | supprimer | inchange (le jour ne change pas : seulement la série) ;
+  ESSAIS : 1 à 7 ; TEMPS : mm:ss ou secondes (facultatif) ; SERIE : flammes à afficher aujourd'hui (facultatif, même règle que corriger_serie_mdj.py)"""
 import datetime, json, os, sys
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -19,14 +20,18 @@ args = [a for a in sys.argv[1:] if not a.startswith("--")]; simulation = "--simu
 if len(args) < 3: sys.exit(__doc__)
 pseudo, date, action = args[0].strip().upper(), args[1].strip().lower(), args[2].strip().lower()
 essais = args[3].strip() if len(args) > 3 else ""; temps_txt = args[4].strip() if len(args) > 4 else ""
+serie_txt = args[5].strip() if len(args) > 5 else ""
+if serie_txt and (not serie_txt.isdigit() or not 0 <= int(serie_txt) <= 365): sys.exit("SERIE : un nombre de flammes entre 0 et 365.")
+serie = int(serie_txt) if serie_txt else None
 auj = datetime.datetime.now(ZoneInfo("Europe/Paris")).date()
 if date in ("", "aujourd'hui", "aujourdhui", "auj"): date = auj.isoformat()
 try: jour = datetime.date.fromisoformat(date)
 except ValueError: sys.exit(f"Date invalide : {date} (format AAAA-MM-JJ).")
 lundi = (auj - datetime.timedelta(days=auj.weekday())).isoformat()
 if not (lundi <= jour.isoformat() <= auj.isoformat()): sys.exit(f"Le {date} n'est pas dans la semaine en cours (du {lundi} à aujourd'hui).")
-action = {"trouvé": "trouve", "trouve": "trouve", "raté": "rate", "rate": "rate", "supprimer": "supprimer", "supprimé": "supprimer"}.get(action)
-if not action: sys.exit("ACTION : trouve, rate ou supprimer.")
+action = {"trouvé": "trouve", "trouve": "trouve", "raté": "rate", "rate": "rate", "supprimer": "supprimer", "supprimé": "supprimer", "inchangé": "inchange", "inchange": "inchange"}.get(action)
+if not action: sys.exit("ACTION : trouve, rate, supprimer ou inchange.")
+if action == "inchange" and serie is None: sys.exit("« inchangé » ne sert qu'à corriger la série : indique la SERIE.")
 e_new = None
 if action == "trouve":
     if not essais.isdigit() or not 1 <= int(essais) <= 7: sys.exit("Pour « trouvé », indique le nombre d'essais (1 à 7).")
@@ -58,6 +63,24 @@ comptes = [(x, c) for x in sorted(uids) for c in [req("GET", f"comptes/{x}") or 
 if not comptes: sys.exit(f"Aucun compte pour le pseudo {pseudo} : vérifie l'orthographe.")
 if len(comptes) > 1: sys.exit("Plusieurs comptes portent ce pseudo : rien n'est modifié (demande à Claude).")
 uid, c = comptes[0]; d = json.loads(c["donnees"]); st = d.setdefault("stats", {})
+
+def appliquer_serie(d):
+    """Série du mot du jour = SERIE aujourd'hui : dernier gagné = aujourd'hui s'il l'a gagné (après correction), sinon hier."""
+    st = d.setdefault("stats", {}); L = st.setdefault("mdj", {}); a = auj.isoformat()
+    gagne = any(x.get("g") == "mdj" and x.get("d") == a and x.get("v") for x in st.get("historique") or [])
+    print(f"Série avant : {d.get('mdj_serie')} (dernier gagné {d.get('mdj_dernier_gagne')}) → après : {serie} flamme(s) aujourd'hui" + ("" if gagne else f" ({serie + 1} s'il gagne aujourd'hui)"))
+    d["mdj_serie"] = serie; d["mdj_dernier_gagne"] = a if gagne else (auj - datetime.timedelta(days=1)).isoformat()
+    L["serie"] = serie; L["meilleure_serie"] = max(int(L.get("meilleure_serie") or 0), serie)
+def ecrire_serie_classements():
+    cl = req("GET", f"classements/mdj/{uid}")
+    if isinstance(cl, dict): req("PATCH", f"classements/mdj/{uid}", {"actuelle": serie, "meilleure": max(int(cl.get("meilleure") or 0), serie)})
+    if isinstance(req("GET", f"classements/hebdo/{lundi}/{uid}"), dict): req("PATCH", f"classements/hebdo/{lundi}/{uid}", {"actuelle": serie})
+
+if action == "inchange":  # seulement la série
+    appliquer_serie(d)
+    if simulation: print("SIMULATION : rien n'est écrit."); sys.exit(0)
+    req("PATCH", f"comptes/{uid}", {"donnees": json.dumps(d, ensure_ascii=False), "maj": {".sv": "timestamp"}}); ecrire_serie_classements()
+    print("Série corrigée."); sys.exit(0)
 hist = st.setdefault("historique", []); L = st.setdefault("mdj", {})
 
 # --- la semaine (reconstruite depuis l'historique si besoin, comme synchroSemaine)
@@ -112,6 +135,7 @@ elif hx and not new: hist.remove(hx)
 elif new and not hx: hist.insert(0, {"d": date, "g": "mdj", "m": "", "v": new["v"], "e": new["e"], "s": 0, "x": ""}); st["historique"] = hist[:30]
 if not new and date == d.get("last_mdj"): d.update(last_mdj="", mdj_en_cours=None, mdj_resultat=None, mdj_deblocage=date)  # supprimé aujourd'hui : il peut le rejouer
 d = {k: v for k, v in d.items() if v is not None}
+if serie is not None: appliquer_serie(d)
 
 ligne = req("GET", f"classements/hebdo/{lundi}/{uid}") or {}
 if w["parties"]:
@@ -125,6 +149,9 @@ apres = dict(parties=w["parties"], mots=w["mots"], moyenne=round(w["essais_total
 print(f"Semaine du {lundi} : avant {avant} → après {apres}")
 if simulation: print("SIMULATION : rien n'est écrit."); sys.exit(0)
 req("PATCH", f"comptes/{uid}", {"donnees": json.dumps(d, ensure_ascii=False), "maj": {".sv": "timestamp"}})
-if w["parties"]: req("PUT", f"classements/hebdo/{lundi}/{uid}", ligne)
+if w["parties"]:
+    if serie is not None: ligne["actuelle"] = serie
+    req("PUT", f"classements/hebdo/{lundi}/{uid}", ligne)
 else: requests.delete(f"{BASE}/classements/hebdo/{lundi}/{uid}.json", headers=h, timeout=30)
+if serie is not None: ecrire_serie_classements()
 print(f"Corrigé. Le classement est à jour ; l'appareil de {pseudo} reprend ces valeurs dans les 30 s s'il a le jeu ouvert (version 10.2 ou plus), sinon à sa prochaine ouverture.")
