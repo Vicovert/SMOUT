@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.4
+- Vue omnisciente (travail commencé le 28/11, repris) : qui ne joue plus (spectateur, éliminé en Élimination, hors manche au Mot piégé) voit le mot à trouver (1re lettre mise en évidence en Mystère), les lettres et la frappe de chacun, au Mot piégé « qui a choisi le mot de qui », en Rush/Chaîne le mot de chacun. Site et PC (`omni`, `lbl_mot_omni`). Corrigé au passage : la ligne Rush du brouillon cassait la chaîne des états des joueurs.
+- Élimination : dès que tous les joueurs en lice ont trouvé sauf un, la manche s'arrête (il est éliminé de toute façon). Site et PC.
+- Tests : `test_spectateur_pc` 20 (mot affiché au spectateur), outil de capture `capt_omni.js`.
+
 ## 10.3
 - Coopératif (demandé par Victor) : les blocs des coéquipiers n'ont plus qu'une ligne, avec ce que chacun tape en direct (la frappe est maintenant publiée aussi en Coopératif) ; plus de score individuel (bloc et en-tête) ; fin de partie d'équipe (demandée « moins triste ») : bandeau 🏆 « Bravo l'équipe ! » / « Sans faute ! » / 🤝 « Pas cette fois… », « N / M mots trouvés ensemble », avatars de l'équipe, essais, joueurs, meilleur trouveur, puis chaque manche (mot, qui l'a trouvé et en combien d'essais de l'équipe : `recap_manches/rN/coop = {par, e, n}`). Plus de podium ni de tableau. Site (`finCoop`) et PC (`fin_coop`).
 - Partie multi sur petit téléphone : le pourcentage de zoom est masqué sous 420 px (la cloche dépassait à droite).
