@@ -14,13 +14,16 @@ on:
       action:
         description: Résultat de ce jour
         type: choice
-        options: [trouvé, raté, supprimer]
+        options: [trouvé, raté, supprimer, inchangé]
         default: trouvé
       essais:
         description: Nombre d'essais (1 à 7, si trouvé)
         required: false
       temps:
         description: Temps (mm:ss, si trouvé ; vide = inchangé)
+        required: false
+      serie:
+        description: Série en cours (flammes à afficher aujourd'hui ; vide = inchangée)
         required: false
       simulation:
         description: Simulation seulement (rien n'est écrit)
@@ -43,5 +46,6 @@ jobs:
           ACTION: ${{ github.event.inputs.action }}
           ESSAIS: ${{ github.event.inputs.essais }}
           TEMPS: ${{ github.event.inputs.temps }}
+          SERIE: ${{ github.event.inputs.serie }}
           SIMULATION: ${{ github.event.inputs.simulation }}
-        run: python outils/corriger_jour_mdj.py "$PSEUDO" "$DATE" "$ACTION" "$ESSAIS" "$TEMPS" $( [ "$SIMULATION" = "true" ] && echo --simulation )
+        run: python outils/corriger_jour_mdj.py "$PSEUDO" "$DATE" "$ACTION" "$ESSAIS" "$TEMPS" "$SERIE" $( [ "$SIMULATION" = "true" ] && echo --simulation )
