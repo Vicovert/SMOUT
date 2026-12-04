@@ -2926,7 +2926,8 @@ async function partie() {
       const [, vivants] = calculElimination({ players: p, settings: s }, Number(s.current_round || 1));
       const rw = d.round_wins || {}, r = (!Array.isArray(rw) && rw[`r${Number(s.current_round || 1)}`]) || {};
       if (vivants.length >= 2 && vivants.filter(x => typeof r[x] === "number").length >= vivants.length - 1) {
-        roundFini = true; if (!G.fini && !G.elimine) { finirRound(false); }
+        roundFini = true;
+        if (!G.fini && !G.elimine) { (gMoi.cases[G.ligne] || []).forEach(t => t.maj("", "", false)); G.tape = []; finirRound(false); }  // la ligne en cours (non validée) s'efface, comme après une reprise
       }
     }
     if (piege && roundFini && !piegeRecapsComplets(d, actifs)) roundFini = false;

@@ -1577,7 +1577,10 @@ class PageJeu(tk.Frame):
             rw = d.get("round_wins") or {}; r = (rw.get(f"r{int(s.get('current_round', 1) or 1)}") or {}) if isinstance(rw, dict) else {}
             if len(vivants) >= 2 and sum(1 for x in vivants if isinstance(r.get(x), (int, float))) >= len(vivants) - 1:
                 round_over = True
-                if not self.fini_local and not self.elimine: self.finir_round(False)
+                if not self.fini_local and not self.elimine:
+                    if self.labels_moi and self.ligne < len(self.labels_moi):  # la ligne en cours (non validée) s'efface, comme après une reprise
+                        for case in self.labels_moi[self.ligne]: case.config(text="", bg=P["vide"])
+                    self.tape = []; self.finir_round(False)
         if self.piege and round_over and not self.piege_recaps_complets(d, active_pids): round_over = False
         fc = sum(1 for pid in active_pids if fs.get(pid))
         if round_over: self.timer_actif = False
