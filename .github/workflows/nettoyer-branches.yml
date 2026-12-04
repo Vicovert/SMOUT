@@ -1,0 +1,39 @@
+# Ménage des branches, lancé par Victor (onglet Actions → « Nettoyer les branches » → Run workflow).
+# Supprime les branches de travail terminées (travail-*, maquette-*) et les sauvegardes sauf les plus récentes.
+# Ne touche jamais à main ni aux branches claude/*. Simulation par défaut : la liste s'affiche sans rien supprimer.
+name: Nettoyer les branches
+on:
+  workflow_dispatch:
+    inputs:
+      garder:
+        description: Nombre de sauvegardes récentes à garder
+        required: true
+        default: "5"
+      simulation:
+        description: Simulation seulement (affiche la liste, ne supprime rien)
+        type: boolean
+        default: true
+permissions:
+  contents: write
+jobs:
+  nettoyer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Nettoyer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GARDER: ${{ github.event.inputs.garder }}
+          SIMULATION: ${{ github.event.inputs.simulation }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          gh api "repos/$REPO/branches?per_page=100" --paginate --jq '.[].name' | sort > toutes.txt
+          ouvertes=$(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '.[].head.ref')
+          grep -E '^sauvegarde/' toutes.txt | head -n -"$GARDER" > supprimer.txt || true
+          grep -E '^(travail-|maquette-)' toutes.txt >> supprimer.txt || true
+          for o in $ouvertes; do sed -i "\|^$o\$|d" supprimer.txt; done  # jamais une branche d'une PR ouverte
+          echo "Branches : $(wc -l < toutes.txt) ; à supprimer : $(wc -l < supprimer.txt)"
+          cat supprimer.txt
+          if [ "$SIMULATION" = "true" ]; then echo "SIMULATION : rien n'est supprimé."; exit 0; fi
+          while read -r b; do gh api -X DELETE "repos/$REPO/git/refs/heads/$b" && echo "supprimée : $b"; done < supprimer.txt
+          echo "Restent :"; gh api "repos/$REPO/branches?per_page=100" --paginate --jq '.[].name'
