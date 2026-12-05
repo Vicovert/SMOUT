@@ -1866,6 +1866,11 @@ const Classements = {
       const sig = JSON.stringify(Object.assign({}, lh, { maj: 0 })), cle = "hebdo:" + w.sem;
       if (this.envoye[cle] !== sig && await FB.ok("PUT", `classements/hebdo/${w.sem}/${FB.uid}`, lh)) this.envoye[cle] = sig;
     }
+    const rg = lireConfig().mdj_resultat;  // 10.6 : ma grille du jour (lisible par mes amis qui ont fini le leur, règle de la base)
+    if (rg && rg.d === auj && Array.isArray(rg.lignes)) {
+      const g = { v: !!rg.v, e: Math.max(0, Math.min(8, Number(rg.e) || 0)), l: rg.lignes.map(([m, e]) => `${m}:${e}`).join(",").slice(0, 300) }, sig = JSON.stringify(g), cle = "grille:" + auj;
+      if (this.envoye[cle] !== sig && await FB.ok("PUT", `mdj_grilles/${auj}/${FB.uid}`, g)) this.envoye[cle] = sig;
+    }
     for (const [type, l] of Object.entries(lignes)) {
       if (!l) continue; const sig = JSON.stringify(Object.assign({}, l, { maj: 0 }));
       if (this.envoye[type] === sig) continue;
@@ -1936,6 +1941,15 @@ function statPodium(n) {
   const col = h("div.podium-coupes", {}, ...[0, 1, 2].map(k => h("div.pc-l", {}, h("span.pc-c", { html: coupe(COULEURS_COUPES[k]) }), h("span.pc-n", {}, String(n[k] || 0)))));
   return h("div.stat", {}, h("div.caps", {}, "Podium"), col);
 }
+// 10.6 : grille du jour d'un ami dans sa fiche : les couleurs, les lettres sur demande
+function blocGrilleAmi(g) {
+  const lignes = g.l.split(",").map(x => x.split(":")).filter(x => x.length === 2);
+  const grille = h("div.mdj-grille.grille-ami"); let montre = false;
+  const dessiner = () => grille.replaceChildren(...lignes.map(([m, e]) => h("div.ligne", {}, [...e].map((c, i) => { const t = tuile(24, true); t.maj(montre ? (m[i] || "") : "", { b: "bien", m: "mal" }[c] || "absent"); return t; }))));
+  const voir = bouton("Afficher les lettres", () => { montre = !montre; dessiner(); voir.textContent = montre ? "Masquer les lettres" : "Afficher les lettres"; }, { variante: "discret", largeur: 200 });
+  dessiner();
+  return h("div.bloc-grille-ami", {}, h("div.caps", {}, "Sa grille du jour"), h("div.gras", {}, g.v ? `Trouvé en ${g.e} essai${g.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"), grille, voir);
+}
 // fiche joueur : ancienneté, meilleure série, record marathon ; « Ajouter en ami »
 async function ficheJoueur(uid) {
   const [pr, cm, cr, places] = await Promise.all([FB.get(`profils/${uid}`), FB.get(`classements/mdj/${uid}`), FB.get(`classements/marathon/${uid}`), Classements.places().catch(() => ({}))]);
@@ -1944,6 +1958,15 @@ async function ficheJoueur(uid) {
   const moi = uid === FB.uid, msg = h("div.gras", { style: { fontSize: "14px", minHeight: "18px", color: "var(--succes)" } });
   // 9.15 : déjà ami ou demande déjà envoyée → vérifié dans la base avant de proposer « Ajouter en ami »
   const [ami, envoyee] = moi || !Compte.email() ? [false, false] : await Promise.all([FB.get(`amis/${FB.uid}/${uid}`), FB.get(`amis_demandes/${uid}/${FB.uid}`)]);
+  // 10.6 : grille du jour d'un ami, visible seulement quand j'ai moi aussi fini le mot du jour (vérifié par la base)
+  let grilleAmi = null;
+  if (ami && !moi) {
+    const auj = aujourdhui(), fini = (lireConfig().mdj_resultat || {}).d === auj;
+    if (fini) await Classements.pousser().catch(() => {});
+    const g = fini ? await FB.get(`mdj_grilles/${auj}/${uid}`).catch(() => null) : null;
+    if (g && typeof g.l === "string" && g.l) grilleAmi = blocGrilleAmi(g);
+    else if (!fini && (cm || {}).jour === auj) grilleAmi = h("div.t2.grille-ami-verrou", {}, "🔒 Finis le mot du jour pour voir sa grille");
+  }
   let o;
   const btns = [bouton("Fermer", () => o.remove(), { variante: "discret", largeur: 120 })];
   if (ami) msg.textContent = "Vous êtes amis ✓";
@@ -1951,7 +1974,7 @@ async function ficheJoueur(uid) {
   else if (!moi && Compte.email()) { const b = bouton("Ajouter en ami", async () => { const e = await Amis.demander(uid);
       msg.style.color = e && !e.startsWith("✓") ? "var(--danger)" : "var(--succes)"; msg.textContent = e ? (e.startsWith("✓") ? e.slice(2) + " ✓" : e) : "Demande envoyée ✓"; b.remove(); }, { largeur: 180 }); btns.push(b); }
   o = superposition(h("div.fiche", {}, avatar(nom, 64, 3), h("div.titre", { style: { fontSize: "26px" } }, nom, flamme(serieEnCours(cm), ".grande")), h("div.t2", {}, depuis ? `Joueur depuis ${depuis}` : "Ancienneté inconnue"),
-    h("div.stats2", {}, stat("Total de mots du jour trouvés", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), statPodium(places[uid] || [0, 0, 0]), stat("Record marathon", nombre((cr || {}).score || 0), "var(--mal-t)", 28)), msg,
+    h("div.stats2", {}, stat("Total de mots du jour trouvés", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), statPodium(places[uid] || [0, 0, 0]), stat("Record marathon", nombre((cr || {}).score || 0), "var(--mal-t)", 28)), grilleAmi, msg,
     h("div.ligne", { style: { gap: "10px", justifyContent: "center" } }, btns)), 420);
   o.classList.add("fiche-joueur"); o.montrer();
 }

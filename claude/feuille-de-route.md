@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.6
+- Grille du jour des amis (demandé par Victor) : dans la fiche d'un ami (toucher son nom dans le classement de la semaine), « Sa grille du jour » : résultat, cases colorées, lettres sur demande (« Afficher les lettres »). Lisible seulement par ses amis qui ont eux-mêmes fini le mot du jour, vérifié par la base (`mdj_grilles/<jour>/<uid>` = {v, e, l}, règle : ami + sa propre grille du jour enregistrée). Sinon « 🔒 Finis le mot du jour pour voir sa grille ». Envoi dans `Classements.pousser` / `classements.pousser`. Site (`blocGrilleAmi`) et PC (`bloc_grille_ami`). Cases grises avec un contour (invisibles sur certains thèmes). « Débloquer le mot du jour » efface aussi la grille. Tests : 181 règles (7 nouvelles).
+
 ## 10.5
 - Fiche joueur : « Premières places » devient « Podium » : coupes or, argent et bronze en colonne, avec à droite le nombre de 1res, 2es et 3es places du classement hebdo (`podiums/<lundi>/p1..p3`). Site (`Classements.places`, `statPodium`) et PC (`places`, `stat_podium`, coupe dessinée).
 - Flamme des autres joueurs : elle ne vaut plus que si leur dernier mot du jour gagné date d'aujourd'hui ou d'hier (nouveau champ `gagne` dans `classements/mdj` et `classements/hebdo`, règles Firebase mises à jour ; anciennes lignes : date de `maj`). Avant, un joueur qui ne rouvrait plus le jeu gardait sa flamme pour toujours. Corrigé aussi : sur PC, la liste d'amis n'avait jamais de flamme (`actuelle` absente de `classements.lire`). L'outil « Corriger un jour du mot du jour » écrit aussi `gagne`.

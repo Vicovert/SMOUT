@@ -170,6 +170,11 @@ def pousser():
         if tw: lh["temps"] = tw
         sig = repr(sorted((k, v) for k, v in lh.items() if k != "maj")); cle = "hebdo:" + w["sem"]
         if ENVOYE.get(cle) != sig and amis.ok("put", f"classements/hebdo/{w['sem']}/{u}", lh): ENVOYE[cle] = sig
+    rg = design.lire_config().get("mdj_resultat") or {}  # 10.6 : ma grille du jour (lisible par mes amis qui ont fini le leur, règle de la base)
+    if rg.get("d") == auj and isinstance(rg.get("lignes"), list):
+        g = {"v": bool(rg.get("v")), "e": max(0, min(8, int(rg.get("e") or 0))), "l": ",".join(f"{m}:{e}" for m, e in rg["lignes"])[:300]}
+        sig = repr(sorted(g.items())); cle = "grille:" + auj
+        if ENVOYE.get(cle) != sig and amis.ok("put", f"mdj_grilles/{auj}/{u}", g): ENVOYE[cle] = sig
     for t, l in lignes.items():
         if not l: continue
         sig = repr(sorted((k, v) for k, v in l.items() if k != "maj"))
@@ -362,6 +367,31 @@ def puce(parent, texte, couleur, largeur, gras=True, flamme=False):
     return c
 
 
+def bloc_grille_ami(parent, g):
+    """10.6 : grille du jour d'un ami dans sa fiche : les couleurs, les lettres sur demande (comme blocGrilleAmi du site)."""
+    from design import Tuile, Bouton
+    lignes = [x.split(":") for x in g["l"].split(",")]; lignes = [x for x in lignes if len(x) == 2]
+    f = tk.Frame(parent, bg=parent["bg"]); f.pack(pady=(4, 2))
+    etiquette(f, design.espacer("Sa grille du jour"), "texte", 12, P["texte2"], True).pack()
+    e = int(g.get("e") or 0)
+    etiquette(f, f"Trouvé en {e} essai{'s' if e > 1 else ''} ✓" if g.get("v") else "Pas trouvé aujourd'hui", "texte", 14, gras=True).pack(pady=(4, 6))
+    grille = tk.Frame(f, bg=f["bg"]); grille.pack()
+    etat = {"montre": False}
+    def dessiner():
+        for w in grille.winfo_children(): w.destroy()
+        for mot, cod in lignes:
+            l = tk.Frame(grille, bg=f["bg"]); l.pack(pady=2)
+            for k, c in enumerate(cod):
+                t = Tuile(l, 24, mini=True); t.config(text=(mot[k] if etat["montre"] and k < len(mot) else ""), bg=P[{"b": "bien", "m": "mal"}.get(c, "absent")]); t.pack(side="left", padx=2)
+                if c not in "bm": arrondi(t, 1, 1, 23, 23, t.rayon, fill="", outline=P["bordure"], width=1.5)  # cases grises visibles même quand elles ont la couleur du fond
+    def basculer():
+        etat["montre"] = not etat["montre"]; dessiner()
+        voir.texte = "Masquer les lettres" if etat["montre"] else "Afficher les lettres"; voir._dessiner()
+    dessiner()
+    voir = Bouton(f, "Afficher les lettres", basculer, largeur=200, hauteur=40, variante="discret", taille=13); voir.pack(pady=(8, 0))
+    return f
+
+
 def fiche_joueur(fenetre, uid):
     """Fiche joueur : ancienneté, meilleure série, record marathon ; « Ajouter en ami » (comme ficheJoueur du site)."""
     import datetime
@@ -383,6 +413,16 @@ def fiche_joueur(fenetre, uid):
     except Exception: nb_places = [0, 0, 0]
     stat_podium(st, nb_places).pack(side="left", padx=8, anchor="center")  # 10.5
     design.Stat(st, "Record marathon", design.nombre(cr.get("score") or 0), P["mal"], 28, wrap=100, ecart=10).pack(side="left", padx=8, anchor="center")
+    # 10.6 : grille du jour d'un ami, visible seulement quand j'ai moi aussi fini le mot du jour (vérifié par la base)
+    moi_ = amis.uid()
+    if uid != moi_ and compte.email() and amis.lire(f"amis/{moi_}/{uid}"):
+        auj = datetime.date.today().isoformat(); fini = (design.lire_config().get("mdj_resultat") or {}).get("d") == auj
+        if fini:
+            try: pousser()
+            except Exception: pass
+        g = amis.lire(f"mdj_grilles/{auj}/{uid}") if fini else None
+        if isinstance(g, dict) and isinstance(g.get("l"), str) and g["l"]: bloc_grille_ami(i, g)
+        elif not fini and cm.get("jour") == auj: etiquette(i, "🔒 Finis le mot du jour pour voir sa grille", "texte", 13, P["texte2"]).pack(pady=(4, 0))
     msg = etiquette(i, "", "texte", 13, P["succes"], True); msg.pack()
     bf = tk.Frame(i, bg=i["bg"]); bf.pack(pady=(8, 0))
     design.Bouton(bf, "Fermer", o.destroy, largeur=120, hauteur=44, variante="discret", taille=14).pack(side="left")

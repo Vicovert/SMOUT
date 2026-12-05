@@ -51,4 +51,5 @@ if simulation:
 req("PATCH", f"comptes/{u}", {"donnees": json.dumps(d, ensure_ascii=False), "maj": {".sv": "timestamp"}})
 requests.delete(f"{BASE}/push/{u}/joue.json", headers=h, timeout=30)
 requests.delete(f"{BASE}/serveur/rappels/{u}.json", headers=h, timeout=30)
+requests.delete(f"{BASE}/mdj_grilles/{jour}/{u}.json", headers=h, timeout=30)  # 10.6 : sa grille du jour (sinon il lirait celles de ses amis sans avoir rejoué)
 print(f"Débloqué : {pseudo} peut rejouer le mot du jour du {jour}. Il doit rouvrir le jeu (site rechargé, version 10.1 ou plus) en étant connecté.")

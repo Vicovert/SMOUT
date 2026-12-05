@@ -60,6 +60,8 @@ def peut_lire(uid, p):
     if len(p) >= 4 and p[1] == "amis_demandes" and p[3] == uid: return True  # 9.15 : on peut relire la demande qu'on a envoyée
     if len(p) >= 3 and p[1] in ("amis", "amis_demandes", "invitations"): return p[2] == uid  # 9.2 : sa liste, ses demandes, ses invitations
     if len(p) >= 3 and p[1] == "push": return p[2] == uid  # 10.0 : ses abonnements aux notifications
+    if len(p) >= 4 and p[1] == "mdj_grilles":  # 10.6 : grille du jour d'un ami, seulement quand on a soi-même fini
+        return p[3] == uid or (existe(lire(DATA, ["v7", "amis", uid, p[3]])) and existe(lire(DATA, ["v7", "mdj_grilles", p[2], uid])))
     if len(p) >= 5 and p[1] == "pieges":  # mot piégé : lisible par les participants de la manche, sauf par celui qui doit le deviner
         return (uid != p[4] and participant(DATA, p[2], uid)) or existe(lire(DATA, ["v7", "lobbies", p[2], "spectateurs", uid]))  # les spectateurs voient tout
     return False
@@ -94,6 +96,7 @@ def regle_ecriture(uid, niveau, D, N):
     if len(niveau) == 3 and niveau[1] == "push": return niveau[2] == uid  # 10.0
     if len(niveau) == 4 and niveau[1] == "classements" and niveau[2] in ("mdj", "marathon"): return niveau[3] == uid  # 9.4
     if len(niveau) == 5 and niveau[1] == "classements" and niveau[2] == "hebdo": return niveau[4] == uid  # 9.25 : ma ligne de la semaine
+    if len(niveau) == 4 and niveau[1] == "mdj_grilles": return niveau[3] == uid  # 10.6
     if len(niveau) == 3 and niveau[1] == "podiums": return not existe(lire(D, niveau)) and existe(lire(N, niveau))  # 9.25 : un podium s'écrit une seule fois
     if len(niveau) == 4 and niveau[1] == "amis":
         u, a = niveau[2], niveau[3]
@@ -243,6 +246,11 @@ def valider(N, cible):
             nb = lambda k, a, b, ouvert=False: k not in n or (isinstance(n[k], (int, float)) and not isinstance(n[k], bool) and (a < n[k] if ouvert else a <= n[k]) and n[k] <= b)
             if not (nb("mots", 0, 7) and nb("moyenne", 1, 8) and nb("temps", 0, 86400, True) and nb("actuelle", 0, 365) and nb("essais", 0, 8)): return False
             if "jour" in n and not (isinstance(n["jour"], str) and len(n["jour"]) <= 10): return False
+    if len(cible) >= 4 and cible[1] == "mdj_grilles":  # 10.6
+        n = lire(N, cible[:4])
+        if existe(n):
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", cible[2]) or not isinstance(n, dict) or set(n) != {"v", "e", "l"}: return False
+            if not isinstance(n["v"], bool) or not (isinstance(n["e"], (int, float)) and not isinstance(n["e"], bool) and 0 <= n["e"] <= 8) or not (isinstance(n["l"], str) and len(n["l"]) <= 300): return False
     if len(cible) >= 3 and cible[1] == "podiums":  # 9.25
         n = lire(N, cible[:3])
         if existe(n):
