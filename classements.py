@@ -42,10 +42,22 @@ def texte_reglages(d):
     return f"{d['essais']} essais · {lg} lettres" + (" · difficile" if d.get("difficile") else "")
 
 
+def serie_en_cours(v):
+    """10.5 : série d'un autre joueur lue dans la base : elle ne vaut que si son dernier mot du jour gagné date d'aujourd'hui ou d'hier
+    (sinon la flamme restait affichée chez ceux qui ne jouent plus). Anciennes lignes sans « gagne » : date de la dernière mise à jour (comme serieEnCours du site)."""
+    v = v if isinstance(v, dict) else {}
+    try: n = int(v.get("actuelle") or 0)
+    except (TypeError, ValueError): n = 0
+    if n <= 0: return 0
+    d = v["gagne"] if isinstance(v.get("gagne"), str) else datetime.date.fromtimestamp(v["maj"] / 1000).isoformat() if isinstance(v.get("maj"), (int, float)) else ""
+    auj = datetime.date.today()
+    return n if d in (auj.isoformat(), (auj - datetime.timedelta(days=1)).isoformat()) else 0
+
+
 def lire(type_):
     d = amis.lire(f"classements/{type_}") or {}
     auj = datetime.date.today().isoformat()
-    l = [{"uid": u, "pseudo": v.get("pseudo") or "?", "valeur": int(v.get("trouves" if type_ == "mdj" else "score") or 0),  # 9.11 : mot du jour classé par mots trouvés "actuelle": int(v.get("actuelle") or 0),
+    l = [{"uid": u, "pseudo": v.get("pseudo") or "?", "valeur": int(v.get("trouves" if type_ == "mdj" else "score") or 0), "actuelle": serie_en_cours(v),  # 9.11 : mot du jour classé par mots trouvés
           "jour": max(0, int(v.get("essais") or 0)) if v.get("jour") == auj else None,
           "moy": v["moyenne"] if isinstance(v.get("moyenne"), (int, float)) and v["moyenne"] > 0 else None,
           "temps": int(v["temps"]) if isinstance(v.get("temps"), (int, float)) and v["temps"] > 0 else None,  # 9.24
@@ -60,7 +72,7 @@ def lire_hebdo(sem):
     """9.25 : classement de la semaine (classements/hebdo/<lundi>/<uid>) : mots trouvés, puis moyenne d'essais, puis temps moyen (identique à lireHebdo du site)."""
     d = amis.lire(f"classements/hebdo/{sem}") or {}
     auj = datetime.date.today().isoformat()
-    l = [{"uid": u, "pseudo": v.get("pseudo") or "?", "valeur": int(v.get("mots") or 0), "actuelle": int(v.get("actuelle") or 0),
+    l = [{"uid": u, "pseudo": v.get("pseudo") or "?", "valeur": int(v.get("mots") or 0), "actuelle": serie_en_cours(v),
           "jour": max(0, int(v.get("essais") or 0)) if v.get("jour") == auj else None,
           "moy": v["moyenne"] if isinstance(v.get("moyenne"), (int, float)) and v["moyenne"] > 0 else None,
           "temps": int(v["temps"]) if isinstance(v.get("temps"), (int, float)) and v["temps"] > 0 else None}
@@ -87,14 +99,46 @@ def semaine_precedente():
 
 
 _PODIUMS = {}
-def premieres():
-    """Nombre de semaines gagnées par chacun (podiums/<lundi>/p1/uid), relu au plus une fois par minute."""
-    if _PODIUMS.get("t", 0) > time.time() - 60: return _PODIUMS["n"]
-    n = {}
+def places():
+    """10.5 : nombre de 1res, 2es et 3es places de chacun ({uid: [n1, n2, n3]}, podiums/<lundi>/p1..p3), relu au plus une fois par minute."""
+    if _PODIUMS.get("t", 0) > time.time() - 60: return _PODIUMS["p"]
+    p = {}
     for v in (amis.lire("podiums") or {}).values():
-        u = ((v or {}).get("p1") or {}).get("uid") if isinstance(v, dict) else None
-        if u: n[u] = n.get(u, 0) + 1
-    _PODIUMS.update({"t": time.time(), "n": n}); return n
+        if not isinstance(v, dict): continue
+        for k in range(3):
+            u = (v.get(f"p{k + 1}") or {}).get("uid") if isinstance(v.get(f"p{k + 1}"), dict) else None
+            if u: p.setdefault(u, [0, 0, 0])[k] += 1
+    _PODIUMS.update({"t": time.time(), "p": p}); return p
+
+
+def premieres():
+    """Nombre de semaines gagnées par chacun (1res places)."""
+    return {u: v[0] for u, v in places().items() if v[0]}
+
+
+COULEURS_COUPES = ["#E8B730", "#AEB6BF", "#C4793A"]
+def coupe(parent, couleur, t=17):
+    """10.5 : petite coupe dessinée (or, argent ou bronze)."""
+    c = tk.Canvas(parent, width=t, height=t, bg=parent["bg"], highlightthickness=0, bd=0); k = t / 24
+    o = melanger(couleur, "#000000", 0.25)
+    c.create_arc(3 * k, 5 * k, 10 * k, 13 * k, start=90, extent=180, style="arc", outline=couleur, width=max(2, 2 * k))
+    c.create_arc(14 * k, 5 * k, 21 * k, 13 * k, start=270, extent=180, style="arc", outline=couleur, width=max(2, 2 * k))
+    c.create_polygon(6 * k, 3 * k, 18 * k, 3 * k, 18 * k, 9 * k, 16.5 * k, 13 * k, 13.5 * k, 15.5 * k, 10.5 * k, 15.5 * k, 7.5 * k, 13 * k, 6 * k, 9 * k, fill=couleur, outline=o, smooth=False)
+    c.create_rectangle(11 * k, 15 * k, 13 * k, 18 * k, fill=couleur, outline="")
+    c.create_rectangle(7.5 * k, 18 * k, 16.5 * k, 21 * k, fill=couleur, outline=o)
+    return c
+
+
+def stat_podium(parent, n):
+    """10.5 : « Podium » de la fiche joueur : coupes or, argent, bronze en colonne, nombre de places à droite."""
+    f = tk.Frame(parent, bg=parent["bg"])
+    etiquette(f, design.espacer("Podium"), "texte", 13, P["texte2"], True).pack(pady=(0, 10))
+    col = tk.Frame(f, bg=parent["bg"]); col.pack()
+    for k in range(3):
+        l = tk.Frame(col, bg=parent["bg"]); l.pack(anchor="w", pady=1)
+        coupe(l, COULEURS_COUPES[k]).pack(side="left")
+        etiquette(l, str(n[k] if k < len(n) else 0), "chiffres", 14, P["texte"]).pack(side="left", padx=(6, 0))
+    return f
 
 
 def pousser():
@@ -113,13 +157,14 @@ def pousser():
     moy = moyenne_mdj(st["mdj"])
     if moy: jour["moyenne"] = moy  # 9.8 : moyenne d'essais (raté = 8)
     trouves = max(0, int(st["mdj"].get("victoires") or 0))  # 9.11 : nombre total de mots du jour trouvés
-    lignes = {"mdj": dict({"pseudo": ps, "meilleure": m, "actuelle": min(serie, m), "trouves": min(100000, trouves), "maj": SV}, **jour) if (m > 0 or dj or trouves > 0) else None,
+    gagne = {"gagne": str(design.lire_config().get("mdj_dernier_gagne"))[:10]} if serie > 0 else {}  # 10.5 : date du dernier mot gagné (la série expire sans elle)
+    lignes = {"mdj": dict({"pseudo": ps, "meilleure": m, "actuelle": min(serie, m), "trouves": min(100000, trouves), "maj": SV}, **jour, **gagne) if (m > 0 or dj or trouves > 0) else None,
               "marathon": dict({"pseudo": ps, "record": min(500, st["marathon"].get("record", 0)), "score": min(10000000, st["marathon"].get("meilleur_points", 0)), "maj": SV},
                                **detail_marathon(st["marathon"].get("meilleur_detail")))
                           if st["marathon"].get("meilleur_points", 0) > 0 else None}  # 9.7 : marathon en points (nouveau calcul, repart de zéro)
     w = st.get("mdj_sem")  # 9.25 : ma ligne de la semaine
     if w and w.get("parties"):
-        lh = {"pseudo": ps, "mots": min(7, w["mots"]), "moyenne": design.moyenne_semaine(w), "actuelle": min(365, serie), "maj": SV}
+        lh = {"pseudo": ps, "mots": min(7, w["mots"]), "moyenne": design.moyenne_semaine(w), "actuelle": min(365, serie), "maj": SV, **gagne}
         if jour.get("jour"): lh["jour"], lh["essais"] = jour["jour"], jour["essais"]
         tw = design.temps_moyen_semaine(w)
         if tw: lh["temps"] = tw
@@ -330,13 +375,13 @@ def fiche_joueur(fenetre, uid):
     Avatar(i, nom, 64, index=3).pack()
     tl = tk.Frame(i, bg=i["bg"]); tl.pack(pady=(8, 0))
     etiquette(tl, nom, "titre", 26).pack(side="left")
-    pastille_flamme(tl, int(cm.get("actuelle") or 0), grande=True).pack(side="left", padx=(8, 0))  # 9.12
+    pastille_flamme(tl, serie_en_cours(cm), grande=True).pack(side="left", padx=(8, 0))  # 9.12
     etiquette(i, f"Joueur depuis {depuis}" if depuis else "Ancienneté inconnue", "texte", 14, P["texte2"]).pack()
     st = tk.Frame(i, bg=i["bg"]); st.pack(pady=(10, 6))
     design.Stat(st, "Total de mots du jour trouvés", str(cm.get("trouves") or 0), BLEU_MDJ, 28, wrap=120, ecart=10).pack(side="left", padx=8, anchor="center")
-    try: nb_coupes = premieres().get(uid, 0)
-    except Exception: nb_coupes = 0
-    design.Stat(st, "Premières places", f"🏆 {nb_coupes}", P["mal"], 28, wrap=100, ecart=10).pack(side="left", padx=8, anchor="center")  # 9.25
+    try: nb_places = places().get(uid, [0, 0, 0])
+    except Exception: nb_places = [0, 0, 0]
+    stat_podium(st, nb_places).pack(side="left", padx=8, anchor="center")  # 10.5
     design.Stat(st, "Record marathon", design.nombre(cr.get("score") or 0), P["mal"], 28, wrap=100, ecart=10).pack(side="left", padx=8, anchor="center")
     msg = etiquette(i, "", "texte", 13, P["succes"], True); msg.pack()
     bf = tk.Frame(i, bg=i["bg"]); bf.pack(pady=(8, 0))

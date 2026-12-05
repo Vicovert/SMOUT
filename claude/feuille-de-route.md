@@ -2,6 +2,10 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.5
+- Fiche joueur : « Premières places » devient « Podium » : coupes or, argent et bronze en colonne, avec à droite le nombre de 1res, 2es et 3es places du classement hebdo (`podiums/<lundi>/p1..p3`). Site (`Classements.places`, `statPodium`) et PC (`places`, `stat_podium`, coupe dessinée).
+- Flamme des autres joueurs : elle ne vaut plus que si leur dernier mot du jour gagné date d'aujourd'hui ou d'hier (nouveau champ `gagne` dans `classements/mdj` et `classements/hebdo`, règles Firebase mises à jour ; anciennes lignes : date de `maj`). Avant, un joueur qui ne rouvrait plus le jeu gardait sa flamme pour toujours. Corrigé aussi : sur PC, la liste d'amis n'avait jamais de flamme (`actuelle` absente de `classements.lire`). L'outil « Corriger un jour du mot du jour » écrit aussi `gagne`.
+
 ## 10.4
 - Vue omnisciente (travail commencé le 28/11, repris) : qui ne joue plus (spectateur, éliminé en Élimination, hors manche au Mot piégé) voit le mot à trouver (1re lettre mise en évidence en Mystère), les lettres et la frappe de chacun, au Mot piégé « qui a choisi le mot de qui », en Rush/Chaîne le mot de chacun. Site et PC (`omni`, `lbl_mot_omni`). Corrigé au passage : la ligne Rush du brouillon cassait la chaîne des états des joueurs.
 - Élimination : dès que tous les joueurs en lice ont trouvé sauf un, la manche s'arrête (il est éliminé de toute façon). Site et PC.

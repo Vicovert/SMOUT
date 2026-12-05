@@ -491,7 +491,11 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .cl-dessous { width: min(800px, 100%); margin-top: 14px; }
 @media (min-width: 761px) { .cl-dessous { width: 460px; } .classement-mdj.cl-dessous { width: 580px; } }  /* 9.9 : sous les cartes, centré, moins large sur grand écran */
 .fiche { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
-.fiche .stats2 .stat .caps { margin-bottom: 10px; }  /* 9.25 : plus d'air entre l'intitulé et le chiffre */
+.fiche .stats2 .stat .caps { margin-bottom: 10px; }
+.podium-coupes { display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start; }  /* 10.5 : coupes or, argent, bronze */
+.podium-coupes .pc-l { display: flex; align-items: center; gap: 6px; }
+.podium-coupes .pc-c { display: flex; }
+.podium-coupes .pc-n { font-family: var(--f-chiffres); font-weight: 700; font-size: 16px; line-height: 1; color: var(--texte); min-width: 1.2em; text-align: left; }  /* 9.25 : plus d'air entre l'intitulé et le chiffre */
 .fiche .stats2 { display: flex; gap: 26px; margin: 8px 0 6px; align-items: center; justify-content: center; }  /* 9.25 : les trois blocs (intitulé + chiffre) sont centrés verticalement les uns par rapport aux autres */
 .tuile.mini { font-size: calc(var(--t) * 0.72); font-weight: 700; }
 .page.cl-a-droite > .centre { padding-right: 460px !important; } .page.cl-a-droite .menu-ligne { width: min(796px, calc(100vw - 520px)); }  /* 9.8 : cartes un peu moins larges à côté du classement */ .page.cl-a-gauche > .centre { padding-left: 340px !important; }

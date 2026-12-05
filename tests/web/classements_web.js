@@ -62,7 +62,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(() => { Classements.podiumsCache = null; accueil(); });
   ok("9.25 : pastille 🏆 1 sur la ligne de Yann (ordinateur)", await attendre(() => { const l = [...document.querySelectorAll(".classement-mdj .cl-l")].find(x => /Yann/.test(x.textContent)); return l && /🏆 1/.test(l.querySelector(".coupe")?.textContent || ""); }));
   await ev(() => [...document.querySelectorAll(".classement-mdj .cl-l")].find(x => /Yann/.test(x.textContent)).click());
-  ok("9.25 : fiche joueur : « Total de mots du jour trouvés » et « Premières places 🏆 1 », plus de « Moyenne »", await attendre(() => { const f = document.querySelector(".fiche-joueur:not(.cache)"); return f && /Total de mots du jour trouvés/i.test(f.textContent) && /Premières places/i.test(f.textContent) && /🏆 1/.test(f.textContent) && !/Moyenne/i.test(f.textContent); }));
+  ok("10.5 : fiche joueur : « Total de mots du jour trouvés » et « Podium » 1 / 0 / 0, plus de « Moyenne »", await attendre(() => { const f = document.querySelector(".fiche-joueur:not(.cache)"); return f && /Total de mots du jour trouvés/i.test(f.textContent) && /Podium/i.test(f.textContent) && [...f.querySelectorAll(".pc-n")].map(x => x.textContent).join("/") === "1/0/0" && !/Moyenne/i.test(f.textContent); }));
   await ev(() => document.querySelector(".fiche-joueur:not(.cache) button")?.click()); await sleep(400);
   ok("9.26 : temps déjà enregistrés (depuis la 9.24) rattrapés une seule fois dans la semaine", await ev(() => {
     const mk = (w, L) => ({ mdj_sem: w, mdj: L });

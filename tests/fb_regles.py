@@ -212,7 +212,7 @@ def valider(N, cible):
     if len(cible) >= 4 and cible[1] == "classements" and cible[2] in ("mdj", "marathon"):  # 9.4
         n, d = lire(N, cible[:4]), lire(D := DATA, cible[:4])
         if existe(n):
-            cles = {"mdj": ({"pseudo", "meilleure", "maj"}, {"actuelle", "jour", "essais", "moyenne", "trouves", "temps"}), "marathon": ({"pseudo", "record", "maj"}, {"score", "mots", "essais", "lmin", "lmax", "difficile"})}.get(cible[2])
+            cles = {"mdj": ({"pseudo", "meilleure", "maj"}, {"actuelle", "jour", "gagne", "essais", "moyenne", "trouves", "temps"}), "marathon": ({"pseudo", "record", "maj"}, {"score", "mots", "essais", "lmin", "lmax", "difficile"})}.get(cible[2])
             if not cles or not isinstance(n, dict) or not cles[0] <= set(n) or set(n) - cles[0] - cles[1]: return False
             if not isinstance(n["pseudo"], str) or len(n["pseudo"]) > 30 or not isinstance(n["maj"], (int, float)) or n["maj"] > maintenant() + 5000: return False
             if cible[2] == "marathon" and not (isinstance(n["record"], (int, float)) and 0 <= n["record"] <= 500): return False
@@ -228,7 +228,8 @@ def valider(N, cible):
                     if m > d.get("meilleure", 0) + 1 + (maintenant() - (d.get("maj") or 0)) / 86400000: return False
                 elif m > 365: return False
                 if "actuelle" in n and not (isinstance(n["actuelle"], (int, float)) and 0 <= n["actuelle"] <= m): return False
-                if "jour" in n and not (isinstance(n["jour"], str) and len(n["jour"]) <= 10): return False  # 9.6
+                if any(k in n and not (isinstance(n[k], str) and len(n[k]) <= 10) for k in ("jour", "gagne")): return False  # 9.6
+                if "gagne" in n and not (isinstance(n["gagne"], str) and len(n["gagne"]) <= 10): return False  # 10.5
                 if "essais" in n and not (isinstance(n["essais"], (int, float)) and 0 <= n["essais"] <= 8): return False
                 if "moyenne" in n and not (isinstance(n["moyenne"], (int, float)) and 1 <= n["moyenne"] <= 8): return False  # 9.8
                 if "trouves" in n and not (isinstance(n["trouves"], (int, float)) and 0 <= n["trouves"] <= 100000): return False  # 9.11
@@ -237,7 +238,7 @@ def valider(N, cible):
         n = lire(N, cible[:5])
         if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", cible[3]): return False
         if existe(n):
-            if not isinstance(n, dict) or not {"pseudo", "mots", "maj"} <= set(n) or set(n) - {"pseudo", "mots", "maj", "moyenne", "temps", "actuelle", "jour", "essais"}: return False
+            if not isinstance(n, dict) or not {"pseudo", "mots", "maj"} <= set(n) or set(n) - {"pseudo", "mots", "maj", "moyenne", "temps", "actuelle", "jour", "gagne", "essais"}: return False
             if not isinstance(n["pseudo"], str) or len(n["pseudo"]) > 30 or not isinstance(n["maj"], (int, float)) or n["maj"] > maintenant() + 5000: return False
             nb = lambda k, a, b, ouvert=False: k not in n or (isinstance(n[k], (int, float)) and not isinstance(n[k], bool) and (a < n[k] if ouvert else a <= n[k]) and n[k] <= b)
             if not (nb("mots", 0, 7) and nb("moyenne", 1, 8) and nb("temps", 0, 86400, True) and nb("actuelle", 0, 365) and nb("essais", 0, 8)): return False

@@ -474,6 +474,9 @@
             "jour": {
               ".validate": "newData.isString() && newData.val().length <= 10"
             },
+            "gagne": {
+              ".validate": "newData.isString() && newData.val().length <= 10"
+            },
             "essais": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8"
             },
@@ -513,6 +516,9 @@
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 365"
               },
               "jour": {
+                ".validate": "newData.isString() && newData.val().length <= 10"
+              },
+              "gagne": {
                 ".validate": "newData.isString() && newData.val().length <= 10"
               },
               "essais": {

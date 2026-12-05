@@ -73,8 +73,8 @@ def appliquer_serie(d):
     L["serie"] = serie; L["meilleure_serie"] = max(int(L.get("meilleure_serie") or 0), serie)
 def ecrire_serie_classements():
     cl = req("GET", f"classements/mdj/{uid}")
-    if isinstance(cl, dict): req("PATCH", f"classements/mdj/{uid}", {"actuelle": serie, "meilleure": max(int(cl.get("meilleure") or 0), serie)})
-    if isinstance(req("GET", f"classements/hebdo/{lundi}/{uid}"), dict): req("PATCH", f"classements/hebdo/{lundi}/{uid}", {"actuelle": serie})
+    if isinstance(cl, dict): req("PATCH", f"classements/mdj/{uid}", {"actuelle": serie, "gagne": d["mdj_dernier_gagne"], "meilleure": max(int(cl.get("meilleure") or 0), serie)})
+    if isinstance(req("GET", f"classements/hebdo/{lundi}/{uid}"), dict): req("PATCH", f"classements/hebdo/{lundi}/{uid}", {"actuelle": serie, "gagne": d["mdj_dernier_gagne"]})
 
 if action == "inchange":  # seulement la série
     appliquer_serie(d)
@@ -150,7 +150,7 @@ print(f"Semaine du {lundi} : avant {avant} → après {apres}")
 if simulation: print("SIMULATION : rien n'est écrit."); sys.exit(0)
 req("PATCH", f"comptes/{uid}", {"donnees": json.dumps(d, ensure_ascii=False), "maj": {".sv": "timestamp"}})
 if w["parties"]:
-    if serie is not None: ligne["actuelle"] = serie
+    if serie is not None: ligne["actuelle"] = serie; ligne["gagne"] = d["mdj_dernier_gagne"]
     req("PUT", f"classements/hebdo/{lundi}/{uid}", ligne)
 else: requests.delete(f"{BASE}/classements/hebdo/{lundi}/{uid}.json", headers=h, timeout=30)
 if serie is not None: ecrire_serie_classements()

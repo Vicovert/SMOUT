@@ -2,10 +2,10 @@
 
 _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travail »). Historique détaillé des versions : `claude/feuille-de-route.md`._
 
-**Dernière mise à jour : 28/11/2026**
+**Dernière mise à jour : 05/12/2026**
 
 ## En ligne
-- Version : **10.4** (release `SMOUT.10.4.exe`, 04/12/2026 ; site à jour). Vue omnisciente (spectateurs, éliminés, hors manche au Mot piégé) et fin de manche anticipée en Élimination : le travail en attente de la branche `claude/awesome-cerf-cfp96h` est terminé et publié. 10.3 : Coopératif refait. Outils d'administration (Actions) : Corriger un jour du mot du jour (avec la série), Débloquer le mot du jour, Inspecter un compte, Nettoyer les branches (lancé par Victor, simulation par défaut). À tester par Victor : notifications sur téléphone et Windows, une vraie partie Coopératif et Élimination.
+- Version : **10.5** (release `SMOUT.10.5.exe`, 05/12/2026 ; site à jour). Fiche joueur : bloc « Podium » (coupes or, argent, bronze avec le nombre de 1res, 2es, 3es places hebdo) ; la flamme des joueurs qui ne jouent plus disparaît (champ `gagne`). 10.4 : vue omnisciente et fin anticipée en Élimination. Outils d'administration (Actions) : Corriger un jour du mot du jour (avec la série), Débloquer le mot du jour, Inspecter un compte, Nettoyer les branches. À tester par Victor : notifications sur téléphone et Windows, une vraie partie Coopératif et Élimination.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
