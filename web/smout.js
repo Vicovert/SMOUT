@@ -1832,12 +1832,13 @@ const Classements = {
   },
   // nombre de semaines gagnées par chacun (podiums/<lundi>/p1/uid)
   podiumsCache: null,
-  async premieres() {
-    if (this.podiumsCache && Date.now() - this.podiumsCache.t < 60000) return this.podiumsCache.n;
-    const d = await FB.get("podiums") || {}, n = {};
-    for (const v of Object.values(d)) { const u = v && v.p1 && v.p1.uid; if (u) n[u] = (n[u] || 0) + 1; }
-    this.podiumsCache = { t: Date.now(), n }; return n;
+  async places() {  // 10.5 : nombre de 1res, 2es et 3es places de chacun : { uid: [n1, n2, n3] }
+    if (this.podiumsCache && Date.now() - this.podiumsCache.t < 60000) return this.podiumsCache.p;
+    const d = await FB.get("podiums") || {}, p = {};
+    for (const v of Object.values(d)) for (let k = 0; k < 3; k++) { const u = v && v["p" + (k + 1)] && v["p" + (k + 1)].uid; if (u) (p[u] = p[u] || [0, 0, 0])[k]++; }
+    this.podiumsCache = { t: Date.now(), p }; return p;
   },
+  async premieres() { const p = await this.places(), n = {}; for (const [u, v] of Object.entries(p)) if (v[0]) n[u] = v[0]; return n; },
   async pousser() {  // nos valeurs (compte seulement), quand elles ont changé
     if (!Compte.email() || !FB.uid) return;
     reparerDoublonsMdj();  // 9.21 : mots du jour comptés en double
@@ -1917,9 +1918,18 @@ function classementBloc(type, live = null) {
   })();
   return b;
 }
+// 10.5 : « Podium » de la fiche joueur : coupes or, argent et bronze en colonne, nombre de 1res, 2es et 3es places hebdo à droite
+const COULEURS_COUPES = ["#E8B730", "#AEB6BF", "#C4793A"];
+function coupe(couleur, t = 22) {
+  return `<svg width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${couleur}" stroke="rgba(0,0,0,.25)" stroke-width=".8" d="M6 3h12v2h3v2.5c0 2.6-1.9 4.7-4.4 5A6 6 0 0 1 13 15.9V18h3.5v3h-9v-3H11v-2.1a6 6 0 0 1-3.6-3.4C4.9 12.2 3 10.1 3 7.5V5h3V3Zm0 4H5v.5c0 1.4.8 2.6 2 3.1A6 6 0 0 1 6 9V7Zm12 0v2c0 .6-.1 1.1-.2 1.6 1.2-.5 2.2-1.7 2.2-3.1V7h-2Z"/></svg>`;
+}
+function statPodium(n) {
+  const col = h("div.podium-coupes", {}, ...[0, 1, 2].map(k => h("div.pc-l", {}, h("span.pc-c", { html: coupe(COULEURS_COUPES[k]) }), h("span.pc-n", {}, String(n[k] || 0)))));
+  return h("div.stat", {}, h("div.caps", {}, "Podium"), col);
+}
 // fiche joueur : ancienneté, meilleure série, record marathon ; « Ajouter en ami »
 async function ficheJoueur(uid) {
-  const [pr, cm, cr, premieres] = await Promise.all([FB.get(`profils/${uid}`), FB.get(`classements/mdj/${uid}`), FB.get(`classements/marathon/${uid}`), Classements.premieres().catch(() => ({}))]);
+  const [pr, cm, cr, places] = await Promise.all([FB.get(`profils/${uid}`), FB.get(`classements/mdj/${uid}`), FB.get(`classements/marathon/${uid}`), Classements.places().catch(() => ({}))]);
   const p = pr || {}, nom = capitaliser(p.pseudo || (cm || {}).pseudo || (cr || {}).pseudo || "?");
   const depuis = p.cree ? new Date(p.cree).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : null;
   const moi = uid === FB.uid, msg = h("div.gras", { style: { fontSize: "14px", minHeight: "18px", color: "var(--succes)" } });
@@ -1932,7 +1942,7 @@ async function ficheJoueur(uid) {
   else if (!moi && Compte.email()) { const b = bouton("Ajouter en ami", async () => { const e = await Amis.demander(uid);
       msg.style.color = e && !e.startsWith("✓") ? "var(--danger)" : "var(--succes)"; msg.textContent = e ? (e.startsWith("✓") ? e.slice(2) + " ✓" : e) : "Demande envoyée ✓"; b.remove(); }, { largeur: 180 }); btns.push(b); }
   o = superposition(h("div.fiche", {}, avatar(nom, 64, 3), h("div.titre", { style: { fontSize: "26px" } }, nom, flamme(Number((cm || {}).actuelle) || 0, ".grande")), h("div.t2", {}, depuis ? `Joueur depuis ${depuis}` : "Ancienneté inconnue"),
-    h("div.stats2", {}, stat("Total de mots du jour trouvés", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), stat("Premières places", "🏆 " + (premieres[uid] || 0), "var(--mal-t)", 28), stat("Record marathon", nombre((cr || {}).score || 0), "var(--mal-t)", 28)), msg,
+    h("div.stats2", {}, stat("Total de mots du jour trouvés", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), statPodium(places[uid] || [0, 0, 0]), stat("Record marathon", nombre((cr || {}).score || 0), "var(--mal-t)", 28)), msg,
     h("div.ligne", { style: { gap: "10px", justifyContent: "center" } }, btns)), 420);
   o.classList.add("fiche-joueur"); o.montrer();
 }

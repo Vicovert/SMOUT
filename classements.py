@@ -87,14 +87,46 @@ def semaine_precedente():
 
 
 _PODIUMS = {}
-def premieres():
-    """Nombre de semaines gagnées par chacun (podiums/<lundi>/p1/uid), relu au plus une fois par minute."""
-    if _PODIUMS.get("t", 0) > time.time() - 60: return _PODIUMS["n"]
-    n = {}
+def places():
+    """10.5 : nombre de 1res, 2es et 3es places de chacun ({uid: [n1, n2, n3]}, podiums/<lundi>/p1..p3), relu au plus une fois par minute."""
+    if _PODIUMS.get("t", 0) > time.time() - 60: return _PODIUMS["p"]
+    p = {}
     for v in (amis.lire("podiums") or {}).values():
-        u = ((v or {}).get("p1") or {}).get("uid") if isinstance(v, dict) else None
-        if u: n[u] = n.get(u, 0) + 1
-    _PODIUMS.update({"t": time.time(), "n": n}); return n
+        if not isinstance(v, dict): continue
+        for k in range(3):
+            u = (v.get(f"p{k + 1}") or {}).get("uid") if isinstance(v.get(f"p{k + 1}"), dict) else None
+            if u: p.setdefault(u, [0, 0, 0])[k] += 1
+    _PODIUMS.update({"t": time.time(), "p": p}); return p
+
+
+def premieres():
+    """Nombre de semaines gagnées par chacun (1res places)."""
+    return {u: v[0] for u, v in places().items() if v[0]}
+
+
+COULEURS_COUPES = ["#E8B730", "#AEB6BF", "#C4793A"]
+def coupe(parent, couleur, t=22):
+    """10.5 : petite coupe dessinée (or, argent ou bronze)."""
+    c = tk.Canvas(parent, width=t, height=t, bg=parent["bg"], highlightthickness=0, bd=0); k = t / 24
+    o = melanger(couleur, "#000000", 0.25)
+    c.create_arc(3 * k, 5 * k, 10 * k, 13 * k, start=90, extent=180, style="arc", outline=couleur, width=max(2, 2 * k))
+    c.create_arc(14 * k, 5 * k, 21 * k, 13 * k, start=270, extent=180, style="arc", outline=couleur, width=max(2, 2 * k))
+    c.create_polygon(6 * k, 3 * k, 18 * k, 3 * k, 18 * k, 9 * k, 16.5 * k, 13 * k, 13.5 * k, 15.5 * k, 10.5 * k, 15.5 * k, 7.5 * k, 13 * k, 6 * k, 9 * k, fill=couleur, outline=o, smooth=False)
+    c.create_rectangle(11 * k, 15 * k, 13 * k, 18 * k, fill=couleur, outline="")
+    c.create_rectangle(7.5 * k, 18 * k, 16.5 * k, 21 * k, fill=couleur, outline=o)
+    return c
+
+
+def stat_podium(parent, n):
+    """10.5 : « Podium » de la fiche joueur : coupes or, argent, bronze en colonne, nombre de places à droite."""
+    f = tk.Frame(parent, bg=parent["bg"])
+    etiquette(f, design.espacer("Podium"), "texte", 13, P["texte2"], True).pack(pady=(0, 10))
+    col = tk.Frame(f, bg=parent["bg"]); col.pack()
+    for k in range(3):
+        l = tk.Frame(col, bg=parent["bg"]); l.pack(anchor="w", pady=1)
+        coupe(l, COULEURS_COUPES[k]).pack(side="left")
+        etiquette(l, str(n[k] if k < len(n) else 0), "chiffres", 18, P["texte"]).pack(side="left", padx=(8, 0))
+    return f
 
 
 def pousser():
@@ -334,9 +366,9 @@ def fiche_joueur(fenetre, uid):
     etiquette(i, f"Joueur depuis {depuis}" if depuis else "Ancienneté inconnue", "texte", 14, P["texte2"]).pack()
     st = tk.Frame(i, bg=i["bg"]); st.pack(pady=(10, 6))
     design.Stat(st, "Total de mots du jour trouvés", str(cm.get("trouves") or 0), BLEU_MDJ, 28, wrap=120, ecart=10).pack(side="left", padx=8, anchor="center")
-    try: nb_coupes = premieres().get(uid, 0)
-    except Exception: nb_coupes = 0
-    design.Stat(st, "Premières places", f"🏆 {nb_coupes}", P["mal"], 28, wrap=100, ecart=10).pack(side="left", padx=8, anchor="center")  # 9.25
+    try: nb_places = places().get(uid, [0, 0, 0])
+    except Exception: nb_places = [0, 0, 0]
+    stat_podium(st, nb_places).pack(side="left", padx=8, anchor="center")  # 10.5
     design.Stat(st, "Record marathon", design.nombre(cr.get("score") or 0), P["mal"], 28, wrap=100, ecart=10).pack(side="left", padx=8, anchor="center")
     msg = etiquette(i, "", "texte", 13, P["succes"], True); msg.pack()
     bf = tk.Frame(i, bg=i["bg"]); bf.pack(pady=(8, 0))
