@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 05/12/2026**
 
 ## En ligne
-- Version : **10.6** (release `SMOUT.10.6.exe`, 05/12/2026 ; site à jour). Grille du jour des amis dans leur fiche, visible seulement quand on a soi-même fini le mot du jour. 10.5 : bloc « Podium » de la fiche, la flamme des joueurs qui ne jouent plus disparaît. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte, Nettoyer les branches. À tester par Victor : grille d'un ami, notifications sur téléphone et Windows, une vraie partie Coopératif et Élimination.
+- Version : **10.7** (release `SMOUT.10.7.exe`, 05/12/2026 ; site à jour). Grille du jour des amis fiabilisée (« fini » d'après le jour joué, résultat envoyé même sans grille locale). 10.6 : grille du jour des amis dans leur fiche. 10.5 : bloc « Podium », flamme expirée. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte, Nettoyer les branches. À tester par Victor : grille d'un ami, notifications sur téléphone et Windows, une vraie partie Coopératif et Élimination.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor

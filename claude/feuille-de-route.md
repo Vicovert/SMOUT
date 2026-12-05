@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.7
+- Grille du jour des amis (retour de Victor : 2 amis qui avaient fini se voyaient demander de jouer) : « fini » = `last_mdj` du jour (toujours synchronisé) au lieu de la grille gardée sur l'appareil (`mdj_resultat`, effacée quand le compte est synchronisé depuis une ancienne version). Sans grille locale, on envoie quand même le résultat (`l` vide : « Grille non enregistrée (jouée sur une ancienne version) ») ; ami qui a joué sans avoir encore envoyé sa grille : « Sa grille apparaîtra à sa prochaine connexion ». La synchro du compte garde la grille du jour si le compte n'en a pas (site et PC). « Inspecter un compte » affiche la date de la grille gardée.
+
 ## 10.6
 - Grille du jour des amis (demandé par Victor) : dans la fiche d'un ami (toucher son nom dans le classement de la semaine), « Sa grille du jour » : résultat, cases colorées, lettres sur demande (« Afficher les lettres »). Lisible seulement par ses amis qui ont eux-mêmes fini le mot du jour, vérifié par la base (`mdj_grilles/<jour>/<uid>` = {v, e, l}, règle : ami + sa propre grille du jour enregistrée). Sinon « 🔒 Finis le mot du jour pour voir sa grille ». Envoi dans `Classements.pousser` / `classements.pousser`. Site (`blocGrilleAmi`) et PC (`bloc_grille_ami`). Cases grises avec un contour (invisibles sur certains thèmes). « Débloquer le mot du jour » efface aussi la grille. Tests : 181 règles (7 nouvelles).
 
