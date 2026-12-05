@@ -1457,6 +1457,8 @@ const Compte = {
     // 10.1 : mot du jour débloqué par l'outil d'administration (debloquer-mdj.yml) : la partie de ce jour-là sur cet appareil ne bloque plus
     const debloque = !!donnees.mdj_deblocage && donnees.mdj_deblocage === local && lireConfig().mdj_debloque_vu !== donnees.mdj_deblocage;
     const plusRecent = !debloque && local > (maj.last_mdj || "");
+    const rl = lireConfig().mdj_resultat;  // 10.7 : grille du jour gardée si le compte n'en a pas (synchro d'une ancienne version) et qu'elle est du jour joué
+    if (!maj.mdj_resultat && rl && rl.d && rl.d === (maj.last_mdj || local)) maj.mdj_resultat = rl;
     if (debloque) { maj.mdj_debloque_vu = donnees.mdj_deblocage; maj.mdj_resultat = null; maj.mdj_en_cours = null; maj.mdj_temps = null; }
     if (plusRecent) { maj.last_mdj = local; maj.mdj_en_cours = null; }
     this.bloque = true; try { majConfig(maj); } finally { this.bloque = false; }
@@ -1867,8 +1869,10 @@ const Classements = {
       if (this.envoye[cle] !== sig && await FB.ok("PUT", `classements/hebdo/${w.sem}/${FB.uid}`, lh)) this.envoye[cle] = sig;
     }
     const rg = lireConfig().mdj_resultat;  // 10.6 : ma grille du jour (lisible par mes amis qui ont fini le leur, règle de la base)
-    if (rg && rg.d === auj && Array.isArray(rg.lignes)) {
-      const g = { v: !!rg.v, e: Math.max(0, Math.min(8, Number(rg.e) || 0)), l: rg.lignes.map(([m, e]) => `${m}:${e}`).join(",").slice(0, 300) }, sig = JSON.stringify(g), cle = "grille:" + auj;
+    // 10.7 : grille absente de l'appareil (effacée par la synchro d'une ancienne version) mais mot du jour joué : on envoie au moins le résultat
+    const hj = !(rg && rg.d === auj && Array.isArray(rg.lignes)) && lireConfig().last_mdj === auj ? st.historique.find(x => x.g === "mdj" && x.d === auj) : null;
+    if ((rg && rg.d === auj && Array.isArray(rg.lignes)) || hj) {
+      const g = hj ? { v: !!hj.v, e: Math.max(0, Math.min(8, Number(hj.e) || 0)), l: "" } : { v: !!rg.v, e: Math.max(0, Math.min(8, Number(rg.e) || 0)), l: rg.lignes.map(([m, e]) => `${m}:${e}`).join(",").slice(0, 300) }, sig = JSON.stringify(g), cle = "grille:" + auj;
       if (this.envoye[cle] !== sig && await FB.ok("PUT", `mdj_grilles/${auj}/${FB.uid}`, g)) this.envoye[cle] = sig;
     }
     for (const [type, l] of Object.entries(lignes)) {
@@ -1948,7 +1952,8 @@ function blocGrilleAmi(g) {
   const dessiner = () => grille.replaceChildren(...lignes.map(([m, e]) => h("div.ligne", {}, [...e].map((c, i) => { const t = tuile(24, true); t.maj(montre ? (m[i] || "") : "", { b: "bien", m: "mal" }[c] || "absent"); return t; }))));
   const voir = bouton("Afficher les lettres", () => { montre = !montre; dessiner(); voir.textContent = montre ? "Masquer les lettres" : "Afficher les lettres"; }, { variante: "discret", largeur: 200 });
   dessiner();
-  return h("div.bloc-grille-ami", {}, h("div.caps", {}, "Sa grille du jour"), h("div.gras", {}, g.v ? `Trouvé en ${g.e} essai${g.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"), grille, voir);
+  return h("div.bloc-grille-ami", {}, h("div.caps", {}, "Sa grille du jour"), h("div.gras", {}, g.v ? `Trouvé en ${g.e} essai${g.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"),
+    ...(lignes.length ? [grille, voir] : [h("div.t2", {}, "Grille non enregistrée (jouée sur une ancienne version)")]));
 }
 // fiche joueur : ancienneté, meilleure série, record marathon ; « Ajouter en ami »
 async function ficheJoueur(uid) {
@@ -1961,11 +1966,12 @@ async function ficheJoueur(uid) {
   // 10.6 : grille du jour d'un ami, visible seulement quand j'ai moi aussi fini le mot du jour (vérifié par la base)
   let grilleAmi = null;
   if (ami && !moi) {
-    const auj = aujourdhui(), fini = (lireConfig().mdj_resultat || {}).d === auj;
+    const auj = aujourdhui(), fini = lireConfig().last_mdj === auj;  // 10.7 : « fini » = mot du jour joué aujourd'hui (toujours synchronisé), plus seulement la grille gardée sur l'appareil
     if (fini) await Classements.pousser().catch(() => {});
     const g = fini ? await FB.get(`mdj_grilles/${auj}/${uid}`).catch(() => null) : null;
-    if (g && typeof g.l === "string" && g.l) grilleAmi = blocGrilleAmi(g);
+    if (g && typeof g.l === "string") grilleAmi = blocGrilleAmi(g);
     else if (!fini && (cm || {}).jour === auj) grilleAmi = h("div.t2.grille-ami-verrou", {}, "🔒 Finis le mot du jour pour voir sa grille");
+    else if (fini && (cm || {}).jour === auj) grilleAmi = h("div.t2.grille-ami-verrou", {}, "Sa grille apparaîtra à sa prochaine connexion");
   }
   let o;
   const btns = [bouton("Fermer", () => o.remove(), { variante: "discret", largeur: 120 })];

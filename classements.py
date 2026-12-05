@@ -171,8 +171,12 @@ def pousser():
         sig = repr(sorted((k, v) for k, v in lh.items() if k != "maj")); cle = "hebdo:" + w["sem"]
         if ENVOYE.get(cle) != sig and amis.ok("put", f"classements/hebdo/{w['sem']}/{u}", lh): ENVOYE[cle] = sig
     rg = design.lire_config().get("mdj_resultat") or {}  # 10.6 : ma grille du jour (lisible par mes amis qui ont fini le leur, règle de la base)
-    if rg.get("d") == auj and isinstance(rg.get("lignes"), list):
-        g = {"v": bool(rg.get("v")), "e": max(0, min(8, int(rg.get("e") or 0))), "l": ",".join(f"{m}:{e}" for m, e in rg["lignes"])[:300]}
+    complet = rg.get("d") == auj and isinstance(rg.get("lignes"), list)
+    # 10.7 : grille absente de l'appareil (effacée par la synchro d'une ancienne version) mais mot du jour joué : on envoie au moins le résultat
+    hj = next((x for x in st["historique"] if x.get("g") == "mdj" and x.get("d") == auj), None) if not complet and design.lire_config().get("last_mdj") == auj else None
+    if complet or hj:
+        g = ({"v": bool(hj.get("v")), "e": max(0, min(8, int(hj.get("e") or 0))), "l": ""} if hj else
+             {"v": bool(rg.get("v")), "e": max(0, min(8, int(rg.get("e") or 0))), "l": ",".join(f"{m}:{e}" for m, e in rg["lignes"])[:300]})
         sig = repr(sorted(g.items())); cle = "grille:" + auj
         if ENVOYE.get(cle) != sig and amis.ok("put", f"mdj_grilles/{auj}/{u}", g): ENVOYE[cle] = sig
     for t, l in lignes.items():
@@ -387,6 +391,8 @@ def bloc_grille_ami(parent, g):
     def basculer():
         etat["montre"] = not etat["montre"]; dessiner()
         voir.texte = "Masquer les lettres" if etat["montre"] else "Afficher les lettres"; voir._dessiner()
+    if not lignes:
+        etiquette(f, "Grille non enregistrée (jouée sur une ancienne version)", "texte", 13, P["texte2"]).pack(); return f
     dessiner()
     voir = Bouton(f, "Afficher les lettres", basculer, largeur=200, hauteur=40, variante="discret", taille=13); voir.pack(pady=(8, 0))
     return f
@@ -416,13 +422,14 @@ def fiche_joueur(fenetre, uid):
     # 10.6 : grille du jour d'un ami, visible seulement quand j'ai moi aussi fini le mot du jour (vérifié par la base)
     moi_ = amis.uid()
     if uid != moi_ and compte.email() and amis.lire(f"amis/{moi_}/{uid}"):
-        auj = datetime.date.today().isoformat(); fini = (design.lire_config().get("mdj_resultat") or {}).get("d") == auj
+        auj = datetime.date.today().isoformat(); fini = design.lire_config().get("last_mdj") == auj  # 10.7 : mot du jour joué aujourd'hui (toujours synchronisé)
         if fini:
             try: pousser()
             except Exception: pass
         g = amis.lire(f"mdj_grilles/{auj}/{uid}") if fini else None
-        if isinstance(g, dict) and isinstance(g.get("l"), str) and g["l"]: bloc_grille_ami(i, g)
+        if isinstance(g, dict) and isinstance(g.get("l"), str): bloc_grille_ami(i, g)
         elif not fini and cm.get("jour") == auj: etiquette(i, "🔒 Finis le mot du jour pour voir sa grille", "texte", 13, P["texte2"]).pack(pady=(4, 0))
+        elif fini and cm.get("jour") == auj: etiquette(i, "Sa grille apparaîtra à sa prochaine connexion", "texte", 13, P["texte2"]).pack(pady=(4, 0))
     msg = etiquette(i, "", "texte", 13, P["succes"], True); msg.pack()
     bf = tk.Frame(i, bg=i["bg"]); bf.pack(pady=(8, 0))
     design.Bouton(bf, "Fermer", o.destroy, largeur=120, hauteur=44, variante="discret", taille=14).pack(side="left")
