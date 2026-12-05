@@ -75,7 +75,7 @@ def tous(w): return [w] + [x for c in w.winfo_children() for x in tous(c)]
 txt = " ".join(w.cget("text") for w in tous(f.interieur) if isinstance(w, tk.Label))  # (9.12 : le pseudo est dans une ligne avec la pastille 🔥)
 ok("fiche joueur : pseudo et ancienneté", "Zebulon" in txt and "Joueur depuis" in txt, txt)
 import re as _re; sans = _re.sub(r"[\s\u200a]", "", txt.upper())  # les intitulés sont espacés (fines espaces)
-ok("9.25 : fiche : « Total de mots du jour trouvés », « Premières places 🏆 1 », plus de « Moyenne »", "TOTALDEMOTSDUJOURTROUVÉS" in sans and "PREMIÈRESPLACES" in sans and "🏆1" in sans and "MOYENNE" not in sans, (sans[-120:], "TOTALDEMOTSDUJOURTROUVÉS" in sans, "PREMIÈRESPLACES" in sans, "🏆1" in sans))
+ok("10.5 : fiche : « Total de mots du jour trouvés », « Podium » 1 / 0 / 0, plus de « Moyenne »", "TOTALDEMOTSDUJOURTROUVÉS" in sans and "PODIUM100" in sans and "MOYENNE" not in sans, (sans[-120:], "TOTALDEMOTSDUJOURTROUVÉS" in sans, "PODIUM100" in sans))
 f.destroy() if hasattr(f, "destroy") else None
 app.creer_menu_accueil(); pump(0.5); page = app.container.winfo_children()[0]
 ok("9.25 : accueil : bloc « Semaine dernière » (podium, « Toi ») avant les intitulés de colonnes", attendre(lambda: pan(page) and pan(page)[0].fait.is_set() and getattr(pan(page)[0], "prec", None) and len(pan(page)[0].zone_prec.winfo_children()) > 0), "")
