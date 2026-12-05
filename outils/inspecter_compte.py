@@ -29,7 +29,7 @@ for u, v in trouves.items():
     except Exception: d = {}
     st = d.get("stats") or {}; mdj = st.get("mdj") or {}
     print("  stats mot du jour :", json.dumps({k: mdj.get(k) for k in ("parties", "victoires", "repartition", "serie", "meilleure_serie", "temps_total", "temps_nb")}, ensure_ascii=False))
-    print("  config :", json.dumps({k: d.get(k) for k in ("last_mdj", "mdj_serie", "mdj_dernier_gagne")}, ensure_ascii=False))
+    print("  config :", json.dumps({k: d.get(k) for k in ("last_mdj", "mdj_serie", "mdj_dernier_gagne")} | {"grille_gardee_du": (d.get("mdj_resultat") or {}).get("d")}, ensure_ascii=False))
     print("  historique mot du jour (du plus récent au plus ancien) :")
     for x in (st.get("historique") or []):
         if x.get("g") == "mdj": print("   ", x.get("d"), "gagné" if x.get("v") else "perdu", "en", x.get("e"), "essai(s)")

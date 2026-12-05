@@ -175,6 +175,8 @@ def tirer():
         # 10.1 : mot du jour débloqué par l'outil d'administration (debloquer-mdj.yml) : la partie de ce jour-là sur cet appareil ne bloque plus
         debloque = bool(donnees.get("mdj_deblocage")) and donnees.get("mdj_deblocage") == local and design.lire_config().get("mdj_debloque_vu") != donnees.get("mdj_deblocage")
         plus_recent = not debloque and local > (maj.get("last_mdj") or "")
+        rl = design.lire_config().get("mdj_resultat")  # 10.7 : grille du jour gardée si le compte n'en a pas (synchro d'une ancienne version) et qu'elle est du jour joué
+        if not maj.get("mdj_resultat") and isinstance(rl, dict) and rl.get("d") and rl.get("d") == (maj.get("last_mdj") or local): maj["mdj_resultat"] = rl
         if debloque: maj.update(mdj_debloque_vu=donnees["mdj_deblocage"], mdj_resultat=None, mdj_en_cours=None, mdj_temps=None)
         if plus_recent: maj["last_mdj"] = local; maj["mdj_en_cours"] = None
         _ENVOI["bloque"] = True
