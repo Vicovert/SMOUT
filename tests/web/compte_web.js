@@ -29,7 +29,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const message = p => ev(p, () => [...document.querySelectorAll(".voile:not(.cache) div.gras")].map(x => x.textContent).filter(Boolean).pop() || "");
 
   // appareil A : avancement local, puis création du compte par l'interface (pseudo → Compte)
-  const a = await appareil("A", { pseudo: "ALICE", mdj_serie: 3, theme: "AURORE", stats: { solo: { parties: 5, victoires: 4 } } });
+  const a = await appareil("A", { pseudo: "CAMILLE", mdj_serie: 3, theme: "AURORE", stats: { solo: { parties: 5, victoires: 4 } } });
   await ev(a, () => FB.jeton()); const uidA = await ev(a, () => FB.uid);
   await ev(a, () => changerPseudo()); await sleep(200);
   ok("pseudo : section Compte avec « Se connecter ou créer un compte »", await clic(a, "Se connecter ou créer un compte")); await sleep(200);
@@ -39,7 +39,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const cA = await ev(a, () => lireConfig());
   ok("compte créé, joueur anonyme rattaché (même identifiant)", cA.compte_email === MAIL && (await ev(a, () => FB.uid)) === uidA, JSON.stringify(cA).slice(0, 160));
   const enr = JSON.parse((((await db()).v7.comptes || {})[uidA] || {}).donnees || "{}");
-  ok("avancement envoyé au compte", enr.pseudo === "ALICE" && enr.stats && enr.stats.solo.parties === 5, JSON.stringify(enr).slice(0, 160));
+  ok("avancement envoyé au compte", enr.pseudo === "CAMILLE" && enr.stats && enr.stats.solo.parties === 5, JSON.stringify(enr).slice(0, 160));
   await ev(a, () => changerPseudo()); await sleep(200);
   ok("pseudo : « Connecté : adresse » et l'icône « Se déconnecter »", await ev(a, m => document.body.innerText.includes("Connecté : " + m), MAIL) && await ev(a, () => !!document.querySelector('button[aria-label="Se déconnecter"]')));
   await ev(a, () => document.querySelector('.voile:not(.cache) button[aria-label="Fermer"]')?.click());
@@ -57,9 +57,9 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await saisir(bb, MAIL, "croise1"); await clic(bb, "Se connecter"); await sleep(1500);
   const cB = await ev(bb, () => lireConfig());
   ok("connexion sur un 2e appareil : même joueur", (await ev(bb, () => FB.uid)) === uidA);
-  ok("l'avancement du compte remplace celui de l'appareil", cB.pseudo === "ALICE" && cB.mdj_serie === 3 && cB.theme === "AURORE", JSON.stringify(cB).slice(0, 160));
+  ok("l'avancement du compte remplace celui de l'appareil", cB.pseudo === "CAMILLE" && cB.mdj_serie === 3 && cB.theme === "AURORE", JSON.stringify(cB).slice(0, 160));
   ok("mot du jour joué avant de se connecter : toujours marqué joué (pas de 2e partie, 9.17)", cB.last_mdj === jour, String(cB.last_mdj));
-  ok("l'accueil affiche le pseudo du compte", (await ev(bb, () => document.body.innerText)).includes("A") && (await ev(bb, () => pseudo())) === "ALICE");
+  ok("l'accueil affiche le pseudo du compte", (await ev(bb, () => document.body.innerText)).includes("C") && (await ev(bb, () => pseudo())) === "CAMILLE");
 
   // changement sur B → compte → relu par A au chargement
   await ev(bb, () => majConfig({ mdj_serie: 9 })); await sleep(3500);
@@ -72,7 +72,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   // déconnexion sur B (le compte reste pour le test PC)
   await ev(bb, () => Compte.deconnecter()); await ev(bb, () => FB.jeton());
   const cB2 = await ev(bb, () => lireConfig());
-  ok("déconnexion : compte oublié, avancement local gardé, nouveau joueur anonyme", !cB2.compte_email && cB2.pseudo === "ALICE" && (await ev(bb, () => FB.uid)) !== uidA);
+  ok("déconnexion : compte oublié, avancement local gardé, nouveau joueur anonyme", !cB2.compte_email && cB2.pseudo === "CAMILLE" && (await ev(bb, () => FB.uid)) !== uidA);
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);
 })().catch(e => { console.log("EXCEPTION", e); process.exit(1); });

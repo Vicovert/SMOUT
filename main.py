@@ -581,17 +581,61 @@ class MenuPrincipal(tk.Tk):
         classements.PanneauClassement(centre, "mdj", largeur=560, on_fiche=self.fiche_joueur).pack(pady=(22, 0))  # 9.9 : sous les cartes, centré
         if not getattr(self, "maj_lancee", False): self.maj_lancee = True; self.verifier_maj()
         self.after(300, self.proposer_maj)
+        self.after(400, self.exiger_pseudo)
+
+    def exiger_pseudo(self):
+        """10.8 : compte sans pseudo (« Anonyme ») : on demande d'en choisir un, libre, avant de continuer (comme exigerPseudo du site)."""
+        p = design.nettoyer_pseudo(design.lire_config().get("pseudo", "") or "").strip()
+        if not compte.email() or (p and p != "ANONYME") or self.page_courante != "accueil": return
+        fp = getattr(self, "fen_pseudo", None)
+        if fp is not None and fp.winfo_exists(): return
+        o = Superposition(self.container, largeur=440); i = o.interieur; self.fen_pseudo = o
+        etiquette(i, "Choisis ton pseudo", "titre", 26).pack(anchor="w")
+        etiquette(i, "Il apparaît dans les classements et auprès de tes amis. Deux joueurs ne peuvent pas avoir le même.", "texte", 14, P["texte2"], wraplength=390, justify="left").pack(anchor="w", pady=(6, 10))
+        ch = Champ(i, largeur=370, hauteur=48, taille=18, mono=True); ch.pack(anchor="w")
+        def filtrer(*a):
+            v = design.nettoyer_pseudo(ch.get())
+            if v != ch.get(): ch.set(v)
+            msg.config(text="")
+        ch.var.trace_add("write", filtrer)
+        msg = etiquette(i, "", "texte", 14, P["danger"], True, wraplength=390, justify="left"); msg.pack(anchor="w", pady=(6, 0))
+        def valider():
+            t = design.nettoyer_pseudo(ch.get()).strip()
+            if not t or t == "ANONYME": msg.config(text="Choisis un pseudo.", fg=P["danger"]); return
+            msg.config(text="Vérification…", fg=P["texte2"]); i.update_idletasks()
+            err = amis.reserver_pseudo(t)
+            if err: msg.config(text=err, fg=P["danger"]); return
+            self.fen_pseudo = None; o.destroy()
+            try: amis.assurer_profil(self.salon_actuel())
+            except Exception: pass
+            classements.ENVOYE.clear(); self.creer_menu_accueil()
+        ch.bind_entree(valider)
+        bf = tk.Frame(i, bg=i["bg"]); bf.pack(anchor="e", pady=(14, 0))
+        Bouton(bf, "Valider", valider, largeur=150).pack()
+        o.montrer(); ch.focus()
 
     def ouvrir_compte(self):
         """Connexion à un compte existant, création d'un compte (le joueur de cet appareil y est rattaché) ou mot de passe oublié."""
         o = Superposition(self.container, largeur=480); i = o.interieur
         etiquette(i, "Mon compte", "titre", 28).pack(anchor="w")
         etiquette(i, "Le même compte sur ton PC, ton téléphone et le site : tu retrouves partout ton avancement.", "texte", 14, P["texte2"], wraplength=420, justify="left").pack(anchor="w", pady=(4, 14))
-        etiquette(i, "E-mail", "texte", 14, P["texte2"], True).pack(anchor="w")
+        lbl_mail = etiquette(i, "E-mail", "texte", 14, P["texte2"], True); lbl_mail.pack(anchor="w")
         ch_mail = Champ(i, largeur=420, hauteur=48, taille=16); ch_mail.pack(anchor="w", pady=(2, 10))
         etiquette(i, "Mot de passe (6 caractères minimum)", "texte", 14, P["texte2"], True).pack(anchor="w")
         ch_mdp = Champ(i, largeur=420, hauteur=48, taille=16, masque=True); ch_mdp.pack(anchor="w", pady=(2, 6))
+        # 10.8 : pseudo choisi à la création du compte (unique) ; demandé seulement si le joueur n'en a pas encore
+        bloc_ps = tk.Frame(i, bg=i["bg"])
+        etiquette(bloc_ps, "Pseudo (visible dans les classements)", "texte", 14, P["texte2"], True).pack(anchor="w")
+        ch_ps = Champ(bloc_ps, largeur=420, hauteur=48, taille=16, mono=True); ch_ps.pack(anchor="w", pady=(2, 10))
+        def filtrer_ps(*a):
+            v = design.nettoyer_pseudo(ch_ps.get())
+            if v != ch_ps.get(): ch_ps.set(v)
+        ch_ps.var.trace_add("write", filtrer_ps)
         msg = etiquette(i, "", "texte", 14, P["danger"], True, wraplength=420, justify="left"); msg.pack(anchor="w", pady=(4, 0))
+        def montrer_ps(v=None):
+            if not bloc_ps.winfo_ismapped(): bloc_ps.pack(anchor="w", before=lbl_mail)  # ordre : pseudo, e-mail, mot de passe
+            if v is not None: ch_ps.set(design.nettoyer_pseudo(v))
+            ch_ps.focus()
         oubli = etiquette(i, "Mot de passe oublié ?", "texte", 14, P["texte2"], cursor="hand2"); oubli.pack(anchor="w", pady=(6, 0))
         self.fen_compte = (o, ch_mail, ch_mdp, msg)
         def agir(action):
@@ -599,6 +643,13 @@ class MenuPrincipal(tk.Tk):
             err = action(ch_mail.get(), ch_mdp.get())
             if err: msg.config(text=err, fg=P["danger"]); return
             o.cacher(); self.apres_synchro(); self.creer_menu_accueil()
+        def creer():
+            p = design.nettoyer_pseudo(ch_ps.get() if bloc_ps.winfo_ismapped() else design.lire_config().get("pseudo", "")).strip()
+            if not p or p == "ANONYME": montrer_ps(""); msg.config(text="Choisis ton pseudo : deux joueurs ne peuvent pas avoir le même.", fg=P["danger"]); return
+            msg.config(text="Vérification du pseudo…", fg=P["texte2"]); i.update_idletasks()
+            e = amis.reserver_pseudo(p)
+            if e: montrer_ps(p); msg.config(text=e, fg=P["danger"]); return
+            agir(compte.creer)
         def oublie(e=None):
             if "@" not in ch_mail.get(): msg.config(text="Entre d'abord ton adresse e-mail.", fg=P["danger"]); return
             err = compte.reinitialiser(ch_mail.get())
@@ -607,7 +658,7 @@ class MenuPrincipal(tk.Tk):
         ch_mdp.bind_entree(lambda: agir(compte.connecter))
         bf = tk.Frame(i, bg=i["bg"]); bf.pack(anchor="e", pady=(18, 0))
         Bouton(bf, "Annuler", o.cacher, largeur=100, variante="discret").pack(side="left", padx=(0, 8))
-        Bouton(bf, "Créer le compte", lambda: agir(compte.creer), largeur=150, variante="secondaire").pack(side="left", padx=(0, 8))
+        Bouton(bf, "Créer le compte", creer, largeur=150, variante="secondaire").pack(side="left", padx=(0, 8))
         Bouton(bf, "Se connecter", lambda: agir(compte.connecter), largeur=146).pack(side="left")
         o.montrer(); ch_mail.focus()
 

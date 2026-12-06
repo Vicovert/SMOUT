@@ -649,7 +649,31 @@ function changerTheme(nom, sauver = true) { themeActuel = nom; appliquerTheme(no
 const nettoyerPseudo = p => String(p || "").toUpperCase().normalize("NFC").replace(/[^\p{L}0-9 ]/gu, "").replace(/ {2,}/g, " ").replace(/^ +/, "").slice(0, 10);
 const pseudo = () => nettoyerPseudo(lireConfig().pseudo).trim() || "ANONYME";
 
+// 10.8 : compte sans pseudo (« Anonyme ») : on demande d'en choisir un, libre, avant de continuer
+const pseudoAnonyme = () => { const p = nettoyerPseudo(lireConfig().pseudo || "").trim(); return !p || p === "ANONYME"; };
+function exigerPseudo() {
+  if (!Compte.email() || !pseudoAnonyme() || document.querySelector(".voile:not(.cache) .pseudo-oblig")) return;
+  const ch = h("input.champ.mono", { maxlength: 10, autocomplete: "nickname", style: { width: "100%", fontSize: "18px", height: "48px" } });
+  const msg = h("div.gras", { style: { fontSize: "14px", minHeight: "20px", color: "var(--danger)" } });
+  ch.addEventListener("input", () => { const x = nettoyerPseudo(ch.value); if (x !== ch.value) ch.value = x; msg.textContent = ""; });
+  let o;
+  const valider = async () => {
+    const t = nettoyerPseudo(ch.value).trim();
+    if (!t || t === "ANONYME") { msg.textContent = "Choisis un pseudo."; return; }
+    b.disabled = true; msg.style.color = "var(--texte2)"; msg.textContent = "Vérification…";
+    const err = await Pseudos.reserver(t); b.disabled = false;
+    if (err) { msg.style.color = "var(--danger)"; msg.textContent = err; return; }
+    o.remove(); Amis.assurerProfil?.(); Classements.envoye = {}; if (enAccueil) accueil();
+  };
+  ch.addEventListener("keydown", e => e.key === "Enter" && valider());
+  const b = bouton("Valider", valider, { largeur: 160 });
+  o = superposition(h("div.col.pseudo-oblig", { style: { gap: "10px" } }, h("div.titre", { style: { fontSize: "26px" } }, "Choisis ton pseudo"),
+    h("div.t2", {}, "Il apparaît dans les classements et auprès de tes amis. Deux joueurs ne peuvent pas avoir le même."), ch, msg,
+    h("div.ligne", { style: { justifyContent: "flex-end" } }, b)), 420);
+  o.montrer(); ch.focus();
+}
 function accueil() {
+  setTimeout(exigerPseudo, 400);
   const [serie, joue] = serieMotDuJour();
   const badge = (serie || joue) ? [serie ? `Série ${serie}` : "", joue ? "Joué ✓" : ""].filter(Boolean).join(" · ") : null;
   const carte = (t, s, f, b, cls = "") => h("button.carte-menu" + cls, { onclick: f }, h("div", {}, h("div.t", {}, t), h("div.s", {}, s)), b ? h("div.d", {}, b) : h("span.chevron", { html: svg("chevron", 22) }));
@@ -787,6 +811,18 @@ function ouvrirCompte(apres) {
   if (typeof apres !== "function") apres = accueil;
   const champ = (type, auto) => h("input.champ", { type, autocomplete: auto, style: { width: "420px", maxWidth: "80vw", fontSize: "16px" } });
   const mail = champ("email", "email"), mdp = champ("password", "current-password");
+  // 10.8 : pseudo choisi à la création du compte (unique) ; demandé seulement si le joueur n'en a pas encore
+  const chPseudo = h("input.champ.mono", { maxlength: 10, autocomplete: "nickname", style: { width: "420px", maxWidth: "80vw", fontSize: "16px" } });
+  chPseudo.addEventListener("input", () => { const x = nettoyerPseudo(chPseudo.value); if (x !== chPseudo.value) chPseudo.value = x; });
+  const blocPseudo = h("div.col.cache", {}, h("div.t2.gras", { style: { fontSize: "14px", margin: "10px 0 2px" } }, "Pseudo (visible dans les classements)"), chPseudo);
+  const montrerPseudo = v => { blocPseudo.classList.remove("cache"); if (v !== undefined) chPseudo.value = nettoyerPseudo(v); chPseudo.focus(); };
+  async function creer() {
+    const p = nettoyerPseudo(blocPseudo.classList.contains("cache") ? pseudo() : chPseudo.value).trim();
+    if (!p || p === "ANONYME") { montrerPseudo(""); return dire("Choisis ton pseudo : deux joueurs ne peuvent pas avoir le même."); }
+    dire("Vérification du pseudo…", "var(--texte2)");
+    const e = await Pseudos.reserver(p); if (e) { montrerPseudo(p); return dire(e); }
+    agir(Compte.creer);
+  }
   const msg = h("div.gras", { style: { fontSize: "14px", minHeight: "20px", marginTop: "6px", color: "var(--danger)" } });
   const dire = (t, c = "var(--danger)") => { msg.textContent = t; msg.style.color = c; };
   async function agir(action) {
@@ -804,11 +840,11 @@ function ouvrirCompte(apres) {
   const lab = t => h("div.t2.gras", { style: { fontSize: "14px", margin: "10px 0 2px" } }, t);
   const o = superposition(h("div.col", {}, h("div.titre", { style: { fontSize: "28px" } }, "Mon compte"),
     h("div.t2", { style: { margin: "4px 0 6px" } }, "Le même compte sur ton PC, ton téléphone et le site : tu retrouves partout ton avancement."),
-    lab("E-mail"), mail, lab("Mot de passe (6 caractères minimum)"), mdp, msg,
+    blocPseudo, lab("E-mail"), mail, lab("Mot de passe (6 caractères minimum)"), mdp, msg,
     h("button.lien", { style: { alignSelf: "flex-start", marginTop: "6px" }, onclick: oublie }, "Mot de passe oublié ?"),
     h("div.ligne", { style: { justifyContent: "flex-end", gap: "8px", marginTop: "18px", flexWrap: "wrap" } },
       bouton("Annuler", () => o.cacher(), { variante: "discret", largeur: 110 }),
-      bouton("Créer le compte", () => agir(Compte.creer), { variante: "secondaire", largeur: 160 }),
+      bouton("Créer le compte", creer, { variante: "secondaire", largeur: 160 }),
       bouton("Se connecter", () => agir(Compte.connecter), { largeur: 150 }))), 480);
   o.montrer(); mail.focus();
 }
@@ -1926,8 +1962,15 @@ function classementBloc(type, live = null) {
     const lignes = l.map((e, k) => ligne(Object.assign(e, { coupes: coupes[e.uid] || 0, prec: precDe[e.uid] || null }), rangDe(k), k === i));  // 9.8 : tout le classement (5 lignes visibles, on fait défiler ; ma ligne reste collée en haut ou en bas)
     corps.replaceChildren(...(lignes.length ? lignes : [h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Personne pour le moment.")]));
     // 10.0 : cadre de 5 lignes exactement (sinon le haut de la 5e dépassait derrière ma ligne collée en bas)
-    const ajuster = () => { if (lignes.length < 2) return; const pas = lignes[1].offsetTop - lignes[0].offsetTop; if (pas > 0) corps.style.maxHeight = `${pas * 4 + lignes[0].offsetHeight}px`; };
-    requestAnimationFrame(ajuster); setTimeout(ajuster, 400);
+    // 10.8 : hauteur réelle des 5 premières lignes (lignes de hauteurs différentes, polices chargées après coup, bloc affiché plus tard…), recalculée à chaque changement de taille
+    const ajuster = () => {
+      if (lignes.length <= 5) { corps.style.maxHeight = "none"; return; }
+      const h0 = lignes[0].getBoundingClientRect(), h4 = lignes[4].offsetTop - lignes[0].offsetTop + lignes[4].offsetHeight;
+      if (h0.height > 0 && h4 > 0) corps.style.maxHeight = `${Math.ceil(h4)}px`;
+    };
+    requestAnimationFrame(ajuster); setTimeout(ajuster, 400); setTimeout(ajuster, 1500);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajuster);
+    if (window.ResizeObserver) { const ro = new ResizeObserver(() => ajuster()); lignes.slice(0, 5).forEach(x => ro.observe(x)); nettoyageEcran.push(() => ro.disconnect()); }
     if (live) { const devant = i > 0 ? l[i - 1] : null; note.textContent = devant ? `Encore ${nombre(devant.valeur - live.valeur + 1)} pts pour dépasser ${capitaliser(devant.pseudo)}` : "Tu es en tête !";
       b.rang = i + 1; b.devant = devant; b.dispatchEvent(new Event("pret")); }
     else if (!Compte.email()) note.textContent = "Crée un compte pour apparaître dans le classement.";
