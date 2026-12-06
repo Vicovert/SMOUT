@@ -68,7 +68,7 @@ if croise:
     appareil()
     ok("compte créé sur le web : connexion sur PC", compte.connecter(croise, "croise1") is None)
     cfg = design.lire_config()
-    ok("compte créé sur le web : avancement retrouvé sur PC (pseudo, série, thème)", cfg.get("pseudo") == "ALICE" and cfg.get("mdj_serie") == 9 and cfg.get("theme") == "AURORE", str(cfg)[:160])
+    ok("compte créé sur le web : avancement retrouvé sur PC (pseudo, série, thème)", cfg.get("pseudo") == "CAMILLE" and cfg.get("mdj_serie") == 9 and cfg.get("theme") == "AURORE", str(cfg)[:160])
 # 9.21 : mot du jour compté deux fois le même jour (joué avant puis après la création du compte) : réparation
 import datetime
 appareil(); j = [(datetime.date.today() - datetime.timedelta(days=n)).isoformat() for n in range(3)]
