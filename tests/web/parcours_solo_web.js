@@ -46,6 +46,11 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   let s = await stats(A);
   ok("A : une seule partie comptée", s.parties === 1 && s.vic === 1 && s.hist === 1 && s.last, JSON.stringify(s));
   ok("A : impossible de rejouer", await dejaJoue(A));
+  // 10.9 : la partie garde ses mots tentés et le temps de chaque essai ; une ligne des « Dernières parties » ouvre son résumé
+  ok("A : mots tentés et temps enregistrés", await ev(A, m => { const x = lireStats().historique[0]; return x.l?.[0]?.[0] === m && x.l[0][1] === "b".repeat(m.length) && Number.isFinite(x.tl?.[0]) && Number.isFinite(x.t); }, mot));
+  await ev(A, () => { statistiques(); document.querySelector(".historique .r span").click(); });
+  ok("A : résumé de la partie (grille, temps de l'essai)", await attendre(A, () => !!document.querySelector(".resume-partie .grille-temps .gt-t") && /Trouvé en 1 essai/.test(document.querySelector(".resume-partie").innerText), 4000));
+  await ev(A, () => { document.querySelector(".voile-resume")?.remove(); accueil(); });
   await sleep(3000);  // envoi au compte (regroupé toutes les 2 s) avant de recharger
   // --- 2. A recharge la page
   await A.reload({ waitUntil: "networkidle0" }); await ev(A, () => FB.jeton());
@@ -58,6 +63,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const B = await joueur("ALICE");
   await ev(B, async m => { await Compte.connecter(m, "secret1"); }, mel); await sleep(1500);
   ok("B (autre appareil) : mot du jour déjà joué sur le compte", await dejaJoue(B));
+  ok("B : le résumé de la partie a suivi le compte", await ev(B, () => Array.isArray(lireStats().historique.find(x => x.g === "mdj")?.l)));
   s = await stats(B); ok("B : statistiques du compte retrouvées (1 partie)", s.parties === 1 && s.vic === 1, JSON.stringify(s));
   // --- 4. déblocage par l'outil d'administration (debloquer_mdj.py) : le compte repasse à « pas joué » avec mdj_deblocage = le jour bloqué
   const cpt = (await db()).v7.comptes[uA]; const dd = JSON.parse(cpt.donnees), jourA = dd.last_mdj;

@@ -81,6 +81,9 @@ def salon_multi(nom):
     if nom == "PageJeu": m.frames["PageLobby"].lancer(); pump(2)
     elif nom == "PageScoreFinal": m.show_frame("PageScoreFinal"); pump(0.5)
 
+RESUME = {"d": "2026-12-05", "g": "marathon", "m": "CITRON", "v": True, "e": 1, "s": 1530, "t": 106, "w": [{"m": "GIRAFE", "v": True, "e": 2, "s": 1530, "t": 41, "l": [["GAMINE", "bmaama"], ["GIRAFE", "bbbbbb"]], "tl": [22, 19]}, {"m": "CITRON", "v": False, "e": 2, "s": 0, "t": 65, "l": [["CANTON", "bamabb"], ["CARTON", "bambbb"]], "tl": [15, 12]}]}
+
+
 def pages():
     return [("accueil", lambda: app.creer_menu_accueil()), ("solo (menu)", lambda: app.ouvrir_menu_solo()), ("statistiques", lambda: app.ouvrir_stats()),
             ("paramètres", lambda: app.ouvrir_parametres()), ("réglages", lambda: app.ouvrir_reglages()), ("thèmes", lambda: app.show_skins()), ("solo : partie", lambda: app.ouvrir_solo()), ("marathon : partie", lambda: app.ouvrir_marathon()),
@@ -92,6 +95,7 @@ def pages():
             ("marathon : fin de partie", lambda: (app.ouvrir_marathon(), pump(0.5), app.container.winfo_children()[0].jeu.gestion_fin("PERDU"))),
             ("solo : mot inconnu", lambda: (app.ouvrir_solo(False), pump(0.5), app.container.winfo_children()[0].jeu.message("Mot inconnu"))),
             ("multi : salon", lambda: salon_multi("PageLobby")), ("multi : partie", lambda: salon_multi("PageJeu")), ("multi : scores finaux", lambda: salon_multi("PageScoreFinal")),
+            ("statistiques : résumé d'une partie", lambda: (app.ouvrir_stats(), pump(0.3), __import__("page_solo").resume_partie(app.container, RESUME))),  # 10.9
             ("profil", lambda: (app.creer_menu_accueil(), app.panneau_profil("profil"))), ("amis", lambda: (app.creer_menu_accueil(), app.panneau_profil("amis")))]
 pump(0.6); nb = 0
 for n in noms:

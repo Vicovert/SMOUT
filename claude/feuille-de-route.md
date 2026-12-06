@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.9
+- « Dernières parties » sur téléphone (le mot et le résultat étaient cachés) : version B validée par Victor, une ligne abrégée (MDJ, Mara., « 3 ess. », points sans « pts »).
+- Résumé d'une partie : une ligne des « Dernières parties » ouvre une fenêtre avec le mot, le résultat, la grille avec les lettres, le temps de chaque essai, le temps, les essais et le score ; pour un marathon : chaque mot avec ses essais, son temps, ses points et sa grille. Parties d'avant la 10.9 : « non enregistré ». Nouveaux champs de l'historique : `l` (mots tentés `[mot, "bmaa"]`), `tl` (secondes par essai), `t` (temps), `w` (mots d'un marathon). Site (`resumePartie`, `grilleTemps`) et PC (`resume_partie`, `grille_temps`).
+- Temps de chaque essai à droite de la grille : fin de partie, mot du jour déjà joué, résumé (`mdj_resultat.tl`, `mdj_en_cours.tc` pour la reprise). Pas dans la grille des amis (les anciennes versions ne la liraient plus).
+
 ## 10.8
 - Pseudo choisi à la création du compte (demandé par Victor : 25 « Anonyme ») : « Créer le compte » sans pseudo fait apparaître le champ « Pseudo (visible dans les classements) », en premier (pseudo, e-mail, mot de passe) ; le pseudo est réservé (unique, `pseudos/`) avant la création. Comptes existants sans pseudo : fenêtre « Choisis ton pseudo » à l'accueil jusqu'à ce qu'un pseudo libre soit enregistré. Site (`ouvrirCompte`, `exigerPseudo`) et PC (`ouvrir_compte`, `exiger_pseudo`).
 - Classement de la semaine (téléphone, Victor voyait 7 lignes) : hauteur des 5 lignes mesurée sur les lignes réelles et recalculée quand la taille change ou que les polices arrivent (non reproduit en test).
