@@ -11,7 +11,7 @@ def _appel_tk_sur(self, *args):
     return _appel_tk(self, *args)
 tk.CallWrapper.__call__ = _appel_tk_sur
 
-VERSION_APP = "10.8"
+VERSION_APP = "10.9"
 URL_WEB = "https://vicovert.github.io/SMOUT/"
 
 def mot_graine(liste_triee, graine, index=0):
@@ -1451,7 +1451,7 @@ def reparer_doublons_mdj():
         maj["mdj_dernier_gagne"] = jours[0]; maj["mdj_serie"] = max(n, cfg.get("mdj_serie", 0) if cfg.get("mdj_dernier_gagne") == jours[0] else 0)
     maj_config(**maj); return len(retirer)
 
-def enregistrer_partie(genre, victoire, essais=0, score=0, mot="", detail="", temps=0):
+def enregistrer_partie(genre, victoire, essais=0, score=0, mot="", detail="", temps=0, plus=None):
     """genre : solo, mdj (une partie) ; pour le marathon, utiliser enregistrer_marathon."""
     st = lire_stats(); s = st[genre]
     s["parties"] += 1
@@ -1470,7 +1470,7 @@ def enregistrer_partie(genre, victoire, essais=0, score=0, mot="", detail="", te
         # 10.2 : résultat de chaque jour (trouvé, essais, temps) : permet de corriger un jour précis (outil corriger-jour-mdj.yml)
         j = datetime.date.today().isoformat(); w.setdefault("jours", {})
         if j not in w["jours"]: w["jours"][j] = {"v": bool(victoire), "e": (int(essais) or 0) if victoire else 0, "t": int(temps) if victoire and temps > 0 else 0}
-    st["historique"] = ([{"d": datetime.date.today().isoformat(), "g": genre, "m": mot, "v": bool(victoire), "e": essais, "s": int(score), "x": detail}] + st["historique"])[:30]
+    st["historique"] = ([dict({"d": datetime.date.today().isoformat(), "g": genre, "m": mot, "v": bool(victoire), "e": essais, "s": int(score), "x": detail}, **(plus or {}))] + st["historique"])[:30]
     maj_config(stats=st); return st
 
 def nombre(n):
@@ -1489,13 +1489,13 @@ def score_mot(lettres, permis, utilises, difficile, secondes, inconnus):
     return int(v + 0.5)  # arrondi comme Math.round (pas l'arrondi bancaire de round)
 
 
-def enregistrer_marathon(nb_mots, score, dernier_mot="", reglages=None):
+def enregistrer_marathon(nb_mots, score, dernier_mot="", reglages=None, plus=None):
     st = lire_stats(); m = st["marathon"]
     m["parties"] += 1; m["mots"] += nb_mots
     if nb_mots > m["record"] or (nb_mots == m["record"] and score > m["record_score"]): m["record"], m["record_score"] = nb_mots, int(score)
     nouveau = int(score) > m.get("meilleur_points", 0)  # 9.7 : le record du marathon est en points (nouveau calcul, repart de zéro)
     if nouveau: m["meilleur_points"] = int(score); m["meilleur_detail"] = dict({"mots": nb_mots}, **(reglages or {}))  # 9.10 : mots et réglages de cette partie
-    st["historique"] = ([{"d": datetime.date.today().isoformat(), "g": "marathon", "m": dernier_mot, "v": nb_mots > 0, "e": nb_mots, "s": int(score), "x": ""}] + st["historique"])[:30]
+    st["historique"] = ([dict({"d": datetime.date.today().isoformat(), "g": "marathon", "m": dernier_mot, "v": nb_mots > 0, "e": nb_mots, "s": int(score), "x": ""}, **(plus or {}))] + st["historique"])[:30]
     maj_config(stats=st); return nouveau
 
 # ---------------------------------------------------------------- mode Chaîne (identique à smout.js)

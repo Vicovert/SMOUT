@@ -62,7 +62,7 @@ class EcranFin(tk.Frame):
         super().__init__(parent, bg=P["fond"])
         self.rejouer_cmd, self.menu_cmd = rejouer_cmd, menu_cmd
 
-    def afficher(self, victoire, mot, historique, titre, stats, rejouer=True, partage=None, note=None):
+    def afficher(self, victoire, mot, historique, titre, stats, rejouer=True, partage=None, note=None, temps=None):
         """historique = [[(lettre, etat)]] ; stats = [(libellé, valeur, couleur)] ; partage = texte à copier."""
         for w in self.winfo_children(): w.destroy()
         c = tk.Frame(self, bg=P["fond"]); c.place(relx=0.5, rely=0.46, anchor="center")
@@ -76,12 +76,8 @@ class EcranFin(tk.Frame):
         if note: etiquette(c, note, "texte", 17, P["texte2"]).pack(pady=(6, 0))
         st = tk.Frame(c, bg=P["fond"]); st.pack(pady=22)
         for lib, val, coul in stats: Stat(st, lib, val, coul, taille=34).pack(side="left", padx=30)
-        if historique:
-            g = tk.Frame(c, bg=P["fond"]); g.pack(pady=(0, 22))
-            for ligne in historique[-8:]:
-                r = tk.Frame(g, bg=P["fond"]); r.pack(pady=2)
-                for ch, etat in ligne:
-                    t = Tuile(r, 22, mini=True); t.config(bg=P[etat]); t.pack(side="left", padx=2)
+        if historique:  # 10.9 : temps de chaque essai à droite
+            grille_temps(c, code_lignes(historique)[-8:], (temps or [])[-8:], 22, False).pack(pady=(0, 22))
         self.msg = etiquette(c, "", "texte", 14, P["succes"], True); self.msg.pack(pady=(0, 6))
         bf = tk.Frame(c, bg=P["fond"]); bf.pack()
         if rejouer: Bouton(bf, "Rejouer", self._rejouer, largeur=210, hauteur=54, taille=17).pack(side="left", padx=8)
@@ -105,7 +101,7 @@ class PageSolo(tk.Frame):
         self.config = charger_config_solo(); self.config["mdj"] = self.mdj
         self.difficile = bool(self.config.get("difficile")) and self.mode != "mdj"
         self.liste_mots, self.banque_verif = charger_mots()
-        self.marathon = {"mots": 0, "score": 0, "temps": 0}
+        self.marathon = {"mots": 0, "score": 0, "temps": 0, "detail": []}
         self.jeu = PageJeu(self, self); self.jeu.pack(fill="both", expand=True)
         self.jeu.initialiser_partie()
 
@@ -114,7 +110,7 @@ class PageSolo(tk.Frame):
 
     def nouvelle_partie(self):
         """« Rejouer » : nouveau mot (libre) ou nouveau marathon."""
-        if self.mode == "marathon": self.marathon = {"mots": 0, "score": 0, "temps": 0}
+        if self.mode == "marathon": self.marathon = {"mots": 0, "score": 0, "temps": 0, "detail": []}
         self.jeu.initialiser_partie()
 
     def retour_accueil(self):
@@ -150,6 +146,7 @@ class PageJeu(tk.Frame):
             self.mot = random.choice(filtre if filtre else mots); self.nb_essais_partie = conf["nb_essais"]
 
         self.penalite_dict, self.inconnus, self.historique_complet, self.fini_local = 0, 0, [], False
+        self.temps_essais = []  # 10.9 : secondes écoulées à chaque essai validé
         self.statut_lettres = {l: None for l in ALPHABET}
         titre = TITRES[mode] + (f" · mot {ctl.marathon['mots'] + 1}" if mode == "marathon" else "") \
             + f" · {len(self.mot)} lettres" + (" · difficile" if ctl.difficile else "")
@@ -200,11 +197,13 @@ class PageJeu(tk.Frame):
         ecoule = max(int(sauve.get("ecoule") or 0) if sauve.get("date") == auj else 0, int(tps.get("ecoule") or 0) if tps.get("date") == auj else 0)
         if ecoule: self.debut_temps = time.time() - ecoule; self.s_temps.set(mmss(ecoule))  # même sans essai validé : le chrono ne repart pas de zéro
         if sauve.get("date") != auj or not sauve.get("lignes"): return
-        for tentative in sauve["lignes"][:self.nb_essais_partie - 1]:
+        tc = sauve.get("tc") if isinstance(sauve.get("tc"), list) else []
+        for k, tentative in enumerate(sauve["lignes"][:self.nb_essais_partie - 1]):
             if len(tentative) != len(self.mot): continue
             self.mot_tape = list(tentative)
             for i, ch in enumerate(tentative): self.grille_labels[self.ligne_actuelle][i].config(text=ch)
             self.appliquer_essai(tentative)
+            self.temps_essais.append(tc[k] if k < len(tc) and isinstance(tc[k], (int, float)) else None)
             self.ligne_actuelle += 1; self.mot_tape = [self.mot[0]]
         self.penalite_dict = int(sauve.get("penalite") or 0)
         self.s_essai.set(str(self.ligne_actuelle + 1)); self.maj_affichage()
@@ -212,7 +211,7 @@ class PageJeu(tk.Frame):
     def sauver_mdj(self):
         """Mot du jour en cours : essais validés, pénalités et temps écoulé (relus par reprendre_mdj)."""
         lignes = ["".join(ch for ch, _ in l) for l in self.historique_complet]
-        design.maj_config(mdj_en_cours={"date": datetime.date.today().isoformat(), "lignes": lignes, "penalite": self.penalite_dict, "ecoule": int(time.time() - self.debut_temps)})
+        design.maj_config(mdj_en_cours={"date": datetime.date.today().isoformat(), "lignes": lignes, "tc": self.temps_essais, "penalite": self.penalite_dict, "ecoule": int(time.time() - self.debut_temps)})
 
     def hauteur_fenetre(self):
         try: h = self.winfo_toplevel().winfo_height()
@@ -260,7 +259,7 @@ class PageJeu(tk.Frame):
         if self.controller.difficile:
             err = design.verifier_difficile(self.mot_tape, [("".join(ch for ch, _ in l), [e for _, e in l]) for l in self.historique_complet])
             if err: self.message(err, duree=2200); return
-        self.appliquer_essai(tentative)
+        self.appliquer_essai(tentative); self.temps_essais.append(int(time.time() - self.debut_temps))
         if tentative == self.mot: self.fini_local = True; self.gestion_fin("VICTOIRE")
         elif self.ligne_actuelle + 1 >= self.nb_essais_partie: self.fini_local = True; self.gestion_fin("PERDU")
         else:
@@ -289,8 +288,10 @@ class PageJeu(tk.Frame):
         self.timer_actif = False; self.fini_local = True
         essais_n = self.ligne_actuelle + 1
         etats = [[e for _, e in l] for l in self.historique_complet]
+        detail = {"l": code_lignes(self.historique_complet), "tl": temps_par_essai(self.temps_essais), "t": ecoule}  # 10.9 : mots tentés et temps de chaque essai
         if mode == "marathon":
             ctl.marathon["temps"] += ecoule
+            ctl.marathon["detail"] = (ctl.marathon.get("detail", []) + [dict({"m": self.mot, "v": victoire, "e": essais_n, "s": int(score)}, **detail)])[-60:]
             if victoire:  # mot suivant
                 ctl.marathon["mots"] += 1; ctl.marathon["score"] += score
                 self.s_total.set(nombre(ctl.marathon["score"]))
@@ -300,12 +301,12 @@ class PageJeu(tk.Frame):
             self.winfo_toplevel().unbind("<Key>")
             m = ctl.marathon; ancien = design.lire_stats()["marathon"].get("meilleur_points", 0)
             cf = ctl.config
-            record = design.enregistrer_marathon(m["mots"], m["score"], self.mot, {"essais": cf["nb_essais"], "lmin": cf["nb_lettres_min"], "lmax": cf["nb_lettres_max"], "difficile": bool(ctl.difficile)})
+            record = design.enregistrer_marathon(m["mots"], m["score"], self.mot, {"essais": cf["nb_essais"], "lmin": cf["nb_lettres_min"], "lmax": cf["nb_lettres_max"], "difficile": bool(ctl.difficile)}, {"t": m["temps"], "w": m.get("detail", [])})
             note = "Nouveau record !" if record and m["score"] else f"Record : {nombre(max(ancien, m['score']))} pts"
             partage = f"SMOUT · Marathon · {m['mots']} mot{'s' if m['mots'] > 1 else ''} · {nombre(m['score'])} pts" + (" · difficile" if ctl.difficile else "") + f"\n{design.URL_WEB}"
             self.overlay_fin.afficher(False, self.mot, self.historique_complet, "Marathon terminé",
                                       [("Mots trouvés", str(m["mots"]), None), ("Score total", nombre(m["score"]), P["mal"]), ("Temps", mmss(m["temps"]), None)],
-                                      partage=partage, note=note)
+                                      partage=partage, note=note, temps=detail["tl"])
             return
         self.winfo_toplevel().unbind("<Key>")
         if mode == "mdj":
@@ -314,7 +315,7 @@ class PageJeu(tk.Frame):
             design.enregistrer_resultat_mdj(victoire)
             import amis; amis.publier_joue()  # 10.0 : pas de rappel du mot du jour s'il est déjà joué
         essais_txt = f"{essais_n} / {self.nb_essais_partie}" if victoire else f"– / {self.nb_essais_partie}"
-        design.enregistrer_partie({"libre": "solo", "mdj": "mdj"}[mode], victoire, essais_n, score, self.mot, "", ecoule)
+        design.enregistrer_partie({"libre": "solo", "mdj": "mdj"}[mode], victoire, essais_n, score, self.mot, "", ecoule, detail)
         partage = None
         if mode == "mdj":
             t = f"Mot du jour {datetime.date.today().strftime('%d/%m')}"
@@ -322,12 +323,12 @@ class PageJeu(tk.Frame):
             partage = design.texte_partage(t, etats, essais_txt.replace(" ", ""), None, design.URL_WEB)
             # 10.0 : grille du jour gardée pour la page « déjà joué » (lettres masquées tant qu'on ne demande pas à les voir)
             design.maj_config(mdj_resultat={"d": datetime.date.today().isoformat(), "v": bool(victoire), "e": essais_n, "max": self.nb_essais_partie, "t": int(ecoule), "partage": partage,
-                                            "lignes": [["".join(l for l, _ in li), "".join({"bien": "b", "mal": "m"}.get(e, "a") for _, e in li)] for li in self.historique_complet]})
+                                            "lignes": detail["l"], "tl": detail["tl"]})
         titre = ("Bravo, mot du jour trouvé !" if mode == "mdj" else "Bravo, mot trouvé !") if victoire else "Perdu…"
         self.overlay_fin.afficher(victoire, self.mot, self.historique_complet, titre,
                                   [("Temps", mmss(ecoule), None), ("Essais", essais_txt, None)] if mode == "mdj" else
                                   [("Temps", mmss(ecoule), None), ("Score", nombre(score), P["mal"]), ("Essais", essais_txt, None)],
-                                  rejouer=mode != "mdj", partage=partage)
+                                  rejouer=mode != "mdj", partage=partage, temps=detail["tl"])
 
     def maj_clavier(self):
         for char, etat in self.statut_lettres.items(): self.clavier.set_couleur(char, P[etat] if etat else None)
@@ -438,7 +439,8 @@ class PageStats(tk.Frame):
             else: res = f"{h['e']} essai" + ("s" if h["e"] > 1 else "") if h["v"] else "perdu"
             coul = P["texte"] if h["v"] else P["texte2"]
             for col, (txt, role) in enumerate(((f"{h['d'][8:10]}/{h['d'][5:7]}", "chiffres"), (g, "texte"), (h["m"], "chiffres"), (res, "texte"), (f"{nombre(h['s'])} pts", "chiffres"))):
-                etiquette(tab, txt, role, 13, coul).grid(row=r, column=col, sticky="e" if col == 4 else "w", padx=(0, 18), pady=1)
+                e = etiquette(tab, txt, role, 13, coul); e.grid(row=r, column=col, sticky="e" if col == 4 else "w", padx=(0, 18), pady=1)
+                e.config(cursor="hand2"); e.bind("<Button-1>", lambda ev, h=h: resume_partie(self, h))  # 10.9 : résumé de la partie
 
 
 class PageParametres(tk.Frame):
@@ -533,10 +535,7 @@ def mdj_deja_joue(page, ctl):
         etat = {"montre": False}
         def dessiner():
             for w in grille.winfo_children(): w.destroy()
-            for mot, e in r["lignes"]:
-                ligne = tk.Frame(grille, bg=i["bg"]); ligne.pack(pady=2)
-                for k, c in enumerate(e):
-                    t = Tuile(ligne, 32); t.config(text=(mot[k] if etat["montre"] and k < len(mot) else ""), bg=P[{"b": "bien", "m": "mal"}.get(c, "absent")]); t.pack(side="left", padx=2)
+            grille_temps(grille, r["lignes"], r.get("tl"), 32, etat["montre"], mini=False).pack()  # 10.9 : temps de chaque essai à droite
         def basculer():
             etat["montre"] = not etat["montre"]; dessiner()
             voir.texte = "Masquer les lettres" if etat["montre"] else "Afficher les lettres"; voir._dessiner()
@@ -556,3 +555,77 @@ def mdj_deja_joue(page, ctl):
         if compte_l.winfo_exists(): compte_l.config(text=temps_avant_demain()); compte_l.after(20000, tic)
     compte_l.after(20000, tic)
     classements.PanneauClassement(corps, "mdj", largeur=560, on_fiche=lambda u: classements.fiche_joueur(ctl.controller if hasattr(ctl, "controller") else ctl, u)).pack(pady=(20, 0))
+
+
+# 10.9 : grille d'une partie avec le temps de chaque essai à droite (comme grilleTemps du site)
+def code_lignes(historique):
+    """[[(lettre, etat)]] -> [[mot, "bmaa…"]] (b bien placée, m mal placée, a absente)."""
+    return [["".join(l for l, _ in li), "".join({"bien": "b", "mal": "m"}.get(e, "a") for _, e in li)] for li in historique]
+
+
+def temps_par_essai(tc):
+    """Secondes écoulées à chaque essai -> secondes passées sur chaque essai (None si inconnu)."""
+    return [None if c is None or (i and tc[i - 1] is None) else max(0, c - (tc[i - 1] if i else 0)) for i, c in enumerate(tc)]
+
+
+def grille_temps(parent, lignes, tl, taille=24, lettres=True, mini=True):
+    bg = design.fond_parent(parent); f = tk.Frame(parent, bg=bg)
+    avec = isinstance(tl, list) and any(isinstance(x, (int, float)) for x in tl); lt = max(38, round(taille * 1.5))
+    for k, (mot, cod) in enumerate(lignes):
+        l = tk.Frame(f, bg=bg); l.pack(pady=2)
+        if avec: tk.Frame(l, bg=bg, width=lt, height=1).pack(side="left", padx=(0, 8))
+        for i, c in enumerate(cod):
+            t = Tuile(l, taille, mini=mini); t.config(text=(mot[i] if lettres and i < len(mot) else ""), bg=P[{"b": "bien", "m": "mal"}.get(c, "absent")]); t.pack(side="left", padx=2)
+            if c not in "bm": design.arrondi(t, 1, 1, taille - 1, taille - 1, t.rayon, fill="", outline=P["bordure"], width=1.5)  # cases grises visibles sur le panneau
+        if avec:
+            v = tl[k] if k < len(tl) else None
+            z = tk.Frame(l, bg=bg, width=lt, height=taille); z.pack(side="left", padx=(8, 0)); z.pack_propagate(False)
+            etiquette(z, mmss(v) if isinstance(v, (int, float)) else "", "chiffres", max(12, min(15, round(taille * 0.45))), P["texte2"]).pack(side="left")
+    return f
+
+
+NOMS_GENRES = {"solo": "Solo", "mdj": "Mot du jour", "defi": "Défi", "marathon": "Marathon"}
+JOURS_FR = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+
+
+def date_longue(d):
+    j = datetime.date.fromisoformat(d); return f"{JOURS_FR[j.weekday()]} {j.day} {MOIS_FR[j.month - 1]}"
+
+
+def resume_partie(page, x):
+    """10.9 : résumé d'une partie des « Dernières parties » (comme resumePartie du site) : mots tentés, temps, essais, score ; chaque mot d'un marathon."""
+    o = Superposition(page.winfo_toplevel(), largeur=500); i = o.interieur
+    col = tk.Frame(i, bg=i["bg"]); col.pack()
+    etiquette(col, design.espacer(f"{NOMS_GENRES.get(x['g'], x['g'])} · {date_longue(x['d'])}"), "texte", 12, P["texte2"], True).pack()
+    taille = lambda n: max(16, min(30, (440 - 2 * 46) // max(1, n) - 4))
+    def stats(liste):
+        st = tk.Frame(col, bg=i["bg"]); st.pack(pady=(14, 0))
+        for lib, val, coul in liste: Stat(st, lib, val, coul, taille=24).pack(side="left", padx=14)
+    if x["g"] == "marathon":
+        etiquette(col, f"{x['e']} mot{'s' if x['e'] > 1 else ''} trouvé{'s' if x['e'] > 1 else ''}", "titre", 26).pack(pady=(10, 0))
+        stats([("Score", nombre(x["s"]), P["mal_t"])] + ([("Temps", mmss(x["t"]), None)] if isinstance(x.get("t"), (int, float)) else []))
+        w = x.get("w") or []
+        if w:
+            zone = design.Defilant(col, largeur=440, hauteur=min(380, sum(40 + 26 * len(m.get("l") or []) for m in w))); zone.pack(pady=(14, 0))
+            for n, m in enumerate(w):
+                b = tk.Frame(zone.interieur, bg=i["bg"], width=440); b.pack(fill="x", pady=(0, 12))
+                t = tk.Frame(b, bg=i["bg"]); t.pack()
+                etiquette(t, f"{n + 1}. {m['m']}", "chiffres", 15, None, True).pack(side="left")
+                inf = [f"{m['e']} essai{'s' if m['e'] > 1 else ''}" if m.get("v") else "raté"] + ([mmss(m["t"])] if isinstance(m.get("t"), (int, float)) else []) + ([f"{nombre(m['s'])} pts"] if m.get("v") else [])
+                etiquette(t, "  " + " · ".join(inf), "texte", 14, P["texte2"]).pack(side="left")
+                grille_temps(b, m.get("l") or [], m.get("tl"), min(22, taille(len(m["m"])))).pack(pady=(6, 0))
+        else:
+            etiquette(col, f"Dernier mot : {x['m']}", "texte", 14, P["texte2"]).pack(pady=(14, 0))
+            etiquette(col, "Détail non enregistré (partie jouée avant la 10.9)", "texte", 14, P["texte2"]).pack(pady=(6, 0))
+    else:
+        tl = tk.Frame(col, bg=i["bg"]); tl.pack(pady=(12, 0))
+        for ch in x["m"]:
+            t = Tuile(tl, taille(len(x["m"])), mini=True); t.config(text=ch, bg=P["bien"] if x["v"] else P["tuile"], fg=P["sur_bien"] if x["v"] else P["texte"]); t.pack(side="left", padx=2)
+        etiquette(col, f"Trouvé en {x['e']} essai{'s' if x['e'] > 1 else ''} ✓" if x["v"] else "Perdu", "titre", 26).pack(pady=(10, 0))
+        if x.get("l"): grille_temps(col, x["l"], x.get("tl"), taille(len(x["m"]))).pack(pady=(14, 0))
+        else: etiquette(col, "Mots tentés non enregistrés (partie jouée avant la 10.9)", "texte", 14, P["texte2"]).pack(pady=(14, 0))
+        stats(([("Temps", mmss(x["t"]), None)] if isinstance(x.get("t"), (int, float)) else []) + [("Essais", str(x["e"]) if x["v"] else "–", None)]
+              + ([] if x["g"] == "mdj" else [("Score", nombre(x["s"]), P["mal_t"])]))
+    Bouton(col, "Fermer", o.destroy, largeur=140, hauteur=44, variante="discret").pack(pady=(18, 0))
+    o.montrer(); return o

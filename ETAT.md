@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 06/12/2026**
 
 ## En ligne
-- Version : **10.8** (release `SMOUT.10.8.exe`, 06/12/2026 ; site à jour). Pseudo obligatoire et unique à la création du compte (et demandé aux comptes « Anonyme ») ; classement de la semaine : 5 lignes visibles (calcul plus robuste). 10.7/10.6 : grille du jour des amis. 10.5 : bloc « Podium », flamme expirée. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte, Nettoyer les branches. À tester par Victor : classement sur téléphone (5 lignes), création de compte, grille d'un ami, notifications.
+- Version : **10.8** (release `SMOUT.10.8.exe`, 06/12/2026 ; site à jour) ; **10.9 en préparation** (résumé des dernières parties, temps par essai, liste lisible sur téléphone). Pseudo obligatoire et unique à la création du compte (et demandé aux comptes « Anonyme ») ; classement de la semaine : 5 lignes visibles (calcul plus robuste). 10.7/10.6 : grille du jour des amis. 10.5 : bloc « Podium », flamme expirée. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte, Nettoyer les branches. À tester par Victor : classement sur téléphone (5 lignes), création de compte, grille d'un ami, notifications.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor

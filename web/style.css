@@ -248,7 +248,22 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 /* statistiques : historique des parties */
 .historique { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 3px 18px; font-size: 14px; }
 .historique .r { display: contents; }
-@media (max-width: 560px) { .historique { grid-template-columns: auto auto auto; } .historique .r span:nth-child(3), .historique .r span:nth-child(4) { display: none; } }
+.historique .r > span { cursor: pointer; } .historique .r:hover > span { text-decoration: underline; text-decoration-color: var(--bordure); }
+.historique .ct { display: none; }
+/* 10.9 : téléphone : une ligne abrégée (MDJ, Mara., « 3 ess. », points sans « pts ») au lieu de cacher le mot et le résultat */
+@media (max-width: 560px) { .historique { gap: 4px 10px; font-size: 13px; } .historique .lg { display: none; } .historique .ct { display: inline; } }
+/* 10.9 : grille avec le temps de chaque essai à droite, résumé d'une partie */
+.grille-temps { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.grille-temps .gt-l { display: flex; align-items: center; gap: 8px; }
+.grille-temps .ligne { gap: 4px; }
+.grille-temps .gt-t { color: var(--texte2); text-align: left; flex: none; }
+.grille-temps .gt-s { flex: none; }
+.voile-resume { background: rgba(5, 8, 20, .6); }
+.resume-partie { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.resume-partie .rp-ancien { font-size: 14px; }
+.rp-mots { display: flex; flex-direction: column; gap: 14px; max-height: 52vh; overflow-y: auto; width: 100%; padding: 2px 0; }
+.rp-mot { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.rp-tete { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; justify-content: center; font-size: 15px; }
 
 /* ---------- écran Multijoueur (8.1) */
 .puce-pseudo { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px 0 6px; border-radius: 21px; border: 0; background: var(--panneau); color: var(--texte); font-weight: 600; font-size: 15px; cursor: pointer; }
@@ -599,7 +614,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .bloc-grille-ami .caps { color: var(--texte2); }
 .grille-ami { gap: 4px; }
 .grille-ami .ligne { gap: 4px; }
-.grille-ami .tuile.absent { box-shadow: inset 0 0 0 1.5px var(--bordure); }  /* cases grises visibles même quand elles ont la couleur du fond */
+.grille-ami .tuile.absent, .grille-temps .tuile.absent { box-shadow: inset 0 0 0 1.5px var(--bordure); }  /* cases grises visibles même quand elles ont la couleur du fond */
 .mdj-fini .stats { gap: 36px; }
 .mdj-fini .prochain { font-size: 14px; } .mdj-fini .prochain b { color: var(--texte); }
 .mdj-fini .msg-copie { color: var(--succes); font-size: 14px; min-height: 0; }
