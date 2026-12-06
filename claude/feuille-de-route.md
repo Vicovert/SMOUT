@@ -2,6 +2,10 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.8
+- Pseudo choisi à la création du compte (demandé par Victor : 25 « Anonyme ») : « Créer le compte » sans pseudo fait apparaître le champ « Pseudo (visible dans les classements) », en premier (pseudo, e-mail, mot de passe) ; le pseudo est réservé (unique, `pseudos/`) avant la création. Comptes existants sans pseudo : fenêtre « Choisis ton pseudo » à l'accueil jusqu'à ce qu'un pseudo libre soit enregistré. Site (`ouvrirCompte`, `exigerPseudo`) et PC (`ouvrir_compte`, `exiger_pseudo`).
+- Classement de la semaine (téléphone, Victor voyait 7 lignes) : hauteur des 5 lignes mesurée sur les lignes réelles et recalculée quand la taille change ou que les polices arrivent (non reproduit en test).
+
 ## 10.7
 - Grille du jour des amis (retour de Victor : 2 amis qui avaient fini se voyaient demander de jouer) : « fini » = `last_mdj` du jour (toujours synchronisé) au lieu de la grille gardée sur l'appareil (`mdj_resultat`, effacée quand le compte est synchronisé depuis une ancienne version). Sans grille locale, on envoie quand même le résultat (`l` vide : « Grille non enregistrée (jouée sur une ancienne version) ») ; ami qui a joué sans avoir encore envoyé sa grille : « Sa grille apparaîtra à sa prochaine connexion ». La synchro du compte garde la grille du jour si le compte n'en a pas (site et PC). « Inspecter un compte » affiche la date de la grille gardée.
 

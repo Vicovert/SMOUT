@@ -2,10 +2,10 @@
 
 _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travail »). Historique détaillé des versions : `claude/feuille-de-route.md`._
 
-**Dernière mise à jour : 05/12/2026**
+**Dernière mise à jour : 06/12/2026**
 
 ## En ligne
-- Version : **10.7** (release `SMOUT.10.7.exe`, 05/12/2026 ; site à jour). Grille du jour des amis fiabilisée (« fini » d'après le jour joué, résultat envoyé même sans grille locale). 10.6 : grille du jour des amis dans leur fiche. 10.5 : bloc « Podium », flamme expirée. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte, Nettoyer les branches. À tester par Victor : grille d'un ami, notifications sur téléphone et Windows, une vraie partie Coopératif et Élimination.
+- Version : **10.8** (release `SMOUT.10.8.exe`, 06/12/2026 ; site à jour). Pseudo obligatoire et unique à la création du compte (et demandé aux comptes « Anonyme ») ; classement de la semaine : 5 lignes visibles (calcul plus robuste). 10.7/10.6 : grille du jour des amis. 10.5 : bloc « Podium », flamme expirée. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte, Nettoyer les branches. À tester par Victor : classement sur téléphone (5 lignes), création de compte, grille d'un ami, notifications.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
