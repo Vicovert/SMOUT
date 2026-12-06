@@ -619,21 +619,21 @@ class MenuPrincipal(tk.Tk):
         o = Superposition(self.container, largeur=480); i = o.interieur
         etiquette(i, "Mon compte", "titre", 28).pack(anchor="w")
         etiquette(i, "Le même compte sur ton PC, ton téléphone et le site : tu retrouves partout ton avancement.", "texte", 14, P["texte2"], wraplength=420, justify="left").pack(anchor="w", pady=(4, 14))
-        etiquette(i, "E-mail", "texte", 14, P["texte2"], True).pack(anchor="w")
+        lbl_mail = etiquette(i, "E-mail", "texte", 14, P["texte2"], True); lbl_mail.pack(anchor="w")
         ch_mail = Champ(i, largeur=420, hauteur=48, taille=16); ch_mail.pack(anchor="w", pady=(2, 10))
         etiquette(i, "Mot de passe (6 caractères minimum)", "texte", 14, P["texte2"], True).pack(anchor="w")
         ch_mdp = Champ(i, largeur=420, hauteur=48, taille=16, masque=True); ch_mdp.pack(anchor="w", pady=(2, 6))
         # 10.8 : pseudo choisi à la création du compte (unique) ; demandé seulement si le joueur n'en a pas encore
         bloc_ps = tk.Frame(i, bg=i["bg"])
-        etiquette(bloc_ps, "Pseudo (visible dans les classements)", "texte", 14, P["texte2"], True).pack(anchor="w", pady=(4, 0))
-        ch_ps = Champ(bloc_ps, largeur=420, hauteur=48, taille=16, mono=True); ch_ps.pack(anchor="w", pady=(2, 6))
+        etiquette(bloc_ps, "Pseudo (visible dans les classements)", "texte", 14, P["texte2"], True).pack(anchor="w")
+        ch_ps = Champ(bloc_ps, largeur=420, hauteur=48, taille=16, mono=True); ch_ps.pack(anchor="w", pady=(2, 10))
         def filtrer_ps(*a):
             v = design.nettoyer_pseudo(ch_ps.get())
             if v != ch_ps.get(): ch_ps.set(v)
         ch_ps.var.trace_add("write", filtrer_ps)
         msg = etiquette(i, "", "texte", 14, P["danger"], True, wraplength=420, justify="left"); msg.pack(anchor="w", pady=(4, 0))
         def montrer_ps(v=None):
-            if not bloc_ps.winfo_ismapped(): bloc_ps.pack(anchor="w", before=msg)
+            if not bloc_ps.winfo_ismapped(): bloc_ps.pack(anchor="w", before=lbl_mail)  # ordre : pseudo, e-mail, mot de passe
             if v is not None: ch_ps.set(design.nettoyer_pseudo(v))
             ch_ps.focus()
         oubli = etiquette(i, "Mot de passe oublié ?", "texte", 14, P["texte2"], cursor="hand2"); oubli.pack(anchor="w", pady=(6, 0))

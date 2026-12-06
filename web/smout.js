@@ -840,7 +840,7 @@ function ouvrirCompte(apres) {
   const lab = t => h("div.t2.gras", { style: { fontSize: "14px", margin: "10px 0 2px" } }, t);
   const o = superposition(h("div.col", {}, h("div.titre", { style: { fontSize: "28px" } }, "Mon compte"),
     h("div.t2", { style: { margin: "4px 0 6px" } }, "Le même compte sur ton PC, ton téléphone et le site : tu retrouves partout ton avancement."),
-    lab("E-mail"), mail, lab("Mot de passe (6 caractères minimum)"), mdp, blocPseudo, msg,
+    blocPseudo, lab("E-mail"), mail, lab("Mot de passe (6 caractères minimum)"), mdp, msg,
     h("button.lien", { style: { alignSelf: "flex-start", marginTop: "6px" }, onclick: oublie }, "Mot de passe oublié ?"),
     h("div.ligne", { style: { justifyContent: "flex-end", gap: "8px", marginTop: "18px", flexWrap: "wrap" } },
       bouton("Annuler", () => o.cacher(), { variante: "discret", largeur: 110 }),
