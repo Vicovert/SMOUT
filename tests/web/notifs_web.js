@@ -45,6 +45,11 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("test de notification : trop rapproché → message clair", /Attends/.test((await tester(429, { erreur: "trop_vite" })).erreur || ""));
   ok("test de notification : sans abonnement côté serveur → message clair", /n'a aucun abonnement/.test((await tester(409, { erreur: "aucun_abonnement" })).erreur || ""));
   ok("« Mettre à jour » ne supprime plus le service worker", await ev(A, () => !/unregister\(\)/.test(MiseAJour.charger.toString())));
+  // 10.12 : icône de la barre d'état Android : silhouette (fond transparent), sinon elle s'affiche en carré blanc
+  ok("icône de notification : badge monochrome transparent référencé par le service worker", await ev(A, async () => { const sw = await (await fetch("sw.js")).text(); if (!/badge: "icones\/badge-96\.png"/.test(sw)) return false;
+    const im = new Image(); im.src = "icones/badge-96.png"; await im.decode(); const c = document.createElement("canvas"); c.width = c.height = 96; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, 96, 96).data; let transp = 0, plein = 0, couleur = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] === 0) transp++; else if (d[i + 3] > 200) plein++; if (d[i + 3] > 0 && (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250)) couleur++; }
+    return transp > 1000 && plein > 3000 && couleur === 0; }));
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`);
   await b.close();

@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.12
+- Icône de la notification dans la barre d'état Android : carré blanc (retour de Victor, Pixel 9a) car Android veut une silhouette à fond transparent, et on envoyait l'icône opaque. Nouveau `web/icones/badge-96.png` (tuile blanche, « S » évidé, fond transparent) utilisé comme `badge` par le service worker ; la grande icône de la notification reste l'icône en couleur. Test ajouté dans `notifs_web.js`. L'ancien service worker est remplacé à la mise à jour du site.
+
 ## 10.11
 - Toucher ou double-toucher une ligne du classement (ou des dernières parties) sélectionnait le texte, comme pour le copier (retour de Victor) : `user-select: none` sur `.classement` et `.historique` (+ pas de menu de pression longue iOS ni de halo au toucher). Test ajouté dans `classements_web.js` (échoue sans le correctif). Site seulement : sur PC, les étiquettes Tk ne se sélectionnent pas.
 - Même protection pour la liste d'amis (profil et invitations), les joueurs du salon, les salons publics et la fiche d'un joueur.

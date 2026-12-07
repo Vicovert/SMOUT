@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 06/12/2026**
 
 ## En ligne
-- Version : **10.11** (release `SMOUT.10.11.exe`, 07/12/2026 ; site et serveur de notifications à jour). Plus de sélection de texte au toucher des listes ; Réglages > Notifications : bouton « Tester » (notification envoyée 20 s plus tard par le serveur). 10.10 : notifications réparées (réabonnement automatique), confirmation d'« Abandonner », classement marathon Score/Mots/Temps. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte (avec les notifications), Nettoyer les branches. À tester par Victor (Pixel 9a, appli installée) : bouton « Tester » puis fermer l'appli ; rappel du mot du jour à 8 h.
+- Version : **10.11** (**10.12 en préparation** : icône de notification en silhouette) (release `SMOUT.10.11.exe`, 07/12/2026 ; site et serveur de notifications à jour). Plus de sélection de texte au toucher des listes ; Réglages > Notifications : bouton « Tester » (notification envoyée 20 s plus tard par le serveur). 10.10 : notifications réparées (réabonnement automatique), confirmation d'« Abandonner », classement marathon Score/Mots/Temps. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte (avec les notifications), Nettoyer les branches. À tester par Victor (Pixel 9a, appli installée) : bouton « Tester » puis fermer l'appli ; rappel du mot du jour à 8 h.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
