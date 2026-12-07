@@ -37,7 +37,7 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   ok("Rejouer ferme l'écran de fin", !(await p.evaluate(() => document.querySelector(".voile:not(.cache)") && document.body.innerText.includes("Bravo"))));
   const lg = await p.evaluate(() => +document.querySelector(".entete, .barre-haut, body").innerText.match(/(\d+) lettres/)[1]);
   const essais = await p.evaluate(() => configSolo().nb_essais);
-  await p.evaluate(() => [...document.querySelectorAll("button.lien")].find(x => x.textContent === "Abandonner").click()); await sleep(300);
+  await p.evaluate(() => [...document.querySelectorAll("button.lien")].find(x => x.textContent === "Abandonner").click() || document.querySelector(".voile:not(.cache) .dlg-oui").click()); await sleep(300);
   const mot2 = await p.evaluate(() => [...document.querySelectorAll(".voile .tuile, .voile .t")].map(x => x.textContent).join("").slice(0, 20));
   ok("abandon → Perdu et mot révélé", (await texte(p)).includes("Perdu"), mot2);
   await p.evaluate(() => solo(false)); await sleep(300);
@@ -81,7 +81,7 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   // défaite au mot du jour : série remise à 0
   await p.evaluate(h => majConfig({ mdj_serie: 3, mdj_dernier_gagne: h, last_mdj: "" }), hierStr);
   await p.evaluate(() => solo(true)); await sleep(300);
-  await p.evaluate(() => [...document.querySelectorAll("button.lien")].find(x => x.textContent === "Abandonner").click()); await sleep(200);
+  await p.evaluate(() => [...document.querySelectorAll("button.lien")].find(x => x.textContent === "Abandonner").click() || document.querySelector(".voile:not(.cache) .dlg-oui").click()); await sleep(200);
   ok("abandon au mot du jour → série 0", (await p.evaluate(() => serieMotDuJour())).join() === "0,true");
   // quitter en cours de mot du jour : la journée ne compte pas (le mot n'a pas été vu) et on reprend avec ses essais
   await p.evaluate(h => majConfig({ mdj_serie: 3, mdj_dernier_gagne: h, last_mdj: "", mdj_en_cours: null }), hierStr);
@@ -93,7 +93,7 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   ok("quitter le mot du jour en cours ne le compte pas comme joué", apres[1] === false, JSON.stringify(apres));
   await p.evaluate(() => solo(true)); await sleep(400);
   ok("le mot du jour reprend avec l'essai déjà fait (essai 2, ligne 1 remplie, lettres sur le clavier)", await p.evaluate(f => true) && await p.evaluate(f => { const g = document.querySelector(".grille"); return g.cases[0].map(t => t.textContent).join("") === f.toUpperCase() && /2/.test(document.querySelector(".stats").textContent) && g.cases[0].every(t => /bien|mal|absent/.test(t.className)); }, essaiMdj), essaiMdj);
-  await p.evaluate(() => [...document.querySelectorAll("button.lien")].find(x => x.textContent === "Abandonner").click()); await sleep(200);
+  await p.evaluate(() => [...document.querySelectorAll("button.lien")].find(x => x.textContent === "Abandonner").click() || document.querySelector(".voile:not(.cache) .dlg-oui").click()); await sleep(200);
   ok("abandon : le mot est vu, la journée compte", (await p.evaluate(() => serieMotDuJour()))[1] === true && !(await p.evaluate(() => lireConfig().mdj_en_cours)));
   // thèmes
   const noms = await p.evaluate(() => Object.keys(THEMES));

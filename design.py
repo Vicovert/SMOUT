@@ -11,7 +11,7 @@ def _appel_tk_sur(self, *args):
     return _appel_tk(self, *args)
 tk.CallWrapper.__call__ = _appel_tk_sur
 
-VERSION_APP = "10.9"
+VERSION_APP = "10.10"
 URL_WEB = "https://vicovert.github.io/SMOUT/"
 
 def mot_graine(liste_triee, graine, index=0):
@@ -1494,7 +1494,7 @@ def enregistrer_marathon(nb_mots, score, dernier_mot="", reglages=None, plus=Non
     m["parties"] += 1; m["mots"] += nb_mots
     if nb_mots > m["record"] or (nb_mots == m["record"] and score > m["record_score"]): m["record"], m["record_score"] = nb_mots, int(score)
     nouveau = int(score) > m.get("meilleur_points", 0)  # 9.7 : le record du marathon est en points (nouveau calcul, repart de zéro)
-    if nouveau: m["meilleur_points"] = int(score); m["meilleur_detail"] = dict({"mots": nb_mots}, **(reglages or {}))  # 9.10 : mots et réglages de cette partie
+    if nouveau: m["meilleur_points"] = int(score); m["meilleur_detail"] = dict({"mots": nb_mots}, **(reglages or {}), **({"temps": int(plus["t"])} if isinstance((plus or {}).get("t"), (int, float)) else {}))  # 10.10 : temps de la partie  # 9.10 : mots et réglages de cette partie
     st["historique"] = ([dict({"d": datetime.date.today().isoformat(), "g": "marathon", "m": dernier_mot, "v": nb_mots > 0, "e": nb_mots, "s": int(score), "x": ""}, **(plus or {}))] + st["historique"])[:30]
     maj_config(stats=st); return nouveau
 

@@ -54,6 +54,8 @@ def charger_mots():
     return _MOTS
 
 TITRES = {"libre": "Solo", "mdj": "Mot du jour", "marathon": "Marathon"}
+TEXTE_ABANDON = {"libre": "Le mot sera dévoilé et la partie comptée comme perdue.", "mdj": "Le mot du jour sera dévoilé et compté comme perdu : tu ne pourras plus le rejouer aujourd'hui.",
+                 "marathon": "Le marathon s'arrête ici et le mot sera dévoilé."}
 
 
 class EcranFin(tk.Frame):
@@ -180,7 +182,7 @@ class PageJeu(tk.Frame):
         self.label_message = etiquette(self, "", "texte", 15, P["danger"], True); self.label_message.pack(pady=(8, 4))
         self.clavier = Clavier(self, self.ajouter_lettre, self.effacer, self.valider, hauteur=self.hauteur_touche(), zoom=lire_zoom()); self.clavier.pack(pady=(0, 16))
         lien = etiquette(self, "Abandonner", "texte", 14, P["texte2"], cursor="hand2"); lien.pack()
-        lien.bind("<Button-1>", lambda e: self.gestion_fin("PERDU") if not self.fini_local else None)
+        lien.bind("<Button-1>", lambda e: self.abandonner())
         self.overlay_fin = EcranFin(self, ctl.nouvelle_partie, ctl.retour_accueil)
         self.aide = fenetre_aide(self)
         self.timer_gen = getattr(self, "timer_gen", 0) + 1
@@ -333,8 +335,16 @@ class PageJeu(tk.Frame):
     def maj_clavier(self):
         for char, etat in self.statut_lettres.items(): self.clavier.set_couleur(char, P[etat] if etat else None)
 
+    def abandonner(self):
+        """10.10 : « Abandonner » demande confirmation (comme le site)."""
+        if self.fini_local or getattr(self, "confirmation", False): return
+        self.confirmation = True
+        ok = design.confirmer(self, "Abandonner ?", TEXTE_ABANDON[self.controller.mode], "Abandonner", "Continuer")
+        self.confirmation = False
+        if ok and not self.fini_local and self.winfo_exists(): self.gestion_fin("PERDU")
+
     def clavier_physique(self, e):
-        if not self.winfo_viewable() or self.fini_local: return
+        if not self.winfo_viewable() or self.fini_local or getattr(self, "confirmation", False): return
         c = e.char.upper()
         if c and c in ALPHABET: self.ajouter_lettre(c)
         elif e.keysym == "BackSpace": self.effacer()

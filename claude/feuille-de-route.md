@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.10
+- Notifications jamais reçues et interrupteur désactivé au retour (retour de Victor) : « Mettre à jour » (version obsolète) désinscrivait le service worker, ce qui supprime aussi l'abonnement aux notifications ; le serveur effaçait ensuite l'abonnement (réponse 404/410). Diagnostic : compte de Victor avec 0 abonnement alors qu'un rappel venait d'être tenté. Correctifs : plus de désinscription (mise à jour du service worker à la place) ; au lancement, un appareil autorisé dont l'abonnement est perdu ou effacé se réabonne seul (`Notifs.reparer`, choix `notifs_voulues` gardé sur l'appareil ; au premier geste si le navigateur l'exige) ; le serveur garde la réponse du dernier envoi (`serveur/diag/<uid>`), affichée par « Inspecter un compte » avec les abonnements, préférences et rappels. Test `tests/web/notifs_web.js` (groupe parcours).
+- « Abandonner » demande confirmation (« Abandonner ? » · Continuer / Abandonner), clavier bloqué pendant la question ; texte propre au mot du jour et au marathon. Site et PC.
+- Classement marathon : colonnes Score, Mots, Temps (demandé par Victor) ; temps de la meilleure partie envoyé avec le record (`classements/marathon/<uid>/temps`, règle 0–86 400 s). Record d'avant la 10.10 : temps repris de l'historique si la partie y est (10.9+), sinon « – » jusqu'au prochain record. PC : réglages « difficile » abrégés en « diff. » pour laisser la place.
+
 ## 10.9
 - « Dernières parties » sur téléphone (le mot et le résultat étaient cachés) : version B validée par Victor, une ligne abrégée (MDJ, Mara., « 3 ess. », points sans « pts »).
 - Résumé d'une partie : une ligne des « Dernières parties » ouvre une fenêtre avec le mot, le résultat, la grille avec les lettres, le temps de chaque essai, le temps, les essais et le score ; pour un marathon : chaque mot avec ses essais, son temps, ses points et sa grille. Parties d'avant la 10.9 : « non enregistré ». Nouveaux champs de l'historique : `l` (mots tentés `[mot, "bmaa"]`), `tl` (secondes par essai), `t` (temps), `w` (mots d'un marathon). Site (`resumePartie`, `grilleTemps`) et PC (`resume_partie`, `grille_temps`).

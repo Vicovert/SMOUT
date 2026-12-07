@@ -113,7 +113,9 @@ async function notifier(env, uid, message, push) {
       const r = await pousser(env, abo, message);
       if (r.status === 404 || r.status === 410) await base(env, "DELETE", `push/${uid}/abos/${id}`);  // abonnement expiré
       else if (r.ok) n++;
-    } catch (e) {}
+      // 10.10 : réponse du service de notifications gardée pour le diagnostic (outil « Inspecter un compte »)
+      await base(env, "PUT", `serveur/diag/${uid}/${id}`, { statut: r.status, service: new URL(abo.e).host, type: message.type, t: Date.now(), detail: r.ok ? "" : (await r.text()).slice(0, 200) });
+    } catch (e) { try { await base(env, "PUT", `serveur/diag/${uid}/${id}`, { statut: 0, type: message.type, t: Date.now(), detail: String(e).slice(0, 200) }); } catch (x) {} }
   }
   return n;
 }
