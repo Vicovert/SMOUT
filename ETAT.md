@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 06/12/2026**
 
 ## En ligne
-- Version : **10.10** (release `SMOUT.10.10.exe`, 07/12/2026 ; site, règles Firebase et serveur de notifications à jour). Notifications réparées (« Mettre à jour » supprimait l'abonnement ; réabonnement automatique au lancement ; diagnostic du dernier envoi dans « Inspecter un compte ») ; confirmation d'« Abandonner » ; classement marathon Score, Mots, Temps. 10.9 : résumé des dernières parties, temps par essai. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte (avec les notifications), Nettoyer les branches. À tester par Victor (Pixel 9a, appli installée) : notifications (rappel du mot du jour), confirmation d'Abandonner, classement marathon.
+- Version : **10.10** (**10.11 en préparation** : plus de sélection de texte au toucher d'une ligne du classement) (release `SMOUT.10.10.exe`, 07/12/2026 ; site, règles Firebase et serveur de notifications à jour). Notifications réparées (« Mettre à jour » supprimait l'abonnement ; réabonnement automatique au lancement ; diagnostic du dernier envoi dans « Inspecter un compte ») ; confirmation d'« Abandonner » ; classement marathon Score, Mots, Temps. 10.9 : résumé des dernières parties, temps par essai. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte (avec les notifications), Nettoyer les branches. À tester par Victor (Pixel 9a, appli installée) : notifications (rappel du mot du jour), confirmation d'Abandonner, classement marathon.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor

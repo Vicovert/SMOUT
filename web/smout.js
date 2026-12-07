@@ -1274,6 +1274,18 @@ function reglages() {
   const appareil = h("div.rg-carte"), tPrev = h("div.rg-gt", {}, "Me prévenir pour"), prevenir = h("div.rg-carte");
   page.append(h("div.rg-gt", {}, "Cet appareil"), appareil, tPrev, prevenir);
   const griser = g => [tPrev, prevenir].forEach(x => { x.classList.toggle("grise", g); x.setAttribute("aria-disabled", String(g)); });  // notifications coupées sur l'appareil : choix inactifs
+  // 10.11 : notification de test envoyée par le serveur après un délai : on peut fermer l'appli pour voir si elle arrive « appli fermée »
+  const ligneTest = () => {
+    const d = h("div.rg-d", {}, "Une notification arrive dans quelques secondes : tu peux fermer l'appli"), b = bouton("Tester", async () => {
+      b.disabled = true; d.textContent = "Envoi de la demande…";
+      const r = await Notifs.tester();
+      if (r.erreur) { d.textContent = r.erreur; b.disabled = false; return; }
+      let reste = r.delai; d.textContent = `Notification dans ${reste} s… tu peux fermer l'appli`;
+      const tic = setInterval(() => { reste--; if (!document.body.contains(d)) return clearInterval(tic);
+        if (reste > 0) d.textContent = `Notification dans ${reste} s… tu peux fermer l'appli`; else { clearInterval(tic); d.textContent = "Envoyée. Si rien n'est arrivé : vérifie que les notifications ne sont pas bloquées pour SMOUT dans Android."; b.disabled = false; } }, 1000);
+    }, { variante: "discret", largeur: 100 });
+    return ligneReglage("cloche", "Test", b, { desc: d });
+  };
   const dessinerAppareil = async () => {
     const raison = !Notifs.possible() ? (Notifs.iosNavigateur() ? "Sur iPhone : ajoute SMOUT à l'écran d'accueil (Partager → « Sur l'écran d'accueil »)" : "Ce navigateur ne les reçoit pas")
       : Notifs.bloquees() ? "Bloquées : autorise-les pour ce site dans les réglages du navigateur" : null;
@@ -1282,7 +1294,7 @@ function reglages() {
     appareil.replaceChildren(ligneReglage("cloche", "Notifications", interrupteur(on, async v => {
       const err = v ? await Notifs.activer() : (await Notifs.desactiver(), null);
       if (err) informer(err, "Notifications"); dessinerAppareil();
-    })));
+    })), ...(on ? [ligneTest()] : []));
   };
   dessinerAppareil();
   Notifs.lirePrefs().then(p => {
@@ -2134,6 +2146,15 @@ const Notifs = {
   async envoyer(type, cible, code) {
     if (!Compte.email() || !cible) return;
     try { const t = await FB.jeton(); if (t) fetch(`${NOTIFS_URL}/notifier`, { method: "POST", headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, body: JSON.stringify({ type, cible, code: code ? String(code) : undefined }) }).catch(() => {}); } catch (e) {}
+  },
+  async tester() {  // 10.11 : { delai } (secondes avant la notification) ou { erreur }
+    try {
+      if (!(await this.abonnement())) return { erreur: "Cet appareil n'est pas abonné : coupe puis réactive l'interrupteur." };
+      await this.reparer(); const t = await FB.jeton(); if (!t) return { erreur: PAS_DE_RESEAU };
+      const r = await fetchLimite(`${NOTIFS_URL}/tester`, { method: "POST", headers: { Authorization: `Bearer ${t}` } }), j = await r.json().catch(() => ({}));
+      if (r.ok) return { delai: Number(j.delai) || 20 };
+      return { erreur: j.erreur === "trop_vite" ? "Attends quelques secondes avant de retester." : j.erreur === "aucun_abonnement" ? "Le serveur n'a aucun abonnement pour cet appareil : coupe puis réactive l'interrupteur." : "Le serveur de notifications ne répond pas." };
+    } catch (e) { return { erreur: PAS_DE_RESEAU }; }
   },
   publierJoue() {  // pas de rappel du mot du jour s'il est déjà joué aujourd'hui (sur n'importe quel appareil)
     const c = lireConfig(); if (!Compte.email() || !FB.uid || !c.last_mdj) return;

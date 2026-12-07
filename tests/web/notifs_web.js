@@ -36,6 +36,14 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("ancien joueur (autorisé, pas de choix noté) : réabonné", (await prep(undefined)) === 1);
   ok("désactivé sur l'appareil : pas de réabonnement", await ev(A, async () => { await FB.ok("DELETE", `push/${FB.uid}/abos`); majConfig({ notifs_voulues: false }); Notifs.repare = false; await Notifs.reparer(); return !(await FB.get(`push/${FB.uid}/abos`)); }));
   ok("activé, abonnement effacé par le serveur : remis", (await prep(true)) === 1);
+  // 10.11 : « Tester » : le serveur (simulé) répond avec le délai, ou refuse (trop vite / aucun abonnement)
+  const tester = (statut, corps) => ev(A, async (st, c) => { const f = window.fetch; window.fetch = (u, o) => String(u).includes("/tester") ? Promise.resolve(new Response(JSON.stringify(c), { status: st })) : f(u, o);
+    Notifs.abonnement = async () => window.__abo;  // appareil abonné (simulé)
+    try { Notifs.repare = false; return await Notifs.tester(); } finally { window.fetch = f; } }, statut, corps);
+  await prep(true);
+  ok("test de notification : le serveur donne le délai (20 s)", (await tester(200, { delai: 20 })).delai === 20);
+  ok("test de notification : trop rapproché → message clair", /Attends/.test((await tester(429, { erreur: "trop_vite" })).erreur || ""));
+  ok("test de notification : sans abonnement côté serveur → message clair", /n'a aucun abonnement/.test((await tester(409, { erreur: "aucun_abonnement" })).erreur || ""));
   ok("« Mettre à jour » ne supprime plus le service worker", await ev(A, () => !/unregister\(\)/.test(MiseAJour.charger.toString())));
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`);

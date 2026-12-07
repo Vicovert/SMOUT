@@ -142,6 +142,24 @@ async function routeNotifier(req, env) {
   return reponse({ envoye: await notifier(env, cible, { type, titre: "SMOUT", texte, lien, etiquette: `${type}-${de}` }) });
 }
 
+/* ---------- POST /tester : notification de test après un délai (Réglages > Tester la notification, 10.11)
+   Le délai est côté serveur : le joueur peut fermer l'appli pour vérifier que la notification arrive bien « appli fermée ». */
+const DELAI_TEST_S = 20;
+async function routeTester(req, env, ctx) {
+  const uid = await joueur((req.headers.get("Authorization") || "").replace(/^Bearer\s+/, ""));
+  if (!uid) return reponse({ erreur: "jeton" }, 401);
+  const push = await lire(env, `push/${uid}`) || {};
+  if (!push.abos || !Object.keys(push.abos).length) return reponse({ erreur: "aucun_abonnement" }, 409);
+  const dernier = await lire(env, `serveur/envois/${uid}/test`);
+  if (typeof dernier === "number" && Date.now() - dernier < 30000) return reponse({ erreur: "trop_vite" }, 429);  // pas d'envois en rafale
+  await base(env, "PUT", `serveur/envois/${uid}/test`, Date.now());
+  ctx.waitUntil((async () => {
+    await new Promise(r => setTimeout(r, DELAI_TEST_S * 1000));
+    await notifier(env, uid, { type: "test", titre: "SMOUT", texte: "Notification de test : tout fonctionne ✓", lien: "", etiquette: "test" }, await lire(env, `push/${uid}`) || push);
+  })());
+  return reponse({ delai: DELAI_TEST_S });
+}
+
 /* ---------- rappels du mot du jour (toutes les 15 min) */
 function heureLocale(fuseau, date) {
   const p = {}; for (const x of new Intl.DateTimeFormat("en-CA", { timeZone: fuseau, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(date)) p[x.type] = x.value;
@@ -164,12 +182,13 @@ async function rappels(env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     try {
       if (req.method === "GET" && u.pathname === "/cle") return reponse({ cle: (await cleVapid(env)).publique });
       if (req.method === "POST" && u.pathname === "/notifier") return await routeNotifier(req, env);
+      if (req.method === "POST" && u.pathname === "/tester") return await routeTester(req, env, ctx);
       return reponse({ erreur: "introuvable" }, 404);
     } catch (e) { return reponse({ erreur: "serveur" }, 500); }
   },
