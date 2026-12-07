@@ -70,7 +70,7 @@ self.addEventListener("fetch", e => {
 // 10.0 : vraies notifications (envoyées par le serveur serveur/notifs) : affichées même appli fermée
 self.addEventListener("push", e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) {}
-  e.waitUntil(self.registration.showNotification(d.titre || "SMOUT", { body: d.texte || "", icon: "icones/icone-192.png", badge: "icones/icone-192.png",
+  e.waitUntil(self.registration.showNotification(d.titre || "SMOUT", { body: d.texte || "", icon: "icones/icone-192.png", badge: "icones/badge-96.png",
     tag: d.etiquette || "smout", renotify: true, data: { lien: d.lien || "" } }));
 });
 self.addEventListener("notificationclick", e => {
