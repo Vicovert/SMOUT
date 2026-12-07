@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.11
+- Toucher ou double-toucher une ligne du classement (ou des dernières parties) sélectionnait le texte, comme pour le copier (retour de Victor) : `user-select: none` sur `.classement` et `.historique` (+ pas de menu de pression longue iOS ni de halo au toucher). Test ajouté dans `classements_web.js` (échoue sans le correctif). Site seulement : sur PC, les étiquettes Tk ne se sélectionnent pas.
+
 ## 10.10
 - Notifications jamais reçues et interrupteur désactivé au retour (retour de Victor) : « Mettre à jour » (version obsolète) désinscrivait le service worker, ce qui supprime aussi l'abonnement aux notifications ; le serveur effaçait ensuite l'abonnement (réponse 404/410). Diagnostic : compte de Victor avec 0 abonnement alors qu'un rappel venait d'être tenté. Correctifs : plus de désinscription (mise à jour du service worker à la place) ; au lancement, un appareil autorisé dont l'abonnement est perdu ou effacé se réabonne seul (`Notifs.reparer`, choix `notifs_voulues` gardé sur l'appareil ; au premier geste si le navigateur l'exige) ; le serveur garde la réponse du dernier envoi (`serveur/diag/<uid>`), affichée par « Inspecter un compte » avec les abonnements, préférences et rappels. Test `tests/web/notifs_web.js` (groupe parcours).
 - « Abandonner » demande confirmation (« Abandonner ? » · Continuer / Abandonner), clavier bloqué pendant la question ; texte propre au mot du jour et au marathon. Site et PC.

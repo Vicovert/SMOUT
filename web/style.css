@@ -478,6 +478,8 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .classement .tt .s { margin-left: auto; font-size: 12px; color: var(--texte2); font-weight: 600; }
 .cl-l { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border-radius: 8px; font-size: 14px; cursor: pointer; color: var(--texte); }
 .cl-l:hover { background: var(--tuile); }
+/* 10.11 : toucher une ligne du classement (ou des dernières parties) n'en sélectionne plus le texte (comme pour copier) */
+.classement, .historique { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .cl-l .r { width: 22px; font-family: var(--f-chiffres); color: var(--texte2); text-align: right; flex: none; }
 .cl-l .n { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-l .v { font-family: var(--f-chiffres); font-weight: 700; color: var(--mal-t); }
