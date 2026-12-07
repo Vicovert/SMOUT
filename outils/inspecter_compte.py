@@ -33,3 +33,17 @@ for u, v in trouves.items():
     print("  historique mot du jour (du plus récent au plus ancien) :")
     for x in (st.get("historique") or []):
         if x.get("g") == "mdj": print("   ", x.get("d"), "gagné" if x.get("v") else "perdu", "en", x.get("e"), "essai(s)")
+    # 10.10 : notifications : abonnements des appareils (seulement le service et la date, jamais les clés), préférences, rappels envoyés
+    push = lire(f"push/{u}") or {}
+    abos = push.get("abos") or {}
+    print(f"  notifications : {len(abos)} abonnement(s)")
+    from urllib.parse import urlparse
+    for i, a in abos.items():
+        if isinstance(a, dict): print(f"    - {urlparse(a.get('e', '')).netloc}  (version {a.get('t')})")
+    print("  préférences :", json.dumps(push.get("prefs"), ensure_ascii=False), "| joué :", json.dumps(push.get("joue"), ensure_ascii=False))
+    print("  dernier rappel envoyé le :", lire(f"serveur/rappels/{u}"))
+    for i, d in (lire(f"serveur/diag/{u}") or {}).items():  # 10.10 : réponse du service de notifications au dernier envoi
+        print(f"  dernier envoi ({i[:8]}…) :", json.dumps(d, ensure_ascii=False))
+    env = lire(f"serveur/envois/{u}") or {}
+    print("  dernières notifications d'amis reçues :", {k.split("_")[0]: v for k, v in env.items()} if isinstance(env, dict) else env)
+print("Clé VAPID du serveur présente :", bool((lire("serveur/vapid") or {}).get("d")))

@@ -879,7 +879,9 @@ async function solo(mode = "libre") {
   const g = grille(essais, mot.length, taille());
   const msg = h("div.msg", { style: { color: "var(--danger)", margin: "8px 0 4px", textAlign: "center" } });
   const kb = clavier(ajouter, effacer, valider, kh);
-  const abandon = h("button.lien", { onclick: () => !S.fini && fin(false) }, "Abandonner");
+  // 10.10 : « Abandonner » demande confirmation (un appui de trop dévoilait le mot)
+  const abandon = h("button.lien", { onclick: async () => { if (S.fini || S.confirme) return; S.confirme = true;
+    const ok = await confirmer("Abandonner ?", TEXTE_ABANDON[mode], "Abandonner", "Continuer"); S.confirme = false; if (ok && !S.fini) fin(false); } }, "Abandonner");
   const titre = TITRES[mode] + (mode === "marathon" ? ` · mot ${marathon.mots + 1}` : "") + ` · ${mot.length} lettres` + (difficile ? " · difficile" : "");
   // taille de la grille (− 100 % +) et aide
   const zm = h("span.t2", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round(lireZoom() * 100)} %`);
@@ -900,7 +902,7 @@ async function solo(mode = "libre") {
   sS.set(nombre(score(0)));
   if (mode === "mdj") reprendreMdj();
   document.onkeydown = e => {
-    if (S.fini || e.ctrlKey || e.metaKey || e.altKey || !aide.classList.contains("cache")) return;
+    if (S.fini || S.confirme || e.ctrlKey || e.metaKey || e.altKey || !aide.classList.contains("cache")) return;
     const c = e.key.length === 1 ? e.key.toUpperCase() : "";
     if (c && ALPHABET.includes(c)) ajouter(c); else if (e.key === "Backspace") effacer(); else if (e.key === "Enter") valider(); else return;
     e.preventDefault();
@@ -995,6 +997,8 @@ async function solo(mode = "libre") {
   }
   maj();
 }
+const TEXTE_ABANDON = { libre: "Le mot sera dévoilé et la partie comptée comme perdue.", mdj: "Le mot du jour sera dévoilé et compté comme perdu : tu ne pourras plus le rejouer aujourd'hui.",
+  marathon: "Le marathon s'arrête ici et le mot sera dévoilé." };
 async function partager(texte, cible) {
   try { if (navigator.share && matchMedia("(pointer: coarse)").matches) { await navigator.share({ text: texte }); return; } } catch (e) { if (e.name === "AbortError") return; }
   try { await navigator.clipboard.writeText(texte); cible.textContent = "Résultat copié ✓ — colle-le à tes amis"; }
@@ -2083,15 +2087,35 @@ const Notifs = {
       if (await Notification.requestPermission() !== "granted") return "Notifications refusées : autorise-les pour ce site dans les réglages du navigateur.";
       const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]);
       if (!reg) return "Le jeu n'est pas encore installé sur cet appareil : recharge la page puis réessaie.";
-      const cle = (await (await fetchLimite(`${NOTIFS_URL}/cle`)).json()).cle;
-      const brut = atob(cle.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - cle.length % 4) % 4));
-      const abo = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(brut, c => c.charCodeAt(0)) });
-      const j = abo.toJSON();
-      if (!(await FB.ok("PUT", `push/${FB.uid}/abos/${this.id(j.endpoint)}`, { e: j.endpoint, k: j.keys.p256dh, a: j.keys.auth, t: SV }))) return PAS_DE_RESEAU;
-      this.publierJoue(); return null;
+      if (!(await this.abonner(reg))) return PAS_DE_RESEAU;
+      majConfig({ notifs_voulues: true }); this.publierJoue(); return null;
     } catch (e) { return "Impossible d'activer les notifications sur cet appareil."; }
   },
+  // abonnement de l'appareil (le même s'il existe déjà) enregistré dans la base : true si c'est fait
+  async abonner(reg) {
+    let abo = await reg.pushManager.getSubscription();
+    if (!abo) {
+      const cle = (await (await fetchLimite(`${NOTIFS_URL}/cle`)).json()).cle;
+      const brut = atob(cle.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - cle.length % 4) % 4));
+      abo = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(brut, c => c.charCodeAt(0)) });
+    }
+    const j = abo.toJSON();
+    return FB.ok("PUT", `push/${FB.uid}/abos/${this.id(j.endpoint)}`, { e: j.endpoint, k: j.keys.p256dh, a: j.keys.auth, t: SV });
+  },
+  /* 10.10 : notifications activées sur cet appareil (ou autorisées avant la 10.10) mais abonnement perdu (« Mettre à jour » le supprimait)
+     ou effacé par le serveur : on se réabonne sans rien demander, au lancement puis au premier geste si le navigateur l'exige */
+  async reparer() {
+    if (this.enReparation || !this.possible() || Notification.permission !== "granted" || !Compte.email() || lireConfig().notifs_voulues === false) return;
+    this.enReparation = true;
+    try {
+      if (!FB.uid) await FB.jeton();
+      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]);
+      if (reg && await this.abonner(reg)) { this.repare = true; return; }
+    } catch (e) {} finally { this.enReparation = false; }
+    if (!this.geste) { this.geste = true; document.addEventListener("pointerdown", () => { if (!this.repare) this.reparer(); }, { once: true }); }
+  },
   async desactiver() {
+    majConfig({ notifs_voulues: false });
     const a = await this.abonnement(); if (!a) return;
     await FB.ok("DELETE", `push/${FB.uid}/abos/${this.id(a.endpoint)}`); try { await a.unsubscribe(); } catch (e) {}
   },
@@ -3261,7 +3285,8 @@ const MiseAJour = {
     if (await dialogue("Version obsolète", `La version ${this.derniere} est disponible (tu as la ${VERSION_APP}).`, [["Plus tard", false, "discret"], ["Mettre à jour", true]])) this.charger();
   },
   async charger() {  // vide le cache du jeu hors ligne puis recharge : la nouvelle version est téléchargée
-    try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.unregister(); } catch (e) {}
+    // 10.10 : on ne désinscrit plus le service worker : cela supprimait aussi l'abonnement aux notifications (plus jamais reçues, interrupteur désactivé au retour)
+    try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await Promise.race([r.update(), new Promise(f => setTimeout(f, 3000))]); } catch (e) {}
     try { for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
     sessionStorage.setItem("sw_recharge", "1"); location.replace(location.pathname + "?maj=" + Date.now());
   },
@@ -3274,6 +3299,7 @@ chargerTheme();
   accueil();
   Compte.demarrer();  // compte : relit l'avancement plus récent enregistré depuis un autre appareil
   Amis.demarrer();  // 9.2 : amis (comptes seulement) : signe de vie, demandes, invitations
+  setTimeout(() => Notifs.reparer(), 2500);  // 10.10 : abonnement aux notifications perdu → refait
   if (/[?&](ouvrir|salon)=/.test(location.search)) { const l = location.search; setTimeout(() => Notifs.ouvrir(l), 600); }  // 10.0 : ouvert depuis une notification
   if (/[?&](maj|ouvrir|salon)=/.test(location.search)) history.replaceState(null, "", location.pathname);  // adresse propre après une mise à jour
   MiseAJour.verifier();  // 9.5 : version obsolète → proposer de charger la nouvelle

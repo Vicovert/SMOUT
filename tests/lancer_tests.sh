@@ -34,6 +34,7 @@ fi
 if groupe parcours; then
 # Parcours : les trajets inhabituels d'un joueur (2e partie dans le même salon, pause, rechargement, mot du jour avant/après connexion…) pour chaque mode et fonctionnalité
 etape "Parcours solo : mot du jour (déconnecté, connecté, autre appareil), marathon"; (cd "$ICI/web" && timeout 400 node parcours_solo_web.js) 2>&1 | tee /tmp/t_pso.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_pso.txt
+etape "Notifications : abonnement perdu refait (10.10)"; (cd "$ICI/web" && timeout 120 node notifs_web.js) 2>&1 | tee /tmp/t_notifs.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_notifs.txt
 etape "Parcours multi : 4 modes"; (cd "$ICI/web" && timeout 500 node parcours_web.js CLASSIQUE BLAST PRECISION MYSTERE) 2>&1 | tee /tmp/t_pm1.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_pm1.txt
 etape "Parcours multi : 4 autres modes"; (cd "$ICI/web" && timeout 500 node parcours_web.js RUSH CHAINE COOP ELIMINATION) 2>&1 | tee /tmp/t_pm2.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_pm2.txt
 fi

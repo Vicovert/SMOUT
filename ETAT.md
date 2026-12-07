@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 06/12/2026**
 
 ## En ligne
-- Version : **10.9** (release `SMOUT.10.9.exe`, 06/12/2026 ; site à jour). Résumé d'une partie en touchant une ligne des « Dernières parties » (mots tentés, temps de chaque essai, marathon mot par mot) ; temps de chaque essai en fin de partie et sur le mot du jour déjà joué ; liste lisible sur téléphone. 10.8 : pseudo obligatoire et unique ; classement de la semaine sur 5 lignes. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte, Nettoyer les branches. À tester par Victor : résumé d'une partie sur téléphone, classement (5 lignes), création de compte.
+- Version : **10.9** (release `SMOUT.10.9.exe`, 06/12/2026 ; site à jour) ; **10.10 en préparation** (notifications réparées, confirmation d'« Abandonner »). Résumé d'une partie en touchant une ligne des « Dernières parties » (mots tentés, temps de chaque essai, marathon mot par mot) ; temps de chaque essai en fin de partie et sur le mot du jour déjà joué ; liste lisible sur téléphone. 10.8 : pseudo obligatoire et unique ; classement de la semaine sur 5 lignes. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte, Nettoyer les branches. À tester par Victor : résumé d'une partie sur téléphone, classement (5 lignes), création de compte.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
