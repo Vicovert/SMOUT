@@ -564,6 +564,9 @@
             "difficile": {
               ".validate": "newData.isBoolean()"
             },
+            "temps": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400"
+            },
             "$autre": {
               ".validate": false
             }

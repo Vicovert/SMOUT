@@ -29,11 +29,21 @@ def moyenne_mdj(s):
     return int((total + rates * 8) / n * 100 + 0.5) / 100 if n else None
 
 
+def avec_temps_marathon(st):
+    """10.10 : record d'avant la 10.10 sans temps : repris de l'historique si la partie record y est (comme avecTempsMarathon du site)."""
+    d = st["marathon"].get("meilleur_detail")
+    if not isinstance(d, dict) or isinstance(d.get("temps"), (int, float)): return d
+    x = next((x for x in st.get("historique") or [] if x.get("g") == "marathon" and x.get("s") == st["marathon"].get("meilleur_points") and isinstance(x.get("t"), (int, float))), None)
+    return dict(d, temps=x["t"]) if x else d
+
+
 def detail_marathon(d):
     """9.10 : mots et réglages de la meilleure partie de marathon, tels qu'envoyés à la base (identique à detailMarathon du site)."""
     if not isinstance(d, dict) or not isinstance(d.get("mots"), (int, float)): return {}
     n = lambda x, a, b: max(a, min(b, int(x or a)))
-    return {"mots": n(d["mots"], 0, 500), "essais": n(d.get("essais"), 4, 8), "lmin": n(d.get("lmin"), 6, 10), "lmax": n(d.get("lmax"), 6, 10), "difficile": bool(d.get("difficile"))}
+    r = {"mots": n(d["mots"], 0, 500), "essais": n(d.get("essais"), 4, 8), "lmin": n(d.get("lmin"), 6, 10), "lmax": n(d.get("lmax"), 6, 10), "difficile": bool(d.get("difficile"))}
+    if isinstance(d.get("temps"), (int, float)) and not isinstance(d.get("temps"), bool): r["temps"] = n(d["temps"], 0, 86400)  # 10.10 : temps de la partie
+    return r
 
 
 def texte_reglages(d):
@@ -61,7 +71,7 @@ def lire(type_):
           "jour": max(0, int(v.get("essais") or 0)) if v.get("jour") == auj else None,
           "moy": v["moyenne"] if isinstance(v.get("moyenne"), (int, float)) and v["moyenne"] > 0 else None,
           "temps": int(v["temps"]) if isinstance(v.get("temps"), (int, float)) and v["temps"] > 0 else None,  # 9.24
-          "det": {"mots": v["mots"], "essais": v.get("essais"), "lmin": v.get("lmin"), "lmax": v.get("lmax"), "difficile": bool(v.get("difficile"))}
+          "det": {"mots": v["mots"], "essais": v.get("essais"), "lmin": v.get("lmin"), "lmax": v.get("lmax"), "difficile": bool(v.get("difficile")), "temps": v.get("temps") if isinstance(v.get("temps"), (int, float)) else None}
                  if type_ == "marathon" and isinstance(v.get("mots"), (int, float)) else None}  # 9.10  # 9.6 : essais du mot du jour d'aujourd'hui (0 = raté, None = pas joué)
          for u, v in d.items() if isinstance(v, dict)]
     # 9.11 : égalité de mots trouvés → moyenne d'essais la plus basse
@@ -160,7 +170,7 @@ def pousser():
     gagne = {"gagne": str(design.lire_config().get("mdj_dernier_gagne"))[:10]} if serie > 0 else {}  # 10.5 : date du dernier mot gagné (la série expire sans elle)
     lignes = {"mdj": dict({"pseudo": ps, "meilleure": m, "actuelle": min(serie, m), "trouves": min(100000, trouves), "maj": SV}, **jour, **gagne) if (m > 0 or dj or trouves > 0) else None,
               "marathon": dict({"pseudo": ps, "record": min(500, st["marathon"].get("record", 0)), "score": min(10000000, st["marathon"].get("meilleur_points", 0)), "maj": SV},
-                               **detail_marathon(st["marathon"].get("meilleur_detail")))
+                               **detail_marathon(avec_temps_marathon(st)))
                           if st["marathon"].get("meilleur_points", 0) > 0 else None}  # 9.7 : marathon en points (nouveau calcul, repart de zéro)
     w = st.get("mdj_sem")  # 9.25 : ma ligne de la semaine
     if w and w.get("parties"):
@@ -212,8 +222,9 @@ class PanneauClassement(tk.Frame):
         if self.mar:
             t.winfo_children()[-1].pack_forget()
             tt = tk.Frame(self.p.interieur, bg=P["panneau"]); tt.pack(fill="x", pady=(4, 0))
-            etiquette(tt, "meilleur", "texte", 11, P["texte2"], True, width=9, anchor="e").pack(side="right", padx=(0, 4))
-            etiquette(tt, "mots", "texte", 11, P["texte2"], True, width=5, anchor="e").pack(side="right")
+            etiquette(tt, "Temps", "texte", 11, P["texte2"], True, width=7, anchor="e").pack(side="right", padx=(0, 4))  # 10.10 : score, mots, temps
+            etiquette(tt, "Mots", "texte", 11, P["texte2"], True, width=5, anchor="e").pack(side="right")
+            etiquette(tt, "Score", "texte", 11, P["texte2"], True, width=9, anchor="e").pack(side="right")
         self.corps = tk.Frame(self.p.interieur, bg=P["panneau"]); self.corps.pack(fill="x", pady=(6, 0))
         etiquette(self.corps, "Chargement…", "texte", 12, P["texte2"]).pack(anchor="w")
         self.note = etiquette(self.p.interieur, "", "texte", 11, P["texte2"], wraplength=largeur - 30, justify="left"); self.note.pack(anchor="w", pady=(6, 0))
@@ -277,7 +288,7 @@ class PanneauClassement(tk.Frame):
                 etiquette(l1, str(e["pseudo"]).capitalize(), "texte", 13, P["texte"], True).pack(side="left")
                 if self.deux: pastille_flamme(l1, e.get("actuelle") or 0).pack(side="left", padx=(6, 0))  # 9.12 : série à droite du pseudo
                 if self.deux and (getattr(self, "coupes", None) or {}).get(e["uid"]): puce(l1, "🏆 " + str(self.coupes[e["uid"]]), P["mal"], 44).pack(side="left", padx=(4, 0))  # 9.25 : semaines gagnées
-                if self.mar: etiquette(nm, texte_reglages(e.get("det")), "texte", 10, P["texte2"], True).pack(anchor="w")
+                if self.mar: etiquette(nm, texte_reglages(e.get("det")).replace(" · difficile", " · diff."), "texte", 10, P["texte2"], True).pack(anchor="w")  # 10.10 : place pour la colonne Temps
                 else:
                     j = e.get("jour")
                     txt, coul = ("pas joué", P["texte2"]) if j is None else ((f"{j} essai" + ("s" if j > 1 else ""), P["succes"]) if j > 0 else ("raté", P["danger"]))
@@ -294,8 +305,10 @@ class PanneauClassement(tk.Frame):
                 etiquette(cp, "–" if not p_prec else "1er" if p_prec == 1 else f"{p_prec}e", "texte", 11, P["texte2"], True).pack(side="right")
                 if p_prec and p_prec <= 3: etiquette(cp, "●", "texte", 10, ("#F5B83D", "#C3CAD6", "#CD7F32")[p_prec - 1], True).pack(side="right", padx=(0, 3))  # 9.25 : médaille (pastille or, argent, bronze)
             elif self.mar:
-                puce(f, design.nombre(e["valeur"]), P["mal"], 78).pack(side="right", padx=(4, 2))
+                puce(f, texte_temps((e.get("det") or {}).get("temps")), P["texte"], 56, gras=(e.get("det") or {}).get("temps") is not None).pack(side="right", padx=(4, 2))  # 10.10
                 puce(f, str(e["det"]["mots"]) if e.get("det") else "–", P["texte"], 48).pack(side="right", padx=4)
+                puce(f, design.nombre(e["valeur"]), P["mal"], 78).pack(side="right", padx=4)
+                nm.pack_forget(); nm.pack(side="left", padx=8)  # 10.10 : colonnes placées d'abord, les réglages longs sont coupés (plus la case du score)
             else: etiquette(f, design.nombre(e["valeur"]), "chiffres", 13, P["mal"]).pack(side="right", padx=6)
             if e.get("uid") and self.on_fiche:
                 for w in [f] + f.winfo_children() + [x for c in f.winfo_children() for x in c.winfo_children()]: w.bind("<Button-1>", lambda ev, u=e["uid"]: self.on_fiche(u))

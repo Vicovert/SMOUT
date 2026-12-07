@@ -1103,7 +1103,7 @@ function enregistrerMarathon(nb, score, dernier = "", reglages = null, plus = nu
   m.parties++; m.mots += nb;
   if (nb > m.record || (nb === m.record && score > m.record_score)) { m.record = nb; m.record_score = Math.trunc(score); }
   const nouveau = Math.trunc(score) > (m.meilleur_points || 0);  // 9.7 : le record du marathon est en points (nouveau calcul, repart de zéro)
-  if (nouveau) { m.meilleur_points = Math.trunc(score); m.meilleur_detail = Object.assign({ mots: nb }, reglages || {}); }  // 9.10 : mots et réglages de cette partie
+  if (nouveau) { m.meilleur_points = Math.trunc(score); m.meilleur_detail = Object.assign({ mots: nb }, reglages || {}, plus && Number.isFinite(plus.t) ? { temps: Math.trunc(plus.t) } : {}); }  // 10.10 : temps de la partie  // 9.10 : mots et réglages de cette partie
   st.historique = [Object.assign({ d: aujourdhui(), g: "marathon", m: dernier, v: nb > 0, e: nb, s: Math.trunc(score), x: "" }, plus || {}), ...st.historique].slice(0, 30);
   majConfig({ stats: st }); return nouveau;
 }
@@ -1865,7 +1865,13 @@ function moyenneMdj(s) {
 function detailMarathon(d) {
   if (!d || typeof d.mots !== "number") return {};
   const n = (x, a, b) => Math.max(a, Math.min(b, Math.trunc(Number(x) || a)));
-  return { mots: n(d.mots, 0, 500), essais: n(d.essais, 4, 8), lmin: n(d.lmin, 6, 10), lmax: n(d.lmax, 6, 10), difficile: !!d.difficile };
+  return Object.assign({ mots: n(d.mots, 0, 500), essais: n(d.essais, 4, 8), lmin: n(d.lmin, 6, 10), lmax: n(d.lmax, 6, 10), difficile: !!d.difficile }, Number.isFinite(d.temps) ? { temps: n(d.temps, 0, 86400) } : {});  // 10.10 : temps
+}
+// 10.10 : record d'avant la 10.10 sans temps : repris de l'historique si la partie record y est (temps gardé depuis la 10.9)
+function avecTempsMarathon(st) {
+  const d = st.marathon.meilleur_detail; if (!d || Number.isFinite(d.temps)) return d;
+  const x = (st.historique || []).find(x => x.g === "marathon" && x.s === st.marathon.meilleur_points && Number.isFinite(x.t));
+  return x ? Object.assign({}, d, { temps: x.t }) : d;
 }
 const texteReglages = d => !d ? "" : `${d.essais} essais · ${d.lmin === d.lmax ? d.lmin : d.lmin + "–" + d.lmax} lettres` + (d.difficile ? " · difficile" : "");
 // 9.12 : série actuelle du mot du jour en petite pastille 🔥, à droite d'un pseudo (classement, fiche joueur, avatar de l'accueil)
@@ -1895,7 +1901,7 @@ const Classements = {
     const d = await FB.get(`classements/${type}`) || {};
     return Object.entries(d).filter(([, v]) => v && typeof v === "object").map(([uid, v]) => ({ uid, pseudo: v.pseudo || "?", valeur: Number(type === "mdj" ? v.trouves : v.score) || 0, actuelle: serieEnCours(v),  // 9.11 : mot du jour classé par mots trouvés
       jour: v.jour === aujourdhui() ? Math.max(0, Number(v.essais) || 0) : null, moy: typeof v.moyenne === "number" && v.moyenne > 0 ? v.moyenne : null, temps: typeof v.temps === "number" && v.temps > 0 ? v.temps : null,
-      det: type === "marathon" && typeof v.mots === "number" ? { mots: v.mots, essais: v.essais, lmin: v.lmin, lmax: v.lmax, difficile: !!v.difficile } : null }))  // 9.10 : mots et réglages de la meilleure partie  // 9.6 : essais du mot du jour d'aujourd'hui (0 = raté, null = pas joué)
+      det: type === "marathon" && typeof v.mots === "number" ? { mots: v.mots, essais: v.essais, lmin: v.lmin, lmax: v.lmax, difficile: !!v.difficile, temps: typeof v.temps === "number" ? v.temps : null } : null }))  // 9.10 : mots et réglages de la meilleure partie  // 9.6 : essais du mot du jour d'aujourd'hui (0 = raté, null = pas joué)
       .filter(e => e.valeur > 0).sort((a, b) => b.valeur - a.valeur || (a.moy ?? 9) - (b.moy ?? 9) || String(a.pseudo).localeCompare(String(b.pseudo)));  // 9.11 : égalité de mots trouvés → moyenne d'essais la plus basse
   },
   // 9.25 : classement de la semaine (classements/hebdo/<lundi>/<uid>) : mots trouvés, puis moyenne d'essais, puis temps moyen
@@ -1938,7 +1944,7 @@ const Classements = {
     const moy = moyenneMdj(st.mdj); if (moy) jour.moyenne = moy;  // 9.8 : moyenne d'essais (raté = 8)
     const trouves = Math.max(0, Math.trunc(Number(st.mdj.victoires) || 0));  // 9.11 : nombre total de mots du jour trouvés
     const gagne = serie > 0 ? { gagne: String(lireConfig().mdj_dernier_gagne).slice(0, 10) } : {};  // 10.5 : date du dernier mot gagné (la série expire sans elle)
-    const lignes = { mdj: m > 0 || dj || trouves > 0 ? Object.assign({ pseudo: pseudo(), meilleure: m, actuelle: Math.min(serie, m), trouves: Math.min(100000, trouves), maj: SV }, jour, gagne) : null, marathon: st.marathon.meilleur_points > 0 ? Object.assign({ pseudo: pseudo(), record: Math.min(500, st.marathon.record), score: Math.min(10000000, st.marathon.meilleur_points), maj: SV }, detailMarathon(st.marathon.meilleur_detail)) : null };
+    const lignes = { mdj: m > 0 || dj || trouves > 0 ? Object.assign({ pseudo: pseudo(), meilleure: m, actuelle: Math.min(serie, m), trouves: Math.min(100000, trouves), maj: SV }, jour, gagne) : null, marathon: st.marathon.meilleur_points > 0 ? Object.assign({ pseudo: pseudo(), record: Math.min(500, st.marathon.record), score: Math.min(10000000, st.marathon.meilleur_points), maj: SV }, detailMarathon(avecTempsMarathon(st))) : null };
     const w = st.mdj_sem;  // 9.25 : ma ligne de la semaine
     if (w && w.parties > 0) {
       const lh = { pseudo: pseudo(), mots: Math.min(7, w.mots), moyenne: moyenneSemaine(w), actuelle: Math.min(365, serie), maj: SV, ...jour, ...gagne }; delete lh.temps; delete lh.moyenne;
@@ -1970,14 +1976,14 @@ function classementBloc(type, live = null) {
   const titre = type === "mdj" ? "Classement de la semaine" : "Marathon", sous = live ? "en direct" : type === "mdj" ? "" : "meilleur score";  // 9.26 : plus de dates à droite du titre du classement de la semaine
   const corps = h("div.cl-corps", {}, h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Chargement…")), note = h("div.cl-note");
   const tete = type === "mdj" && !live ? h("div.cl-tete", {}, h("span.n", {}), h("span.cl-sp", {}, "Sem. dernière"), h("span.cl-tr", {}, "Mots"), h("span.cl-cm", {}, "Moyenne"), h("span.cl-ct", {}, "Temps moy."))  // 9.12 ; 9.25 : place de la semaine dernière
-    : !live ? h("div.cl-tete", {}, h("span.n", {}), h("span.cl-mots", {}, "mots"), h("span.cl-meil", {}, "meilleur")) : null;  // 9.10 : marathon
+    : !live ? h("div.cl-tete", {}, h("span.n", {}), h("span.cl-meil", {}, "Score"), h("span.cl-mots", {}, "Mots"), h("span.cl-tps", {}, "Temps")) : null;  // 9.10 : marathon ; 10.10 : score, mots, temps
   const moyTxt = m => m === null || m === undefined ? ["–", "pas"] : [m.toFixed(1).replace(".", ","), m <= 3.5 ? "ok" : m <= 4.5 ? "moyen" : "rate"];  // 9.8 : vert ≤ 3,5, jaune ≤ 4,5, rouge au-delà
   const b = h("div.classement.classement-" + type, {}, h("div.tt", {}, h("span", { html: svg(type === "mdj" ? "stats" : "infini", 18) }), titre, tete && type !== "mdj" ? null : h("span.s", {}, sous)), tete, corps, note);
   const mdj = type === "mdj" && !live;  // 9.6 : deux colonnes, meilleure série (pastille 🔥) et résultat du jour (pastille de couleur)
   const jourTxt = e => e.jour === null || e.jour === undefined ? ["pas joué", "pas"] : e.jour > 0 ? [`${e.jour} essai${e.jour > 1 ? "s" : ""}`, "ok"] : ["raté", "rate"];
   const ligneMarathon = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 9.10 : 2 lignes, réglages sous le pseudo
     h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo)), h("span.det", {}, texteReglages(e.det))),
-    h("span.cl-mots", {}, h("span.puce.p-neutre", {}, e.det ? String(e.det.mots) : "–")), h("span.cl-meil", {}, h("span.puce.p-serie", {}, nombre(e.valeur))));
+    h("span.cl-meil", {}, h("span.puce.p-serie", {}, nombre(e.valeur))), h("span.cl-mots", {}, h("span.puce.p-neutre", {}, e.det ? String(e.det.mots) : "–")), h("span.cl-tps", {}, h("span.puce.p-temps", {}, texteTemps(e.det ? e.det.temps : null))));
   const ligneMdj = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 9.11 : « Aujourd'hui » sous le pseudo
     h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, h("span.pn", {}, capitaliser(e.pseudo)), flamme(e.actuelle), e.coupes ? h("span.coupe", { title: "Semaines gagnées" }, "🏆 " + e.coupes) : null), h("span.det.j-" + jourTxt(e)[1], {}, "Aujourd'hui : " + jourTxt(e)[0])),
     h("span.cl-sp", {}, e.prec && e.prec <= 3 ? h("span.med", {}, ["🥇", "🥈", "🥉"][e.prec - 1]) : null, e.prec ? (e.prec === 1 ? "1er" : e.prec + "e") : "–"),  // 9.25 : médaille pour les 3 premiers
