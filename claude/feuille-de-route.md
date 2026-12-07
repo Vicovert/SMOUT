@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 10.13
+- Test des thèmes trop long (retour de Victor : `themes-1` a duré 13,9 min au lieu de ~7 sur la 10.12). Cause : le test PC des thèmes s'est bloqué et a été tué par son délai de 10 min, puis le job a fini **vert** sans résultat (le contrôle ne cherchait que « ÉCHEC »). Correctifs : un garde-fou par page (75 s, thread indépendant de Tk) écrit la page et la pile du blocage puis arrête le test avec le code 3 ; le test PC est relancé tout de suite une fois s'il n'a pas de « RÉSULTAT » (délai 7 min au lieu de 10) ; un test sans ligne « RÉSULTAT » (PC ou web) est maintenant un ÉCHEC. Cause exacte du blocage non trouvée (aléatoire, pas revu sur 10.10 ni 10.11) : la pile sera dans le journal du prochain blocage. Aucun changement du jeu.
+
 ## 10.12
 - Icône de la notification dans la barre d'état Android : carré blanc (retour de Victor, Pixel 9a) car Android veut une silhouette à fond transparent, et on envoyait l'icône opaque. Nouveau `web/icones/badge-96.png` (tuile blanche, « S » évidé, fond transparent) utilisé comme `badge` par le service worker ; la grande icône de la notification reste l'icône en couleur. Test ajouté dans `notifs_web.js`. L'ancien service worker est remplacé à la mise à jour du site.
 

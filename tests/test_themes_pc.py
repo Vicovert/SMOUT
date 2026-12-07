@@ -14,7 +14,7 @@ requests.Session = Sess
 import tkinter as tk, design; design.charger_polices()
 import main as Mn, page_multi as pm
 SEUIL, FAIBLE = 3.0, 4.5
-import signal
+import signal, threading, faulthandler
 def _delai(*_): raise TimeoutError("page bloquée plus de 45 s")
 signal.signal(signal.SIGALRM, _delai)  # une page qui se bloque devient une erreur nommée, pas un job qui n'en finit pas
 Mn.MDJ_SANS_COMPTE = True  # 10.1 : pages du mot du jour mesurées sans compte
@@ -97,18 +97,24 @@ def pages():
             ("multi : salon", lambda: salon_multi("PageLobby")), ("multi : partie", lambda: salon_multi("PageJeu")), ("multi : scores finaux", lambda: salon_multi("PageScoreFinal")),
             ("statistiques : résumé d'une partie", lambda: (app.ouvrir_stats(), pump(0.3), __import__("page_solo").resume_partie(app.container, RESUME))),  # 10.9
             ("profil", lambda: (app.creer_menu_accueil(), app.panneau_profil("profil"))), ("amis", lambda: (app.creer_menu_accueil(), app.panneau_profil("amis")))]
+def _bloque(nom, theme):
+    """10.13 : une page qui ne répond plus (blocage dans Tk, où l'alarme Python ne passe pas) : on écrit où ça bloque et la pile, puis on s'arrête
+    tout de suite (le banc relance ; avant, le job attendait 10 min puis finissait « OK » sans résultat)."""
+    print(f"\n  [BLOQUÉ : {nom} / {theme} : plus de réponse depuis {DELAI_PAGE} s]", flush=True); faulthandler.dump_traceback(all_threads=True); sys.stdout.flush(); os._exit(3)
+DELAI_PAGE = int(os.environ.get("SMOUT_DELAI_PAGE", "75"))
 pump(0.6); nb = 0
 for n in noms:
     app.apply_theme(n, save=False); pump(0.2)
     for nom, prep in pages():
         try:
-            signal.alarm(45); t0 = time.time(); prep(); pump(0.7); nb += 1; signal.alarm(0)
+            garde = threading.Timer(DELAI_PAGE, _bloque, (nom, n)); garde.daemon = True; garde.start()
+            signal.alarm(45); t0 = time.time(); prep(); pump(0.7); nb += 1; signal.alarm(0); garde.cancel()
             if time.time() - t0 > 6: print(f"  [lent : {nom} / {n} : {time.time() - t0:.1f} s]", flush=True)
             for el, txt, r, fg, bg in mesurer(app):
                 if r < SEUIL: problemes[f"{nom} · {el} · « {txt} »"].append((n, r, fg, bg))
                 elif r < FAIBLE: faibles[f"{nom} · {el} · « {txt} »"].append((n, r))
         except BaseException as e:
-            signal.alarm(0); problemes[f"{nom} : erreur {type(e).__name__} {str(e)[:80]}"].append((n, 0, "", ""))
+            signal.alarm(0); garde.cancel(); problemes[f"{nom} : erreur {type(e).__name__} {str(e)[:80]}"].append((n, 0, "", ""))
             print(f"  [ERREUR : {nom} / {n} : {type(e).__name__}]", flush=True)
     print(n, end=" ", flush=True)
 print(f"\n=== {len(noms)} thèmes · {nb} pages mesurées")
