@@ -1049,6 +1049,7 @@ function lireStats() {
   const st = lireConfig().stats || {};
   for (const k of ["solo", "mdj"]) st[k] = Object.assign(statsVides(), st[k] || {});
   st.marathon = Object.assign({ parties: 0, record: 0, record_score: 0, mots: 0, meilleur_points: 0 }, st.marathon || {});
+  st.multi = Object.assign({ parties: 0, vues: [] }, st.multi || {});  // 11.2 : parties multijoueurs terminées (vues = dernières parties déjà comptées)
   st.historique = st.historique || []; return st;
 }
 /* 9.21 : réparation des mots du jour comptés deux fois le même jour (bug d'avant la 9.17 : partie jouée avant la connexion au compte, puis rejouée).
@@ -1099,6 +1100,13 @@ function scoreMot(lettres, permis, utilises, difficile, secondes, inconnus) {
   const rapidite = Math.max(0.5, 1 - secondes / 600), malus = Math.max(0, 1 - 0.05 * inconnus);
   return Math.round(100 * lettres * essais * reglages * rapidite * malus);
 }
+// 11.2 : une partie multijoueur terminée compte une fois, même si l'écran de fin s'affiche plusieurs fois (reprise, rechargement)
+function enregistrerMulti(cle) {
+  const st = lireStats(), m = st.multi;
+  if (m.vues.includes(cle)) return;
+  m.parties++; m.vues = [cle, ...m.vues].slice(0, 20); majConfig({ stats: st });
+}
+const partiesTotales = st => st.solo.parties + st.mdj.parties + st.marathon.parties + st.multi.parties;
 function enregistrerMarathon(nb, score, dernier = "", reglages = null, plus = null) {
   const st = lireStats(), m = st.marathon;
   m.parties++; m.mots += nb;
@@ -1199,6 +1207,9 @@ function statistiques() {
     return h("div.r", { style: { color: x.v ? "var(--texte)" : "var(--texte2)" }, title: "Voir le résumé", onclick: () => resumePartie(x) }, h("span.chiffres", {}, `${x.d.slice(8, 10)}/${x.d.slice(5, 7)}`), h("span", {}, ...deux(g, gc)), h("span.chiffres", {}, x.m), h("span", {}, ...deux(...res)), h("span.chiffres", { style: { textAlign: "right" } }, nombre(x.s), h("span.lg", {}, " pts"))); });
   ecran(entete("", accueil), h("div", { style: { padding: "0 4vw 30px" } },
     h("div.titre", { style: { fontSize: "46px", margin: "0 0 18px" } }, "Statistiques"),
+    // 11.2 : total de toutes les parties (solo, mot du jour, marathon, multijoueur)
+    h("div.panneau.total-parties", { style: { padding: "18px 20px", marginBottom: "16px" } }, stat("Parties jouées", nombre(partiesTotales(st)), null, 40),
+      h("div.t2", { style: { fontSize: "14px", marginTop: "6px", textAlign: "center" } }, `Solo ${nombre(st.solo.parties)} · Mot du jour ${nombre(st.mdj.parties)} · Marathon ${nombre(st.marathon.parties)} · Multijoueur ${nombre(st.multi.parties)}`)),
     h("div.ligne", { style: { gap: "16px", flexWrap: "wrap", alignItems: "stretch" } }, carte("Solo", st.solo), carte("Mot du jour", st.mdj)),
     h("div.ligne", { style: { gap: "16px", flexWrap: "wrap", alignItems: "flex-start", marginTop: "16px" } },
       h("div.panneau", { style: { padding: "20px", flex: "1 1 280px" } }, h("div.gras", { style: { fontSize: "18px" } }, "Marathon"),
@@ -3265,6 +3276,7 @@ async function resultats() {
   if (!d || gen !== M.gen) return;
   const p = d.players || {}; if (!Object.keys(p).length) return;
   const s = d.settings || {}, mode = s.game_mode || "CLASSIQUE";
+  if (!M.spectateur && p[FB.uid]) enregistrerMulti(`${M.lobby}:${s.rush_seed || 0}`);  // 11.2 : parties totales jouées
   const hote = (p[s.host_id] || {}).name;
   const classement = Object.entries(p).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
   const top = classement[0][1].score || 0, gagnants = classement.filter(([, v]) => (v.score || 0) === top).map(([, v]) => capitaliser(v.name));
