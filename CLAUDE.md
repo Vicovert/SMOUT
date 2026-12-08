@@ -14,6 +14,12 @@ Site : https://vicovert.github.io/SMOUT/ — Dépôt : Vicovert/SMOUT. **Toujour
 - `serveur/notifs/` : serveur des vraies notifications (Cloudflare Worker `smout-notifs.vicdosreis.workers.dev`), déployé par `.github/workflows/notifs.yml` à chaque fusion dans `main` qui le modifie (ou à la demande) ; secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `FIREBASE_SA` (jamais affichés).
 - `.github/workflows/release.yml` (push sur `travail-*` → tests en 11 jobs parallèles (`base-regles`, `base-web`, `parcours` = trajets inhabituels d'un joueur, `themes-1..4` = lisibilité des 40 thèmes, `parties-1..4` = parties multijoueurs) ; push sur `main` → release GitHub sans fichier, sans retester) et `pages.yml` (site, publié dès le push sur `main`)
 
+## Dépôt `socle_jeux` (plateforme commune à plusieurs jeux)
+Objectif de Victor (08/12/2026) : plusieurs jeux sur une même plateforme ; tout le système commun passe dans le dépôt **Vicovert/SOCLE_JEUX**, SMOUT ne garde que ce qui lui est propre ; la séparation dans Firebase est prévue par l'agent REMOMY. Ce fil a un accès en lecture et écriture à `socle_jeux`, mais :
+- **Ne jamais rien faire sur `socle_jeux` (modifier, pousser, fusionner, publier, lancer un workflow) tant qu'un événement ou une action y est en cours** (PR ouverte ou en cours de fusion, workflow qui tourne, branche de travail d'un autre agent, migration en cours) : les agents des autres jeux y ont aussi accès, et un geste simultané crée des conflits. Avant toute écriture, vérifier qu'il n'y a rien en cours (PR ouvertes, runs actifs, derniers commits) ; en cas de doute, ne rien faire et demander à Victor.
+- Pour l'instant, **c'est l'agent REMOMY qui met tout en place** : SMOUT ne modifie pas `socle_jeux` ni les règles ou dossiers Firebase communs, et attend les consignes de Victor (la lecture seule reste possible).
+- Ne pas prendre `socle_jeux` en compte dans le code de SMOUT tant que Victor n'a pas lancé la migration.
+
 ## Un seul client
 Plus de règle d'équivalence PC/web : on ne code que le web (`web/`). Ne pas modifier `archive/pc/`.
 

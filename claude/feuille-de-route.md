@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.4
+- Plus aucune sélection de texte au clic ou au toucher, sur toutes les pages (avant : seulement classements, historique, amis, salon, fiche). Règle globale sur `body` (`user-select: none`, pas de menu de copie, pas de halo au toucher) ; les champs de saisie restent sélectionnables ; la copie passe par les boutons « Copier ». Tests : `classements_web.js` et nouveau `selection_web.js` (15 écrans × ordinateur et téléphone : style de tous les éléments, vrais clics, double et triple clics, glissé et Ctrl+A ; vérifié : 60 échecs sur la 11.3, 0 sur la 11.4 ; champs de saisie exceptés), dans le job `base-web`.
+
 ## 11.3
 - Classements (classement de la semaine et marathon) : plus de « Chargement… » à chaque passage sur la page. La dernière version reçue (gardée dans le navigateur, `smout_cl_<type>`, par semaine pour le classement hebdo) s'affiche tout de suite ; le classement à jour est relu en arrière-plan et la remplace dès qu'il arrive (sans redessiner si rien n'a changé, position de défilement gardée). « Chargement… » seulement à la toute 1re visite. Marathon en direct : l'événement « pret » est envoyé après coup. Tests : 3 vérifications dans `classements_web.js`.
 
