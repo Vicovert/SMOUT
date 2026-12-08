@@ -79,7 +79,7 @@ class EcranFin(tk.Frame):
         st = tk.Frame(c, bg=P["fond"]); st.pack(pady=22)
         for lib, val, coul in stats: Stat(st, lib, val, coul, taille=34).pack(side="left", padx=30)
         if historique:  # 10.9 : temps de chaque essai à droite
-            grille_temps(c, code_lignes(historique)[-8:], (temps or [])[-8:], 22, False).pack(pady=(0, 22))
+            grille_temps(c, code_lignes(historique), temps or [], 22, False, derniers=8, largeur=560).pack(pady=(0, 22))
         self.msg = etiquette(c, "", "texte", 14, P["succes"], True); self.msg.pack(pady=(0, 6))
         bf = tk.Frame(c, bg=P["fond"]); bf.pack()
         if rejouer: Bouton(bf, "Rejouer", self._rejouer, largeur=210, hauteur=54, taille=17).pack(side="left", padx=8)
@@ -545,7 +545,7 @@ def mdj_deja_joue(page, ctl):
         etat = {"montre": False}
         def dessiner():
             for w in grille.winfo_children(): w.destroy()
-            grille_temps(grille, r["lignes"], r.get("tl"), 32, etat["montre"], mini=False).pack()  # 10.9 : temps de chaque essai à droite
+            grille_temps(grille, r["lignes"], r.get("tl"), 32, etat["montre"], mini=False, largeur=500).pack()  # 10.9 : temps de chaque essai à droite
         def basculer():
             etat["montre"] = not etat["montre"]; dessiner()
             voir.texte = "Masquer les lettres" if etat["montre"] else "Afficher les lettres"; voir._dessiner()
@@ -578,19 +578,29 @@ def temps_par_essai(tc):
     return [None if c is None or (i and tc[i - 1] is None) else max(0, c - (tc[i - 1] if i else 0)) for i, c in enumerate(tc)]
 
 
-def grille_temps(parent, lignes, tl, taille=24, lettres=True, mini=True):
+def moments_essais(tl):
+    """10.13 : moment (temps écoulé depuis le début) où chaque mot a été tenté ; vide dès qu'un essai est inconnu."""
+    c = 0; ok = True; r = []
+    for x in (tl or []):
+        if not ok or not isinstance(x, (int, float)): ok = False; r.append(None)
+        else: c += x; r.append(c)
+    return r
+
+
+def grille_temps(parent, lignes, tl, taille=24, lettres=True, mini=True, largeur=None, derniers=None):
     bg = design.fond_parent(parent); f = tk.Frame(parent, bg=bg)
-    avec = isinstance(tl, list) and any(isinstance(x, (int, float)) for x in tl); lt = max(38, round(taille * 1.5))
+    mo = moments_essais(tl); n0 = max(0, len(lignes) - derniers) if derniers else 0; mo = mo[n0:]; lignes = lignes[n0:]
+    avec = any(x is not None for x in mo); LT = 44; nb = max([1] + [len(c) for _, c in lignes])
+    if largeur: taille = max(14, min(taille, (largeur - (LT + 8 if avec else 0)) // nb - 4))  # tient toujours dans la largeur
     for k, (mot, cod) in enumerate(lignes):
         l = tk.Frame(f, bg=bg); l.pack(pady=2)
-        if avec: tk.Frame(l, bg=bg, width=lt, height=1).pack(side="left", padx=(0, 8))
         for i, c in enumerate(cod):
             t = Tuile(l, taille, mini=mini); t.config(text=(mot[i] if lettres and i < len(mot) else ""), bg=P[{"b": "bien", "m": "mal"}.get(c, "absent")]); t.pack(side="left", padx=2)
             if c not in "bm": design.arrondi(t, 1, 1, taille - 1, taille - 1, t.rayon, fill="", outline=P["bordure"], width=1.5)  # cases grises visibles sur le panneau
         if avec:
-            v = tl[k] if k < len(tl) else None
-            z = tk.Frame(l, bg=bg, width=lt, height=taille); z.pack(side="left", padx=(8, 0)); z.pack_propagate(False)
-            etiquette(z, mmss(v) if isinstance(v, (int, float)) else "", "chiffres", max(12, min(15, round(taille * 0.45))), P["texte2"]).pack(side="left")
+            v = mo[k] if k < len(mo) else None
+            z = tk.Frame(l, bg=bg, width=LT, height=taille); z.pack(side="left", padx=(8, 0)); z.pack_propagate(False)
+            etiquette(z, mmss(v) if v is not None else "", "chiffres", 13, P["texte2"]).pack(side="left")
     return f
 
 
@@ -624,7 +634,7 @@ def resume_partie(page, x):
                 etiquette(t, f"{n + 1}. {m['m']}", "chiffres", 15, None, True).pack(side="left")
                 inf = [f"{m['e']} essai{'s' if m['e'] > 1 else ''}" if m.get("v") else "raté"] + ([mmss(m["t"])] if isinstance(m.get("t"), (int, float)) else []) + ([f"{nombre(m['s'])} pts"] if m.get("v") else [])
                 etiquette(t, "  " + " · ".join(inf), "texte", 14, P["texte2"]).pack(side="left")
-                grille_temps(b, m.get("l") or [], m.get("tl"), min(22, taille(len(m["m"])))).pack(pady=(6, 0))
+                grille_temps(b, m.get("l") or [], m.get("tl"), min(22, taille(len(m["m"]))), largeur=420).pack(pady=(6, 0))
         else:
             etiquette(col, f"Dernier mot : {x['m']}", "texte", 14, P["texte2"]).pack(pady=(14, 0))
             etiquette(col, "Détail non enregistré (partie jouée avant la 10.9)", "texte", 14, P["texte2"]).pack(pady=(6, 0))
@@ -633,7 +643,7 @@ def resume_partie(page, x):
         for ch in x["m"]:
             t = Tuile(tl, taille(len(x["m"])), mini=True); t.config(text=ch, bg=P["bien"] if x["v"] else P["tuile"], fg=P["sur_bien"] if x["v"] else P["texte"]); t.pack(side="left", padx=2)
         etiquette(col, f"Trouvé en {x['e']} essai{'s' if x['e'] > 1 else ''} ✓" if x["v"] else "Perdu", "titre", 26).pack(pady=(10, 0))
-        if x.get("l"): grille_temps(col, x["l"], x.get("tl"), taille(len(x["m"]))).pack(pady=(14, 0))
+        if x.get("l"): grille_temps(col, x["l"], x.get("tl"), taille(len(x["m"])), largeur=440).pack(pady=(14, 0))
         else: etiquette(col, "Mots tentés non enregistrés (partie jouée avant la 10.9)", "texte", 14, P["texte2"]).pack(pady=(14, 0))
         stats(([("Temps", mmss(x["t"]), None)] if isinstance(x.get("t"), (int, float)) else []) + [("Essais", str(x["e"]) if x["v"] else "–", None)]
               + ([] if x["g"] == "mdj" else [("Score", nombre(x["s"]), P["mal_t"])]))

@@ -40,8 +40,15 @@ etape "Parcours multi : 4 autres modes"; (cd "$ICI/web" && timeout 500 node parc
 fi
 if groupe themes; then
 # Lisibilité des 40 thèmes : aucun texte ne doit se perdre dans son fond, sur chaque page (web puis PC) ; THEMES_PART=k/n répartit les thèmes entre jobs
-etape "Thèmes lisibles (web)"; (cd "$ICI/web" && timeout 900 node themes_contraste.js) 2>&1 | tee /tmp/t_th_web.txt | grep -E "^ÉCHEC|RÉSULTAT|EXCEPTION|Pages non mesurées"; verifier /tmp/t_th_web.txt
-etape "Thèmes lisibles (PC)"; timeout 600 xvfb-run -a -s "-screen 0 1280x900x24" $PY "$ICI/test_themes_pc.py" "$DEPOT" 2>&1 | tee /tmp/t_th_pc.txt | grep -E "^ÉCHEC|RÉSULTAT|Traceback"; verifier /tmp/t_th_pc.txt
+# 10.13 : sans ligne « RÉSULTAT » le test s'est arrêté avant la fin (bloqué, tué par le délai) : c'est un ÉCHEC, jamais un « OK » (le 07/12 le test PC a été tué au bout de 10 min et le job est resté vert) ;
+# le test PC, qui dure ~3,5 min, est relancé tout de suite une fois s'il se bloque
+sans_resultat() { grep -q "RÉSULTAT" "$1" || echo "ÉCHEC : le test s'est arrêté sans résultat (bloqué ou interrompu)" >> "$1"; }
+etape "Thèmes lisibles (web)"; (cd "$ICI/web" && timeout 900 node themes_contraste.js) 2>&1 | tee /tmp/t_th_web.txt | grep -E "^ÉCHEC|RÉSULTAT|EXCEPTION|Pages non mesurées"; sans_resultat /tmp/t_th_web.txt; verifier /tmp/t_th_web.txt
+etape "Thèmes lisibles (PC)"
+for essai in 1 2; do
+  timeout 420 xvfb-run -a -s "-screen 0 1280x900x24" $PY "$ICI/test_themes_pc.py" "$DEPOT" 2>&1 | tee /tmp/t_th_pc.txt | grep -E "^ÉCHEC|RÉSULTAT|Traceback|BLOQUÉ"
+  grep -q "RÉSULTAT" /tmp/t_th_pc.txt && break; [ "$essai" = 1 ] && echo "  [pas de résultat : nouvel essai du test PC]"
+done; sans_resultat /tmp/t_th_pc.txt; verifier /tmp/t_th_pc.txt
 fi
 S="$ICI/scenario.sh"
 if bloc croise-a; then
