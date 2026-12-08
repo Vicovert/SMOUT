@@ -58,7 +58,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
     if (a.msg !== b.msg && !(/Temps|^$/.test(a.msg) && /Temps|^$/.test(b.msg))) d.push(`message : « ${a.msg} » → « ${b.msg} »`);
     if (a.boutons !== b.boutons) d.push(`boutons : « ${a.boutons} » → « ${b.boutons} »`);
     return d; };
-  const salonDB = async () => (await db()).v7.lobbies[code];
+  const salonDB = async () => (await db()).smout.lobbies[code];
   const retourSalon = async () => { await ev(A, () => M.ramenerAuSalon()); return attendre(C, () => !!document.querySelector(".salon-joueurs") && !M.G?.minuteur, 15000) && attendre(A, () => !!document.querySelector(".salon-partie button.lancer"), 15000); };
   const pauseReprise = async p => {
     await ev(p, () => document.querySelector('button.icone[aria-label="Quitter"]').click()); await sleep(300); await clic(p, "Mettre en pause"); await sleep(800);

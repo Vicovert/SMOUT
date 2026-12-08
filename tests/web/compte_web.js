@@ -38,7 +38,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await saisir(a, MAIL, "croise1"); await clic(a, "Créer le compte"); await sleep(1200);
   const cA = await ev(a, () => lireConfig());
   ok("compte créé, joueur anonyme rattaché (même identifiant)", cA.compte_email === MAIL && (await ev(a, () => FB.uid)) === uidA, JSON.stringify(cA).slice(0, 160));
-  const enr = JSON.parse((((await db()).v7.comptes || {})[uidA] || {}).donnees || "{}");
+  const enr = JSON.parse((((await db()).smout.comptes || {})[uidA] || {}).donnees || "{}");
   ok("avancement envoyé au compte", enr.pseudo === "CAMILLE" && enr.stats && enr.stats.solo.parties === 5, JSON.stringify(enr).slice(0, 160));
   await ev(a, () => changerPseudo()); await sleep(200);
   ok("pseudo : « Connecté : adresse » et l'icône « Se déconnecter »", await ev(a, m => document.body.innerText.includes("Connecté : " + m), MAIL) && await ev(a, () => !!document.querySelector('button[aria-label="Se déconnecter"]')));
@@ -63,7 +63,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
 
   // changement sur B → compte → relu par A au chargement
   await ev(bb, () => majConfig({ mdj_serie: 9 })); await sleep(3500);
-  const enr2 = JSON.parse((((await db()).v7.comptes || {})[uidA] || {}).donnees || "{}");
+  const enr2 = JSON.parse((((await db()).smout.comptes || {})[uidA] || {}).donnees || "{}");
   ok("un changement est envoyé automatiquement au compte", enr2.mdj_serie === 9, String(enr2.mdj_serie));
   await a.reload({ waitUntil: "networkidle0" }); await sleep(1500);
   ok("au chargement, l'autre appareil relit l'avancement plus récent", (await ev(a, () => lireConfig().mdj_serie)) === 9);

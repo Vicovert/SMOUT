@@ -8,6 +8,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
 const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {};
 const SV = { ".sv": "timestamp" };
 const put = async (chemin, uid, v) => { const r = await fetch(`${BASE}/${chemin}.json?auth=tok-${uid}`, { method: "PUT", body: JSON.stringify(v) }); if (!r.ok) throw new Error("PUT refusé : " + chemin); };
+const admin = async (chemin, v) => { const r = await fetch(`${BASE}/__ecrire?chemin=${chemin}`, { method: "POST", body: JSON.stringify(v) }); if (!r.ok) throw new Error("écriture admin refusée : " + chemin); };  // 11.6 : /v7 en lecture seule, anciennes données semées sans règles
 const inscrire = async () => (await (await fetch(BASE + "/signup", { method: "POST", body: "{}" })).json()).localId;
 const V7 = ["pseudos", "codes_amis", "profils", "amis", "amis_demandes"];
 const v7De = d => JSON.stringify(V7.map(k => (d.v7 || {})[k] || null));
@@ -39,17 +40,17 @@ const v7De = d => JSON.stringify(V7.map(k => (d.v7 || {})[k] || null));
 
   // autres joueurs, seulement par la base : Xavier (n'a que /v7), Yves (demande envoyée dans /v7), Zoé (a réservé CLONE dans /v7), Rémi (RÉMOMY, /socle)
   const uX = await inscrire(), uY = await inscrire(), uZ = await inscrire(), uR = await inscrire();
-  await put(`v7/profils/${uX}`, uX, { pseudo: "XAVIER", code: "XAV234", vu: SV, salon: "", cree: Date.UTC(2026, 0, 2) });
-  await put(`v7/pseudos/XAVIER`, uX, uX); await put(`v7/codes_amis/XAV234`, uX, uX);
-  await put(`v7/pseudos/CLONE`, uZ, uZ);
+  await admin(`v7/profils/${uX}`, { pseudo: "XAVIER", code: "XAV234", vu: SV, salon: "", cree: Date.UTC(2026, 0, 2) });
+  await admin(`v7/pseudos/XAVIER`, uX); await admin(`v7/codes_amis/XAV234`, uX);
+  await admin(`v7/pseudos/CLONE`, uZ);
   const CREE = Date.UTC(2025, 2, 9);
 
   // 1. ancien joueur : pseudo réservé, code, date d'arrivée, un ami (Xavier) et une demande reçue (Yves), tout sous /v7
   const A = await joueur("ANCIEN", async u => {
-    await put(`v7/profils/${u}`, u, { pseudo: "ANCIEN", code: "ANC234", vu: SV, salon: "", cree: CREE });
-    await put(`v7/pseudos/ANCIEN`, u, u); await put(`v7/codes_amis/ANC234`, u, u);
-    await put(`v7/amis/${u}/${uX}`, u, true);
-    await put(`v7/amis_demandes/${u}/${uY}`, uY, { pseudo: "YVES", t: SV });
+    await admin(`v7/profils/${u}`, { pseudo: "ANCIEN", code: "ANC234", vu: SV, salon: "", cree: CREE });
+    await admin(`v7/pseudos/ANCIEN`, u); await admin(`v7/codes_amis/ANC234`, u);
+    await admin(`v7/amis/${u}/${uX}`, true);
+    await admin(`v7/amis_demandes/${u}/${uY}`, { pseudo: "YVES", t: SV });
   });
   let d = await db(); const uA = A.uid, s = d.socle || {};
   ok("ancien joueur : pseudo repris sous /socle", (s.pseudos || {}).ANCIEN === uA, JSON.stringify(s.pseudos));
@@ -89,10 +90,10 @@ const v7De = d => JSON.stringify(V7.map(k => (d.v7 || {})[k] || null));
   }
 
   // 3. pseudo jamais réservé dans /v7 : repris ; 4. pseudo réservé dans /v7 par un autre : refusé
-  const Bp = await joueur("BERTHE", async u => { await put(`v7/profils/${u}`, u, { pseudo: "BERTHE", code: "", vu: SV, salon: "", cree: CREE }); });
+  const Bp = await joueur("BERTHE", async u => { await admin(`v7/profils/${u}`, { pseudo: "BERTHE", code: "", vu: SV, salon: "", cree: CREE }); });
   d = await db();
   ok("pseudo non réservé dans /v7 : repris sous /socle", ((d.socle || {}).pseudos || {}).BERTHE === Bp.uid);
-  const C = await joueur("CLONE", async u => { await put(`v7/profils/${u}`, u, { pseudo: "CLONE", code: "", vu: SV, salon: "", cree: CREE }); });
+  const C = await joueur("CLONE", async u => { await admin(`v7/profils/${u}`, { pseudo: "CLONE", code: "", vu: SV, salon: "", cree: CREE }); });
   d = await db();
   ok("pseudo réservé dans /v7 par un autre : pas repris", !((d.socle || {}).pseudos || {}).CLONE);
   ok("pseudo réservé dans /v7 par un autre : « déjà pris » (multijoueur et réservation)", await ev(C, async () => !(await Pseudos.libre("CLONE")) && (await Pseudos.reserver("CLONE")) === "Ce pseudo est déjà pris."));

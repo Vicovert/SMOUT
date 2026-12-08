@@ -31,7 +31,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const lettres = p => ev(p, () => [...document.querySelector(".grille").querySelectorAll(".tuile")].map(t => t.textContent).join("").length);
   const dejaJoue = async p => { await ev(p, () => { solo("mdj"); }); return attendre(p, () => !!document.querySelector(".page-mdj-fini") && /Prochain mot dans/.test(document.body.innerText), 6000); };
   const stats = p => ev(p, () => { const s = lireStats(); return { parties: s.mdj.parties, vic: s.mdj.victoires, hist: s.historique.filter(x => x.g === "mdj").length, last: lireConfig().last_mdj === aujourdhui() }; });
-  const classement = async uid => ((await db()).v7.classements?.mdj || {})[uid];
+  const classement = async uid => ((await db()).smout.classements?.mdj || {})[uid];
 
   // --- 1. appareil A, déconnecté : le mot du jour demande un compte (10.1) ; A crée son compte puis le gagne du premier coup
   const A = await joueur("ALICE");
@@ -67,9 +67,9 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("B : le résumé de la partie a suivi le compte", await ev(B, () => Array.isArray(lireStats().historique.find(x => x.g === "mdj")?.l)));
   s = await stats(B); ok("B : statistiques du compte retrouvées (1 partie)", s.parties === 1 && s.vic === 1, JSON.stringify(s));
   // --- 4. déblocage par l'outil d'administration (debloquer_mdj.py) : le compte repasse à « pas joué » avec mdj_deblocage = le jour bloqué
-  const cpt = (await db()).v7.comptes[uA]; const dd = JSON.parse(cpt.donnees), jourA = dd.last_mdj;
+  const cpt = (await db()).smout.comptes[uA]; const dd = JSON.parse(cpt.donnees), jourA = dd.last_mdj;
   Object.assign(dd, { last_mdj: "", mdj_deblocage: jourA }); delete dd.mdj_en_cours; delete dd.mdj_resultat;
-  await fetch(`${BASE}/v7/comptes/${uA}.json?auth=tok-${uA}`, { method: "PUT", body: JSON.stringify({ donnees: JSON.stringify(dd), maj: { ".sv": "timestamp" } }) });
+  await fetch(`${BASE}/smout/comptes/${uA}.json?auth=tok-${uA}`, { method: "PUT", body: JSON.stringify({ donnees: JSON.stringify(dd), maj: { ".sv": "timestamp" } }) });
   await A.reload({ waitUntil: "networkidle0" }); await ev(A, () => FB.jeton()); await sleep(1500);
   await ev(A, () => { solo("mdj"); }); 
   ok("10.1 : mot du jour débloqué par l'administrateur : A peut le rejouer (grille vierge)", await attendre(A, () => !!document.querySelector(".clavier") && !document.querySelector(".page-mdj-fini"), 8000));

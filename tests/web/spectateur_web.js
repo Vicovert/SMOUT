@@ -30,7 +30,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   // joueurs factices (REST) qui restent actifs
   const faux = []; let code;
   const ajouterFaux = async n => { for (let i = 0; i < n; i++) { const r = await (await fetch(BASE + "/signup", { method: "POST", body: "{}" })).json();
-    const put = () => fetch(`${BASE}/v7/lobbies/${code}/players/${r.localId}.json?auth=${r.idToken}`, { method: "PATCH", body: JSON.stringify({ name: "F" + faux.length, score: 0, last_seen: { ".sv": "timestamp" }, arrivee: { ".sv": "timestamp" } }) });
+    const put = () => fetch(`${BASE}/smout/lobbies/${code}/players/${r.localId}.json?auth=${r.idToken}`, { method: "PATCH", body: JSON.stringify({ name: "F" + faux.length, score: 0, last_seen: { ".sv": "timestamp" }, arrivee: { ".sv": "timestamp" } }) });
     await put(); faux.push({ uid: r.localId, tok: r.idToken, put, actif: true }); } };
   const battre = setInterval(() => faux.forEach(f => f.actif && f.put().catch(() => {})), 4000);
 
@@ -46,21 +46,21 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("salon plein : on entre comme spectateur", await attendre(C, () => M.spectateur && !!document.querySelector(".salon-joueurs"), 10000));
   ok("l'hôte voit « 1 spectateur »", await attendre(A, () => /1 spectateur/.test(document.querySelector(".nb-spect")?.textContent || "")));
   ok("plein : pas de « Prendre la place »", !(await ev(C, () => !!document.querySelector(".action-place"))));
-  faux[5].actif = false; await fetch(`${BASE}/v7/lobbies/${code}/players/${faux[5].uid}.json?auth=${faux[5].tok}`, { method: "DELETE" });
+  faux[5].actif = false; await fetch(`${BASE}/smout/lobbies/${code}/players/${faux[5].uid}.json?auth=${faux[5].tok}`, { method: "DELETE" });
   ok("une place se libère : « Prendre la place » pour le spectateur", await attendre(C, () => [...document.querySelectorAll(".action-place")].some(x => x.textContent === "Prendre la place")));
   await ev(C, () => [...document.querySelectorAll(".action-place")].find(x => x.textContent === "Prendre la place").click());
-  ok("« Prendre la place » : le spectateur devient joueur", await attendre(C, () => !M.spectateur, 8000) && !!(await db()).v7.lobbies[code].players[uC] && !((await db()).v7.lobbies[code].spectateurs || {})[uC]);
+  ok("« Prendre la place » : le spectateur devient joueur", await attendre(C, () => !M.spectateur, 8000) && !!(await db()).smout.lobbies[code].players[uC] && !((await db()).smout.lobbies[code].spectateurs || {})[uC]);
   // B passe spectateur
   ok("« Passer spectateur » sur sa propre ligne (pas pour l'hôte)", await attendre(B, () => [...document.querySelectorAll(".action-place")].some(x => x.textContent === "Passer spectateur")) && !(await ev(A, () => [...document.querySelectorAll(".action-place")].some(x => x.textContent === "Passer spectateur"))));
   await ev(B, () => [...document.querySelectorAll(".action-place")].find(x => x.textContent === "Passer spectateur").click());
-  ok("« Passer spectateur » : B regarde, sa place est libre", await attendre(B, () => M.spectateur, 8000) && !(await db()).v7.lobbies[code].players[uB] && !!(await db()).v7.lobbies[code].spectateurs[uB]);
+  ok("« Passer spectateur » : B regarde, sa place est libre", await attendre(B, () => M.spectateur, 8000) && !(await db()).smout.lobbies[code].players[uB] && !!(await db()).smout.lobbies[code].spectateurs[uB]);
   // partie : B la regarde
   await attendre(A, () => !document.querySelector(".salon-partie button.lancer")?.disabled, 8000);
   await ev(A, () => document.querySelector(".salon-partie button.lancer").click());
   ok("partie : le spectateur a la vue spectateur (pas de clavier, grilles de tous les joueurs)", await attendre(B, () => !!document.querySelector(".vue-spect") && !document.querySelector(".clavier")?.isConnected, 15000)
-    && (await ev(B, () => document.querySelectorAll(".vue-spect .grille").length)) === Object.keys((await db()).v7.lobbies[code].players).length);
+    && (await ev(B, () => document.querySelectorAll(".vue-spect .grille").length)) === Object.keys((await db()).smout.lobbies[code].players).length);
   ok("partie : le code du salon est affiché pour les joueurs", await attendre(C, c => [...document.querySelectorAll(".stat")].some(x => x.textContent.includes("Salon") && x.textContent.includes(c)), 8000, code));
-  ok("spectateur : aucune écriture dans la partie", (await ev(B, c => FB.ok("PUT", `lobbies/${c}/match_data/${FB.uid}/0`, { c: ["B"], l: ["A"] }), code)) === false && !((await db()).v7.lobbies[code].match_data || {})[uB]);
+  ok("spectateur : aucune écriture dans la partie", (await ev(B, c => FB.ok("PUT", `lobbies/${c}/match_data/${FB.uid}/0`, { c: ["B"], l: ["A"] }), code)) === false && !((await db()).smout.lobbies[code].match_data || {})[uB]);
   // D demande à regarder : refusée, puis E annule, puis D acceptée
   const D = await joueur("DAVID"), E = await joueur("EMMA"), uD = await ev(D, () => FB.uid);
   await entrer(D, code);
@@ -76,7 +76,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("demande annulée : elle disparaît chez l'hôte", await attendre(A, () => document.querySelector(".cloche .badge")?.classList.contains("cache"), 8000));
   await entrer(D, code); await attendre(A, () => !!document.querySelector(".tiroir .dem-oui"), 8000);
   await ev(A, () => document.querySelector(".tiroir .dem-oui").click());
-  ok("demande acceptée : le demandeur regarde la partie en spectateur", await attendre(D, () => M.spectateur && !!document.querySelector(".vue-spect"), 12000) && !!(await db()).v7.lobbies[code].spectateurs[uD]);
+  ok("demande acceptée : le demandeur regarde la partie en spectateur", await attendre(D, () => M.spectateur && !!document.querySelector(".vue-spect"), 12000) && !!(await db()).smout.lobbies[code].spectateurs[uD]);
   ok("aucune fenêtre native ni erreur JavaScript", !err.length, err.join(" | "));
   clearInterval(battre);
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);

@@ -14,16 +14,16 @@ async function faux(code, n) {  // n joueurs factices inscrits dans le salon (je
   const out = [];
   for (let i = 0; i < n; i++) {
     const r = await (await fetch(BASE + "/signup", { method: "POST", body: "{}" })).json();
-    const put = () => fetch(`${BASE}/v7/lobbies/${code}/players/${r.localId}.json?auth=${r.idToken}`, { method: "PATCH", body: JSON.stringify({ name: NOMS[i], score: 0, last_seen: { ".sv": "timestamp" } }) });
+    const put = () => fetch(`${BASE}/smout/lobbies/${code}/players/${r.localId}.json?auth=${r.idToken}`, { method: "PATCH", body: JSON.stringify({ name: NOMS[i], score: 0, last_seen: { ".sv": "timestamp" } }) });
     await put(); out.push({ uid: r.localId, put });
     if (process.env.VIVANT) {  // joueurs « vivants » : chacun a SON thème, une ligne déjà jouée et une frappe en cours
-      const th = THEMES_TEST[i % THEMES_TEST.length], H = `${BASE}/v7/lobbies/${code}`, A = `?auth=${r.idToken}`;
+      const th = THEMES_TEST[i % THEMES_TEST.length], H = `${BASE}/smout/lobbies/${code}`, A = `?auth=${r.idToken}`;
       await fetch(`${H}/players/${r.localId}.json${A}`, { method: "PATCH", body: JSON.stringify({ theme: th, frappe: "AB" + "CDE".slice(0, i % 3) }) });
       out[i].apres = () => fetch(`${H}/match_data/${r.localId}/0.json${A}`, { method: "PUT", body: JSON.stringify({ c: ["B", "A", "M", "A", "M", "A"], l: ["A", "R", "T", "I", "S", "T"] }) });
     }
   }
   const t = setInterval(() => out.forEach(o => o.put().catch(() => {})), 4000);
-  return { out, stop: () => clearInterval(t), retirer: async i => fetch(`${BASE}/v7/lobbies/${code}/players/${out[i].uid}.json?auth=tok-${out[i].uid}`, { method: "DELETE" }) };
+  return { out, stop: () => clearInterval(t), retirer: async i => fetch(`${BASE}/smout/lobbies/${code}/players/${out[i].uid}.json?auth=tok-${out[i].uid}`, { method: "DELETE" }) };
 }
 (async () => {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });

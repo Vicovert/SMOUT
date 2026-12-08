@@ -7,7 +7,7 @@ import json, os, sys
 
 BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app"
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOSSIERS_SMOUT = ("lobbies", "v5", "v7")  # les seuls dossiers racine qui appartiennent à SMOUT (règles et données)
+DOSSIERS_SMOUT = ("lobbies", "v5", "v7", "smout")  # 11.6 : /smout ; /v7 gardé en lecture seule  # les seuls dossiers racine qui appartiennent à SMOUT (règles et données)
 
 
 def fusionner(depot, en_ligne):

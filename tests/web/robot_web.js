@@ -9,7 +9,7 @@ const db = async () => (await (await fetch("http://127.0.0.1:9000/__admin.json")
 let b, p;
 async function fin(ok) {
   R.ok = ok && !R.erreurs.length;
-  try { const d = await db(); const lb = d.v7.lobbies[R.code]; R.scores_base = Object.fromEntries(Object.values(lb.players).map(x => [x.name, x.score]));
+  try { const d = await db(); const lb = d.smout.lobbies[R.code]; R.scores_base = Object.fromEntries(Object.values(lb.players).map(x => [x.name, x.score]));
     if (lb.piege_recap) { R.recap_piege = lb.piege_recap; R.uids = Object.fromEntries(Object.entries(lb.players).map(([u, v]) => [u, v.name])); } } catch (e) {}
   fs.writeFileSync(S.sortie, JSON.stringify(R, null, 1)); log("fin", R.ok ? "OK" : "ÉCHEC");
   try { await p.evaluate(() => M.quitter()); await sleep(1500); await b.close(); } catch (e) {}
@@ -54,16 +54,16 @@ async function jeuPiege(manche) {
   if (!(await attendre(() => (M.G && M.G.phase === "devine") || /Manche terminée|Bien joué|Tu regardes/.test(document.body.innerText), 90000))) { log("ÉCHEC pas de mot à deviner"); return fin(false); }
   if (!(await enDevine())) return;
   const uid = await ev(() => FB.uid), pid = await ev(() => M.reglages.piege_id), code = R.code;
-  const secret = (await db()).v7.pieges[code][pid][uid].mot;  // le robot « triche » via l'admin du faux serveur
+  const secret = (await db()).smout.pieges[code][pid][uid].mot;  // le robot « triche » via l'admin du faux serveur
   R.mots.push(secret);
   if (manche === 1) {  // frappe en direct, mots à trouver des autres et thèmes des autres (vérifiés dans la base et à l'écran)
     await p.keyboard.type(secret.slice(1, 3).toLowerCase(), { delay: 15 }); await sleep(1300);
-    const d0 = await db(), pl = d0.v7.lobbies[code].players, fr = (pl[uid] || {}).frappe;
+    const d0 = await db(), pl = d0.smout.lobbies[code].players, fr = (pl[uid] || {}).frappe;
     if (fr !== secret.slice(0, 3).toUpperCase()) { log("ÉCHEC frappe en direct non publiée", fr, secret.slice(0, 3)); return fin(false); }
     log("frappe en direct publiée :", fr); await p.keyboard.press("Backspace"); await p.keyboard.press("Backspace");
     const autres = Object.keys(pl).filter(u => u !== uid);
     for (const u of autres) {
-      const motAdv = ((d0.v7.pieges[code][pid] || {})[u] || {}).mot, th = (pl[u] || {}).theme || {};
+      const motAdv = ((d0.smout.pieges[code][pid] || {})[u] || {}).mot, th = (pl[u] || {}).theme || {};
       if (motAdv && !(await attendre(m => [...document.querySelectorAll("div.gras")].some(x => /^(Mot à trouver|Mot|Ton mot) : /.test(x.textContent) && x.textContent.endsWith(m)), 20000, motAdv))) { log("ÉCHEC le mot à trouver de l'adversaire n'est pas affiché", motAdv); return fin(false); }
       if (th.b && !(await attendre(b => [...document.querySelectorAll(".grille.mini")].some(g => g.parentElement.style.getPropertyValue("--bien").toLowerCase() === b.toLowerCase()), 10000, th.b))) { log("ÉCHEC thème de l'adversaire non appliqué à sa grille", JSON.stringify(th)); return fin(false); }
     }
@@ -76,7 +76,7 @@ async function jeuPiege(manche) {
   for (let k = 0; k < coups.length; k++) {
     await p.keyboard.type(coups[k].slice(1).toLowerCase(), { delay: 15 }); await p.keyboard.press("Enter");
     let verdict = "";
-    for (let i = 0; i < 750 && !verdict; i++) { verdict = ((((await db()).v7.lobbies[code].piege_verdicts || {})[uid] || {})[`e${k}`]) || ""; if (!verdict) await sleep(200); }
+    for (let i = 0; i < 750 && !verdict; i++) { verdict = ((((await db()).smout.lobbies[code].piege_verdicts || {})[uid] || {})[`e${k}`]) || ""; if (!verdict) await sleep(200); }
     if (!verdict) { log("ÉCHEC pas de verdict pour", coups[k]); return fin(false); }
     nb = k + 1; if (/^B+$/.test(verdict)) trouve = true;
     await sleep(900);
@@ -125,7 +125,7 @@ async function jeuPiege(manche) {
     if (!(await attendre(() => M.lobby !== "", 20000))) { log("ÉCHEC création"); return fin(false); }
     R.code = await ev(() => M.lobby); log("salon créé", R.code);
   } else {
-    const trouver = async () => { const idx = ((await db()).v7 || {}).index || {}; const c = Object.entries(idx).filter(([k, v]) => v.status === "waiting" && v.hote === S.hote).sort((a, b) => b[1].maj - a[1].maj); return c.length ? c[0][0] : null; };
+    const trouver = async () => { const idx = ((await db()).smout || {}).index || {}; const c = Object.entries(idx).filter(([k, v]) => v.status === "waiting" && v.hote === S.hote).sort((a, b) => b[1].maj - a[1].maj); return c.length ? c[0][0] : null; };
     await clicTexte("button", "Rejoindre un salon"); await sleep(500);
     let code = null; for (let i = 0; i < 300 && !(code = await trouver()); i++) await sleep(300);
     if (!code) { log("ÉCHEC salon introuvable"); return fin(false); }
@@ -215,7 +215,7 @@ async function jeuPiege(manche) {
     }
     if (!(await attendre(() => document.querySelector(".podium, .fin-coop"), 90000))) { log("ÉCHEC pas de résultats"); return fin(false); }
     await sleep(2500);
-    const d = await db(); const res = Object.fromEntries(Object.values(d.v7.lobbies[R.code].players).map(x => [x.name, x.score]));
+    const d = await db(); const res = Object.fromEntries(Object.values(d.smout.lobbies[R.code].players).map(x => [x.name, x.score]));
     (R.resultats ||= []).push(res); log("résultats", JSON.stringify(res));
     R.texte_podium = await ev(() => document.querySelector(".titre").textContent + " | " + [...document.querySelectorAll(".tableau .r:not(.h)")].map(r => r.textContent).join(" ; "));
     if (S.capture) await p.screenshot({ path: S.capture });

@@ -24,7 +24,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const ev = (p, f, ...a) => p.evaluate(f, ...a);
   const attendre = async (p, f, t = 15000, ...a) => { const fin = Date.now() + t; while (Date.now() < fin) { try { if (await ev(p, f, ...a)) return true; } catch (e) {} await sleep(250); } return false; };
   const clic = (p, t) => ev(p, t => { const e = [...document.querySelectorAll("button")].find(x => x.textContent.trim() === t && x.offsetParent); if (e) e.click(); return !!e; }, t);
-  const salon = async () => (await db()).v7.lobbies[code];
+  const salon = async () => (await db()).smout.lobbies[code];
 
   const A = await joueur("ALICE"), B = await joueur("BOB");
   await ev(A, () => multiAccueil()); await sleep(400); await ev(A, () => document.querySelector("button.a-creer").click()); await sleep(400);

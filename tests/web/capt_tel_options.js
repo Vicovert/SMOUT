@@ -7,7 +7,7 @@ const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://1
   const err = [], t0 = Date.now();
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const lundi = n => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * n); return iso(d); };
-  const put = (chemin, u, data) => fetch(`${BASE}/v7/${chemin}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify(data) });
+  const put = (chemin, u, data) => fetch(`${BASE}/smout/${chemin}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify(data) });
   const SV = { ".sv": "timestamp" };
   // [pseudo, mots cette semaine, moyenne, temps, série, mots semaine dernière, semaines gagnées avant]
   for (const [n, m, moy, tps, ser, prec, gagnees] of [["ZEBULON", 6, 3.3, 72, 6, 6, 2], ["YANN", 6, 3.8, 96, 3, 7, 4], ["WALTER", 5, 2.5, 48, 12, 5, 1], ["EVA", 5, 3.2, 65, 4, 6, 0], ["JORIS", 3, 4, 125, 2, 5, 0], ["MAYA", 2, 3.5, 80, 1, 4, 0], ["LEO", 1, 4, 140, 1, 3, 0]]) {
@@ -15,7 +15,7 @@ const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://1
     await put(`classements/hebdo/${lundi(0)}/${u}`, u, { pseudo: n, mots: m, moyenne: moy, temps: tps, actuelle: ser, maj: SV });
     await put(`classements/hebdo/${lundi(1)}/${u}`, u, { pseudo: n, mots: prec, moyenne: 3.4, actuelle: ser, maj: SV });
     await put(`classements/mdj/${u}`, u, { pseudo: n, meilleure: 15, actuelle: ser, trouves: 40 + m * 7, maj: SV });
-    await put(`profils/${u}`, u, { pseudo: n, code: "", vu: SV, salon: "", cree: Date.UTC(2026, 9, 3) });
+    await put(`../socle/profils/${u}`, u, { pseudo: n, code: "", vu: SV, salon: "", cree: Date.UTC(2026, 9, 3) });
     for (let k = 0; k < gagnees; k++) {  // victoires des semaines d'avant (podiums)
       const sem = lundi(2 + k + (n === "YANN" ? 0 : n === "ZEBULON" ? 4 : 8));
       await put(`classements/hebdo/${sem}/${u}`, u, { pseudo: n, mots: 7, moyenne: 2.9, actuelle: 5, maj: SV }); await put(`podiums/${sem}`, u, { nb: 5, p1: { uid: u, pseudo: n, mots: 7 } });

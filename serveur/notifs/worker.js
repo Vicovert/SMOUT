@@ -3,10 +3,10 @@
    - POST /notifier  : { type: "ami" | "accepte" | "invitation", cible, code? } avec « Authorization: Bearer <jeton Firebase> ».
                        L'expéditeur est celui du jeton ; l'événement doit exister dans la base (sinon refusé) : pas de spam possible.
    - toutes les 15 min : rappel du mot du jour à l'heure choisie par chaque joueur, s'il ne l'a pas encore joué.
-   Lit la base en administrateur (secret FIREBASE_SA, posé par le workflow) : abonnements v7/push/<uid>, clé VAPID v7/serveur/vapid
+   Lit la base en administrateur (secret FIREBASE_SA, posé par le workflow) : abonnements smout/push/<uid>, clé VAPID smout/serveur/vapid (11.6 : avant /v7)
    (créée au premier appel, illisible par les joueurs). Notifications chiffrées selon RFC 8291 (aes128gcm) et signées VAPID (RFC 8292). */
 const PROJET = "smout-multi";
-const RACINE_BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app", BASE = RACINE_BASE + "/v7";  // 11.5 : chemin commençant par « / » = depuis la racine (/socle/…)
+const RACINE_BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app", BASE = RACINE_BASE + "/smout";  // 11.6 : dossier de SMOUT ; chemin commençant par « / » = depuis la racine (/socle/…, /v7/…)
 const SITE = "https://vicovert.github.io/SMOUT/";
 
 const enc = s => new TextEncoder().encode(s);
@@ -137,7 +137,7 @@ async function routeNotifier(req, env) {
   const cle = `${type}_${de}_${code}`.replace(/[^A-Za-z0-9_]/g, ""), dernier = await lire(env, `serveur/envois/${cible}/${cle}`);
   if (typeof dernier === "number" && Date.now() - dernier < 60000) return reponse({ envoye: 0, repete: true });
   await base(env, "PUT", `serveur/envois/${cible}/${cle}`, Date.now());
-  const pseudo = String((await lire(env, `/socle/profils/${de}/pseudo`)) || (await lire(env, `profils/${de}/pseudo`)) || "Un joueur").slice(0, 30);
+  const pseudo = String((await lire(env, `/socle/profils/${de}/pseudo`)) || (await lire(env, `/v7/profils/${de}/pseudo`)) || "Un joueur").slice(0, 30);
   const texte = type === "ami" ? `${pseudo} veut être ton ami` : type === "accepte" ? `${pseudo} a accepté ta demande d'ami` : `${pseudo} t'invite dans son salon`;
   return reponse({ envoye: await notifier(env, cible, { type, titre: "SMOUT", texte, lien, etiquette: `${type}-${de}` }) });
 }
