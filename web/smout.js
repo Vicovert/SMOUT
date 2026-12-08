@@ -5,6 +5,9 @@ const VERSION_APP = D.version;
 const FIREBASE_URL = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app/";
 const FIREBASE_API_KEY = "AIzaSyCUliQiMhKmHZzxrMK6k35Gt0z7zBfZP3g";
 const RACINE = "v7";
+// 11.5 : compte public commun aux jeux de la plateforme (pseudo, code ami, profil, amis, demandes) : dossier /socle (dépôt SOCLE_JEUX).
+// Un chemin qui commence par « / » est absolu (/socle/…) ; sinon il est sous /v7. /v7 garde les anciennes données (lues pour la reprise, jamais modifiées par elle).
+const SOCLE = "/socle/";
 const FLUX_URL = window.SMOUT_FLUX_URL || FIREBASE_URL;  // 11.1 : flux temps réel (les tests le dirigent vers le faux serveur)
 const NOTIFS_URL = "https://smout-notifs.vicdosreis.workers.dev";  // 10.0 : serveur des vraies notifications (serveur/notifs, Cloudflare)
 const VERSION_JEU = "9.1";  // 9.1 : spectateurs et demandes pour regarder une partie en cours (les clients plus anciens entraient en joueur)
@@ -735,7 +738,7 @@ function panneauProfil(onglet = null, apres = null) {
   const v = h("div.voile.tiroir-profil", { onclick: e => { if (e.target === v) fermer(); } }, h("div.ti", {}, tete, h("div.ti-onglets", {}, bAmis, bProfil), corps));
   document.body.append(v); nettoyageEcran.push(() => { ouvert = false; v.remove(); clearInterval(minuteur); });
   nomTete.textContent = capitaliser(pseudo());
-  if (Compte.email() && FB.uid) FB.get(`profils/${FB.uid}`).then(pr => { const c = pr && pr.cree; if (c && ouvert) sousTete.textContent = "Joueur depuis " + new Date(c).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); }).catch(() => {});
+  if (Compte.email() && FB.uid) FB.get(`${SOCLE}profils/${FB.uid}`).then(pr => { const c = pr && pr.cree; if (c && ouvert) sousTete.textContent = "Joueur depuis " + new Date(c).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); }).catch(() => {});
   const majBadge = () => { const n = notificationsAmis(); badge.textContent = String(n); badge.classList.toggle("cache", !n); };
   let dessinerAmis = null;
   function montrer(o) {
@@ -781,7 +784,7 @@ function panneauProfil(onglet = null, apres = null) {
     const ligne = (n, i, st, cls, act, u) => h("div.ti-ami", {}, avatar(n, 34, i), h("div", { style: { minWidth: 0 } }, h("div.n", {}, capitaliser(n), u && series[u] ? flamme(series[u]) : null), h("div.st", {}, h("span.pt." + cls), st)), h("div.act", {}, act));
     async function dessiner() {
       if (!Amis.code) await Amis.assurerProfil(); lblCode.textContent = Amis.code || "······";
-      await Amis.charger(); Amis.demandes = await FB.get(`amis_demandes/${FB.uid}`) || {};
+      await Amis.charger(); Amis.demandes = await FB.get(`${SOCLE}amis_demandes/${FB.uid}`) || {};
       { const iv = await FB.get(`invitations/${FB.uid}`) || {}, now = FB.maintenant() * 1000; Amis.invitations = Object.fromEntries(Object.entries(iv).filter(([, x]) => x && now - (x.t || 0) < 10 * 60000)); }
       majPastilleAmis(); majBadge();
       try { series = Object.fromEntries((await Classements.lire("mdj")).map(e => [e.uid, e.actuelle])); } catch (e) {}
@@ -795,7 +798,7 @@ function panneauProfil(onglet = null, apres = null) {
       const ids = Object.keys(Amis.liste).sort((a, b) => Number(Amis.statut(Amis.profils[b])[2]) - Number(Amis.statut(Amis.profils[a])[2]));
       zoneAmis.replaceChildren(h("div.ti-sect", {}, `Mes amis (${ids.length})`), ...(ids.length ? ids.map((u, i) => { const p = Amis.profils[u] || {}, [st, cls] = Amis.statut(p);
         const act = cls === "jeu" ? bouton("Rejoindre", () => { fermer(); rejoindreSalonAmi(p.salon); }, { variante: "discret", largeur: 100 })
-          : M.lobby && cls === "on" ? bouton("Inviter", () => Amis.inviter(u), { largeur: 90 })
+          : M.lobby && cls === "on" && !autreJeu(p) ? bouton("Inviter", () => Amis.inviter(u), { largeur: 90 })
           : h("button.lien.retirer-ami", { style: { color: "var(--texte2)", fontSize: "13px" }, onclick: async () => { if (await confirmer("Retirer cet ami ?", `${capitaliser(p.pseudo || "?")} ne sera plus dans ta liste (et toi plus dans la sienne).`, "Retirer")) { await Amis.retirer(u); dessiner(); } } }, "Retirer");
         const l = ligne(p.pseudo || "?", i, st, cls, act, u); l.style.cursor = "pointer"; l.addEventListener("click", e => { if (!e.target.closest("button")) ficheJoueur(u); }); return l; }) : [h("div.t2", { style: { fontSize: "13px" } }, "Pas encore d'amis : donne ton code ou entre le leur.")]));
     }
@@ -1481,9 +1484,9 @@ const FB = {
     try {
       const t = await this.jeton(); if (!t) return { ok: false };
       // 9.1 : un spectateur n'écrit rien dans la partie (seulement sa fiche de spectateur, ses demandes, son horloge, son compte)
-      if (method !== "GET" && typeof M !== "undefined" && M.spectateur && !/^(horloge|comptes|demandes|profils|amis|amis_demandes|invitations|codes_amis|pseudos)\/|\/spectateurs\//.test(path)) return { ok: false };
+      if (method !== "GET" && typeof M !== "undefined" && M.spectateur && !/^(horloge|comptes|demandes|profils|amis|amis_demandes|invitations|codes_amis|pseudos)\/|^\/socle\/|\/spectateurs\//.test(path)) return { ok: false };
       const avant = Date.now();
-      const r = await (keepalive ? fetch : fetchLimite)(`${FIREBASE_URL}${RACINE}/${path}.json?auth=${t}`, { method, keepalive, headers: { "Content-Type": "application/json" }, body: data === undefined ? undefined : JSON.stringify(data) });
+      const r = await (keepalive ? fetch : fetchLimite)(`${FIREBASE_URL}${path.startsWith("/") ? path.slice(1) : RACINE + "/" + path}.json?auth=${t}`, { method, keepalive, headers: { "Content-Type": "application/json" }, body: data === undefined ? undefined : JSON.stringify(data) });
       let j = null; try { j = await r.json(); } catch (e) {}
       if (method !== "GET" && typeof M !== "undefined" && M.lobby && path.startsWith(`lobbies/${M.lobby}`)) M.ecrit = Date.now();  // 11.1 : le flux doit d'abord montrer cette écriture
       return { ok: r.ok, data: j, rtt: Date.now() - avant, avant };
@@ -1833,30 +1836,64 @@ async function demanderARegarder(c, motDePasse, preuve) {
    invitations (invitations/<cible>/<code du salon>) : on rejoint sans taper le code, le mot de passe reste demandé.
    Même logique que amis.py côté PC. */
 const ALPHA_AMI = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+// 11.5 : nom de l'autre jeu de la plateforme auquel joue un ami (profil /socle : jeu = "remomy"…), sinon null
+const NOMS_JEUX = { remomy: "RÉMOMY" };
+const autreJeu = p => p && p.jeu && p.jeu !== "smout" ? NOMS_JEUX[p.jeu] || String(p.jeu).toUpperCase() : null;
 const Amis = {
   code: "", liste: {}, profils: {}, demandes: {}, invitations: {}, vues: new Set(), minuteur: null, n: 0,
   actif() { return !!Compte.email() && !!FB.uid; },
-  async assurerProfil() {
-    const pr = await FB.get(`profils/${FB.uid}`) || {};
+  assurerProfil() {  // 11.5 : un seul à la fois (minuteur et écran Amis en même temps : la reprise ne se fait qu'une fois)
+    if (!this.profilEnCours) this.profilEnCours = this.assurerProfil1().finally(() => { this.profilEnCours = null; });
+    return this.profilEnCours;
+  },
+  async assurerProfil1() {
+    // 11.5 : une lecture qui échoue (pas encore connecté, hors ligne) n'est jamais prise pour « pas de profil » : rien n'est écrit
+    // (avant, un nouveau code ami était tiré et la date d'arrivée écrasée)
+    if (!(await FB.jeton()) || !FB.uid) return;
+    const lu = await FB.req("GET", `${SOCLE}profils/${FB.uid}`); if (!lu.ok) return;
+    const existant = lu.data;
+    let pr = existant;
+    if (!pr) { pr = await this.reprendreV7(); if (pr === undefined) return; }  // 11.5 : première ouverture depuis le passage au socle : reprise de /v7
+    pr = pr || {};
+    if (existant && existant.pseudo && pseudoAnonyme()) majConfig({ pseudo: nettoyerPseudo(existant.pseudo), pseudo_reserve: nettoyerPseudo(existant.pseudo) });  // pseudo choisi dans un autre jeu de la plateforme
     let code = pr.code || "";
-    if (!code || (await FB.get(`codes_amis/${code}`)) !== FB.uid) {
+    if (code) { const c = await FB.req("GET", `${SOCLE}codes_amis/${code}`); if (!c.ok) return; if (c.data !== FB.uid) code = ""; }
+    if (!code) {
       code = "";
-      for (let i = 0; i < 8 && !code; i++) { const c = Array.from({ length: 6 }, () => ALPHA_AMI[Math.floor(Math.random() * ALPHA_AMI.length)]).join(""); if (await FB.ok("PUT", `codes_amis/${c}`, FB.uid)) code = c; }
+      for (let i = 0; i < 8 && !code; i++) { const c = Array.from({ length: 6 }, () => ALPHA_AMI[Math.floor(Math.random() * ALPHA_AMI.length)]).join(""); if (!(await FB.get(`codes_amis/${c}`)) && await FB.ok("PUT", `${SOCLE}codes_amis/${c}`, FB.uid)) code = c; }  // libre sous /socle et sous /v7
     }
     this.code = code;
-    await FB.ok("PATCH", `profils/${FB.uid}`, Object.assign({ pseudo: pseudo(), code, vu: SV, salon: M.lobby || "" }, pr.cree ? {} : { cree: SV }));
+    await FB.ok("PATCH", `${SOCLE}profils/${FB.uid}`, Object.assign({ pseudo: pseudo(), code, vu: SV, salon: M.lobby || "", jeu: "smout" }, existant && existant.cree ? {} : { cree: pr.cree || SV }));
+  },
+  // 11.5 : compte de SMOUT d'avant le socle (données seulement sous /v7) : pseudo (s'il est à lui ou réservé par personne), code ami, date d'arrivée,
+  // amis et demandes reçues recopiés sous /socle (les règles de /socle vérifient ces copies contre /v7). /v7 n'est ni modifié ni supprimé.
+  async reprendreV7() {  // undefined si la lecture de /v7 échoue (on réessaiera), null s'il n'y a rien à reprendre
+    const l7 = await FB.req("GET", `profils/${FB.uid}`); if (!l7.ok) return undefined;
+    const p7 = l7.data;
+    if (!p7) return null;
+    const pr = {}, ps = pseudoAnonyme() ? nettoyerPseudo(p7.pseudo || "").trim() : pseudo(), k = encodeURIComponent(ps);
+    if (ps && ps !== "ANONYME") {
+      const [v7, sc] = await Promise.all([FB.get(`pseudos/${k}`), FB.get(`${SOCLE}pseudos/${k}`)]);
+      if ((!v7 || v7 === FB.uid) && (sc === FB.uid || (!sc && await FB.ok("PUT", `${SOCLE}pseudos/${k}`, FB.uid)))) { pr.pseudo = ps; majConfig({ pseudo: ps, pseudo_reserve: ps }); }
+    }
+    if (p7.code) { const sc = await FB.get(`${SOCLE}codes_amis/${p7.code}`); if (sc === FB.uid || (!sc && await FB.ok("PUT", `${SOCLE}codes_amis/${p7.code}`, FB.uid))) pr.code = p7.code; }
+    if (typeof p7.cree === "number") pr.cree = p7.cree;
+    const [amis, dem] = await Promise.all([FB.get(`amis/${FB.uid}`), FB.get(`amis_demandes/${FB.uid}`)]);
+    await Promise.all(Object.keys(amis || {}).map(u => FB.ok("PUT", `${SOCLE}amis/${FB.uid}/${u}`, true)));
+    await Promise.all(Object.entries(dem || {}).filter(([, x]) => x && x.pseudo && typeof x.t === "number").map(([u, x]) => FB.ok("PUT", `${SOCLE}amis_demandes/${FB.uid}/${u}`, { pseudo: String(x.pseudo).slice(0, 30), t: x.t })));
+    return pr;
   },
   async tic() {  // signe de vie (toutes les 30 s) et relève des demandes et invitations (toutes les 10 s)
     if (!Compte.email()) { this.code = ""; this.couper(); this.majBandeau(); return; }  // sans compte : rien (pas de connexion ouverte pour rien)
     if (!FB.uid && !(await FB.jeton())) return;
     if (!this.code || this.uidCode !== FB.uid) { this.uidCode = FB.uid; await this.assurerProfil(); }  // (autre compte : autre code)
-    else if (this.n++ % 3 === 0) FB.patch(`profils/${FB.uid}`, { pseudo: pseudo(), vu: SV, salon: M.lobby || "" });
+    else if (this.n++ % 3 === 0) FB.patch(`${SOCLE}profils/${FB.uid}`, { pseudo: pseudo(), vu: SV, salon: M.lobby || "", jeu: "smout" });
     if (this.n % 3 === 1) Classements.pousser();  // 9.4 : classements (seulement si les valeurs ont changé)
     if (this.n % 3 === 2 && !enJeu) Compte.tirer().then(neuf => { if (neuf) { chargerTheme(); if (enAccueil) accueil(); } }).catch(() => {});  // 10.2 : correction faite par l'administrateur appliquée sans relancer
     await this.relever(); this.ecouter();
   },
   async relever() {  // demandes d'amis et invitations reçues
-    this.demandes = await FB.get(`amis_demandes/${FB.uid}`) || {};
+    this.demandes = await FB.get(`${SOCLE}amis_demandes/${FB.uid}`) || {};
     const inv = await FB.get(`invitations/${FB.uid}`) || {}, now = FB.maintenant() * 1000;
     this.invitations = Object.fromEntries(Object.entries(inv).filter(([, v]) => v && now - (v.t || 0) < 10 * 60000));
     this.majBandeau(); majPastilleAmis();
@@ -1868,8 +1905,8 @@ const Amis = {
     const t = await FB.jeton(); if (!t || this.flux) return;
     const vite = () => { clearTimeout(this.attente); this.attente = setTimeout(() => this.relever(), 150); };
     this.uidFlux = FB.uid;
-    this.flux = ["amis_demandes", "invitations"].map(c => {
-      const es = new EventSource(`${FIREBASE_URL}${RACINE}/${c}/${FB.uid}.json?auth=${t}`);
+    this.flux = ["socle/amis_demandes", `${RACINE}/invitations`].map(c => {  // 11.5 : demandes d'amis sous /socle
+      const es = new EventSource(`${FIREBASE_URL}${c}/${FB.uid}.json?auth=${t}`);
       es.addEventListener("put", vite); es.addEventListener("patch", vite);
       es.addEventListener("auth_revoked", () => this.couper()); es.addEventListener("cancel", () => this.couper());
       es.onerror = () => this.couper();  // coupé (jeton expiré, réseau…) : rouvert au prochain relevé
@@ -1881,7 +1918,7 @@ const Amis = {
   async ajouter(codeBrut) {
     const code = String(codeBrut || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (code.length !== 6) return "Un code ami fait 6 caractères.";
-    const uid = await FB.get(`codes_amis/${code}`);
+    const uid = await FB.get(`${SOCLE}codes_amis/${code}`) || await FB.get(`codes_amis/${code}`);  // 11.5 : ou ancien code (joueur pas encore passé au socle)
     if (!uid) return "Aucun joueur avec ce code.";
     if (uid === FB.uid) return "C'est ton propre code.";
     return this.demander(uid);
@@ -1891,27 +1928,33 @@ const Amis = {
   // Renvoie null (demande envoyée), un message commençant par « ✓ » (réussite) ou un message d'erreur.
   async demander(uid) {
     if (!uid || uid === FB.uid) return "C'est toi.";
-    const [deja, recue, envoyee] = await Promise.all([FB.get(`amis/${FB.uid}/${uid}`), FB.get(`amis_demandes/${FB.uid}/${uid}`), FB.get(`amis_demandes/${uid}/${FB.uid}`)]);
+    const [deja, recue, envoyee] = await Promise.all([FB.get(`${SOCLE}amis/${FB.uid}/${uid}`), FB.get(`${SOCLE}amis_demandes/${FB.uid}/${uid}`), FB.get(`${SOCLE}amis_demandes/${uid}/${FB.uid}`)]);
     if (deja) { this.liste[uid] = true; return "Vous êtes déjà amis."; }
     if (recue) { await this.accepter(uid); return "✓ Vous êtes maintenant amis"; }
     if (envoyee) return "Demande déjà envoyée : elle attend sa réponse.";
-    if (!(await FB.ok("PUT", `amis_demandes/${uid}/${FB.uid}`, { pseudo: pseudo(), t: SV }))) return PAS_DE_RESEAU;
+    if (!(await FB.ok("PUT", `${SOCLE}amis_demandes/${uid}/${FB.uid}`, { pseudo: pseudo(), t: SV }))) return PAS_DE_RESEAU;
     Notifs.envoyer("ami", uid); return null;
   },
   async accepter(de) {
-    await FB.ok("PUT", `amis/${FB.uid}/${de}`, true); await FB.ok("PUT", `amis/${de}/${FB.uid}`, true);
-    await FB.ok("DELETE", `amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; this.liste[de] = true; majPastilleAmis(); Notifs.envoyer("accepte", de);
+    await FB.ok("PUT", `${SOCLE}amis/${FB.uid}/${de}`, true); await FB.ok("PUT", `${SOCLE}amis/${de}/${FB.uid}`, true);
+    await FB.ok("DELETE", `${SOCLE}amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; this.liste[de] = true; majPastilleAmis(); Notifs.envoyer("accepte", de);
   },
-  async refuser(de) { await FB.ok("DELETE", `amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; majPastilleAmis(); },
-  async retirer(ami) { await FB.ok("DELETE", `amis/${FB.uid}/${ami}`); await FB.ok("DELETE", `amis/${ami}/${FB.uid}`); delete this.liste[ami]; },
+  async refuser(de) { await FB.ok("DELETE", `${SOCLE}amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; majPastilleAmis(); },
+  async retirer(ami) {
+    await FB.ok("DELETE", `${SOCLE}amis/${FB.uid}/${ami}`); await FB.ok("DELETE", `${SOCLE}amis/${ami}/${FB.uid}`);
+    // 11.5 : l'ancienne amitié /v7 aussi (sinon les règles de transition le laisseraient encore inviter ou voir la grille du jour)
+    FB.ok("DELETE", `amis/${FB.uid}/${ami}`); FB.ok("DELETE", `amis/${ami}/${FB.uid}`); delete this.liste[ami];
+  },
   async charger() {
-    this.liste = await FB.get(`amis/${FB.uid}`) || {};
-    const ids = Object.keys(this.liste); const pr = await Promise.all(ids.map(u => FB.get(`profils/${u}`)));
-    ids.forEach((u, i) => this.profils[u] = pr[i] || {});
+    this.liste = await FB.get(`${SOCLE}amis/${FB.uid}`) || {};
+    const ids = Object.keys(this.liste); const pr = await Promise.all(ids.map(u => FB.get(`${SOCLE}profils/${u}`)));
+    // 11.5 : ami qui n'a pas encore ouvert un jeu à jour (pas de profil sous /socle) : son profil de SMOUT (/v7)
+    const v7 = await Promise.all(ids.map((u, i) => pr[i] ? null : FB.get(`profils/${u}`)));
+    ids.forEach((u, i) => this.profils[u] = pr[i] || (v7[i] ? { pseudo: v7[i].pseudo, vu: v7[i].vu, salon: v7[i].salon || "" } : {}));
   },
   statut(p) {  // [texte, classe de la pastille, en ligne ?]
     const age = FB.maintenant() * 1000 - ((p || {}).vu || 0);
-    if (age < 75000) return p.salon ? [`Dans un salon · ${p.salon}`, "jeu", true] : ["En ligne", "on", true];
+    if (age < 75000) return autreJeu(p) ? [`Joue à ${autreJeu(p)}`, "on", true] : p.salon ? [`Dans un salon · ${p.salon}`, "jeu", true] : ["En ligne", "on", true];  // 11.5 : ami dans un autre jeu de la plateforme
     const j = Math.floor(age / 86400000), hh = Math.floor(age / 3600000), mn = Math.max(1, Math.floor(age / 60000));
     return [(p && p.vu) ? `Hors ligne · il y a ${j ? j + " j" : hh ? hh + " h" : mn + " min"}` : "Hors ligne", "off", false];
   },
@@ -1967,16 +2010,17 @@ const Pseudos = {
   async libre(p) {
     const k = nettoyerPseudo(p).trim(); if (!k || k === "ANONYME") return true;
     if (!(await FB.jeton())) return true;  // hors ligne : on ne bloque pas
-    const v = await FB.get(`pseudos/${encodeURIComponent(k)}`); return !v || v === FB.uid;
+    const [v, s] = await Promise.all([FB.get(`${SOCLE}pseudos/${encodeURIComponent(k)}`), FB.get(`pseudos/${encodeURIComponent(k)}`)]);  // 11.5 : /socle et /v7
+    return (!v || v === FB.uid) && (!s || s === FB.uid);
   },
   async reserver(p) {
     const k = nettoyerPseudo(p).trim(); if (!k) return "Choisis un pseudo.";
     if (!(await FB.jeton())) return PAS_DE_RESEAU;
-    const v = await FB.get(`pseudos/${encodeURIComponent(k)}`);
-    if (v && v !== FB.uid) return "Ce pseudo est déjà pris.";
-    if (!(await FB.ok("PUT", `pseudos/${encodeURIComponent(k)}`, FB.uid))) return "Ce pseudo est déjà pris.";
+    const [v, v7] = await Promise.all([FB.get(`${SOCLE}pseudos/${encodeURIComponent(k)}`), FB.get(`pseudos/${encodeURIComponent(k)}`)]);  // 11.5 : pris sous /socle ou sous /v7
+    if ((v && v !== FB.uid) || (v7 && v7 !== FB.uid)) return "Ce pseudo est déjà pris.";
+    if (v !== FB.uid && !(await FB.ok("PUT", `${SOCLE}pseudos/${encodeURIComponent(k)}`, FB.uid))) return "Ce pseudo est déjà pris.";
     const ancien = lireConfig().pseudo_reserve;
-    if (ancien && ancien !== k) FB.ok("DELETE", `pseudos/${encodeURIComponent(ancien)}`);
+    if (ancien && ancien !== k) { FB.ok("DELETE", `${SOCLE}pseudos/${encodeURIComponent(ancien)}`); FB.ok("DELETE", `pseudos/${encodeURIComponent(ancien)}`); }  // l'ancien est libéré partout
     majConfig({ pseudo: k, pseudo_reserve: k }); return null;
   },
 };
@@ -2152,12 +2196,12 @@ function blocGrilleAmi(g) {
 }
 // fiche joueur : ancienneté, meilleure série, record marathon ; « Ajouter en ami »
 async function ficheJoueur(uid) {
-  const [pr, cm, cr, places] = await Promise.all([FB.get(`profils/${uid}`), FB.get(`classements/mdj/${uid}`), FB.get(`classements/marathon/${uid}`), Classements.places().catch(() => ({}))]);
+  const [pr, cm, cr, places] = await Promise.all([FB.get(`${SOCLE}profils/${uid}`).then(x => x || FB.get(`profils/${uid}`)), FB.get(`classements/mdj/${uid}`), FB.get(`classements/marathon/${uid}`), Classements.places().catch(() => ({}))]);
   const p = pr || {}, nom = capitaliser(p.pseudo || (cm || {}).pseudo || (cr || {}).pseudo || "?");
   const depuis = p.cree ? new Date(p.cree).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : null;
   const moi = uid === FB.uid, msg = h("div.gras", { style: { fontSize: "14px", minHeight: "18px", color: "var(--succes)" } });
   // 9.15 : déjà ami ou demande déjà envoyée → vérifié dans la base avant de proposer « Ajouter en ami »
-  const [ami, envoyee] = moi || !Compte.email() ? [false, false] : await Promise.all([FB.get(`amis/${FB.uid}/${uid}`), FB.get(`amis_demandes/${uid}/${FB.uid}`)]);
+  const [ami, envoyee] = moi || !Compte.email() ? [false, false] : await Promise.all([FB.get(`${SOCLE}amis/${FB.uid}/${uid}`), FB.get(`${SOCLE}amis_demandes/${uid}/${FB.uid}`)]);
   // 10.6 : grille du jour d'un ami, visible seulement quand j'ai moi aussi fini le mot du jour (vérifié par la base)
   let grilleAmi = null;
   if (ami && !moi) {

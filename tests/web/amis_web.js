@@ -43,7 +43,9 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   for (let i = 0; i < 2; i++) { await ev(A, () => [...document.querySelectorAll(".ti-ami button")].find(x => x.textContent === "Accepter")?.click()); await sleep(900); }
   const dA = await db(), uA = await ev(A, () => FB.uid), uB = await ev(B, () => FB.uid), uC = await ev(C, () => FB.uid);
   ok("redemander en ami un ami : refusé (9.15)", (await ev(B, c => Amis.ajouter(c), codeA)) === "Vous êtes déjà amis.");
-  ok("acceptées : amis des deux côtés", dA.v7.amis[uA][uB] && dA.v7.amis[uB][uA] && dA.v7.amis[uA][uC] && dA.v7.amis[uC][uA]);
+  ok("acceptées : amis des deux côtés (sous /socle, 11.5)", dA.socle.amis[uA][uB] && dA.socle.amis[uB][uA] && dA.socle.amis[uA][uC] && dA.socle.amis[uC][uA]);
+  ok("11.5 : rien d'écrit sous /v7 pour les amis (pseudos, codes, profils, amis, demandes)", ["pseudos", "codes_amis", "profils", "amis", "amis_demandes"].every(k => !(dA.v7 || {})[k]), JSON.stringify(Object.keys(dA.v7 || {})));
+  ok("11.5 : profil public sous /socle avec jeu « smout »", dA.socle.profils[uA].jeu === "smout" && dA.socle.profils[uA].code === codeA && dA.socle.profils[uA].pseudo === "ALICE" && dA.socle.codes_amis[codeA] === uA);
   ok("liste : Bob et Chloe « En ligne »", await attendre(A, () => [...document.querySelectorAll(".ti-ami")].filter(x => /En ligne/.test(x.textContent)).length === 2, 12000));
   // A crée un salon protégé et invite B
   await ev(A, () => multiAccueil()); await sleep(400); await ev(A, () => document.querySelector("button.a-creer").click()); await sleep(400);
