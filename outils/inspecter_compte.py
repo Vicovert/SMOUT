@@ -6,7 +6,7 @@ import requests
 from google.oauth2 import service_account
 from google.auth.transport.requests import Request
 
-BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app/v7"
+BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app/smout"  # 11.6 : avant /v7
 cle = os.environ.get("FIREBASE_SA", "").strip()
 if not cle: sys.exit("Secret FIREBASE_SA absent.")
 pseudo = (sys.argv[1] if len(sys.argv) > 1 else "").strip().upper()

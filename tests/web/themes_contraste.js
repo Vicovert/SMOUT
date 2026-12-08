@@ -49,9 +49,9 @@ const SCAN = () => {
   const err = [], t0 = Date.now();
   for (const [n, m, r, moy, tr] of [["ZEBULON", 12, 58, 4, 98], ["YANN", 30, 44, 5, 30], ["WALTER", 7, 10, 2.5, 9]]) {
     const u = (await (await fetch(BASE + "/signup", { method: "POST", body: "{}" })).json()).localId;
-    await fetch(`${BASE}/v7/classements/mdj/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, meilleure: m, actuelle: 3, moyenne: moy, trouves: tr, maj: { ".sv": "timestamp" } }) });
-    await fetch(`${BASE}/v7/classements/marathon/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, record: r, score: r * 1000, mots: r, essais: 6, lmin: 6, lmax: 10, maj: { ".sv": "timestamp" } }) });
-    await fetch(`${BASE}/v7/profils/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, code: "", vu: { ".sv": "timestamp" }, salon: "", cree: Date.UTC(2026, 9, 3) }) });
+    await fetch(`${BASE}/smout/classements/mdj/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, meilleure: m, actuelle: 3, moyenne: moy, trouves: tr, maj: { ".sv": "timestamp" } }) });
+    await fetch(`${BASE}/smout/classements/marathon/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, record: r, score: r * 1000, mots: r, essais: 6, lmin: 6, lmax: 10, maj: { ".sv": "timestamp" } }) });
+    await fetch(`${BASE}/socle/profils/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, code: "", vu: { ".sv": "timestamp" }, salon: "", cree: Date.UTC(2026, 9, 3) }) });
   }
   async function joueur(nom, tel) {
     const p = await (await b.createBrowserContext()).newPage(); await p.setViewport(tel ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 860 });

@@ -1,4 +1,4 @@
-"""Publication des règles en fusion (outils/publier_regles.py) : SMOUT ne touche que /lobbies, /v5, /v7."""
+"""Publication des règles en fusion (outils/publier_regles.py) : SMOUT ne touche que /lobbies, /v5, /v7, /smout."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "outils"))
 import publier_regles as P
@@ -7,12 +7,12 @@ def ok(nom, c):
     global n, ko; n += 1
     if not c: ko += 1; print("ÉCHEC", nom)
     else: print("OK   ", nom)
-depot = {"rules": {"lobbies": {".read": False}, "v5": {"a": 1}, "v7": {"b": 2}}}
+depot = {"rules": {"lobbies": {".read": False}, "v5": {"a": 1}, "v7": {"b": 2}, "smout": {"c": 3}}}
 ligne = {"rules": {"lobbies": {"vieux": 1}, "v7": {"vieux": 1}, "remomy": {"x": 1}, "socle": {"y": 2}, "autre": {"z": 3}}}
 f = P.fusionner(depot, ligne)
 ok("dossiers SMOUT pris dans le dépôt", all(f["rules"][k] == depot["rules"][k] for k in P.DOSSIERS_SMOUT))
 ok("autres dossiers gardés (même inconnus)", all(f["rules"][k] == ligne["rules"][k] for k in ("remomy", "socle", "autre")))
-ok("rien d'autre", set(f["rules"]) == {"lobbies", "v5", "v7", "remomy", "socle", "autre"})
+ok("rien d'autre", set(f["rules"]) == {"lobbies", "v5", "v7", "smout", "remomy", "socle", "autre"})
 ok("fusion vérifiée sans problème", P.verifier(depot, ligne, f) == [])
 ok("règle en ligne d'un autre dossier modifiée : détectée", P.verifier(depot, ligne, {"rules": {**f["rules"], "remomy": {}}}) != [])
 ok("dossier SMOUT différent : détecté", P.verifier(depot, ligne, {"rules": {**f["rules"], "v7": {}}}) != [])

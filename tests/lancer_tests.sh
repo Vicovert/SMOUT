@@ -19,8 +19,9 @@ groupe() { [ -z "$TRANCHE" ] && { [ -z "$GROUPE" ] || [ "$GROUPE" = "$1" ] || { 
 N_BLOC=0
 bloc() { N_BLOC=$((N_BLOC+1)); if [ -n "$TRANCHE" ]; then [ $(( (N_BLOC - 1) % ${NB_TRANCHES:-4} )) -eq "$TRANCHE" ]; else groupe "$1"; fi; }
 if groupe base-regles; then
-etape "Règles Firebase v7"; $PY "$ICI/test_regles.py" 2>&1 | tee /tmp/t1.txt | tail -n 1; verifier /tmp/t1.txt
-etape "Publication des règles en fusion (SMOUT ne touche que /lobbies, /v5, /v7)"; $PY "$ICI/test_fusion_regles.py" 2>&1 | tee /tmp/t_fusion.txt | grep -E "ÉCHEC|conformes|Traceback"; verifier /tmp/t_fusion.txt
+etape "Règles Firebase (/smout, /v7 en lecture seule, /socle)"; $PY "$ICI/test_regles.py" 2>&1 | tee /tmp/t1.txt | tail -n 1; verifier /tmp/t1.txt
+etape "Copie /v7 → /smout (11.6)"; $PY "$ICI/test_migrer_smout.py" 2>&1 | tee /tmp/t_migr.txt | grep -E "ÉCHEC|conformes|Traceback"; verifier /tmp/t_migr.txt
+etape "Publication des règles en fusion (SMOUT ne touche que /lobbies, /v5, /v7, /smout)"; $PY "$ICI/test_fusion_regles.py" 2>&1 | tee /tmp/t_fusion.txt | grep -E "ÉCHEC|conformes|Traceback"; verifier /tmp/t_fusion.txt
 etape "Comptes"; (cd "$ICI/web" && timeout 300 node compte_web.js) 2>&1 | tee /tmp/t_compte.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_compte.txt
 etape "Salon et partie : donner l'hôte, pause et reprise, relais au premier arrivé"; (cd "$ICI/web" && timeout 300 node hote_web.js) 2>&1 | tee /tmp/t_hote.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_hote.txt
 fi

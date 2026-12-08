@@ -14,12 +14,12 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const SEM = lundi(0), SEMP = lundi(1);
   for (const [n, m, r, moy, tr] of [["ZEBULON", 900 % 401, 58, 4, 98], ["YANN", 30, 44, 5, 30], ["WALTER", 7, 10, 2.5, 9]]) {  // joueurs déjà classés (Walter : autant de mots trouvés qu'Alice, meilleure moyenne)
     const u = (await (await fetch(BASE + "/signup", { method: "POST", body: "{}" })).json()).localId; autres.push(u);
-    await fetch(`${BASE}/v7/classements/mdj/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, meilleure: m, actuelle: 1, moyenne: moy, trouves: tr, maj: { ".sv": "timestamp" } }) });
+    await fetch(`${BASE}/smout/classements/mdj/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, meilleure: m, actuelle: 1, moyenne: moy, trouves: tr, maj: { ".sv": "timestamp" } }) });
     const hebdo = { ZEBULON: [6, 4, 90], YANN: [5, 5, 120], WALTER: [4, 2.5, 60] }[n], prec = { ZEBULON: 6, YANN: 7, WALTER: 5 }[n];  // cette semaine : mots, moyenne, temps ; la semaine dernière : mots
-    await fetch(`${BASE}/v7/classements/hebdo/${SEM}/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, mots: hebdo[0], moyenne: hebdo[1], temps: hebdo[2], actuelle: 1, maj: { ".sv": "timestamp" } }) });
-    await fetch(`${BASE}/v7/classements/hebdo/${SEMP}/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, mots: prec, moyenne: 3, actuelle: 1, maj: { ".sv": "timestamp" } }) });
-    await fetch(`${BASE}/v7/classements/marathon/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, record: r, score: r * 1000, maj: { ".sv": "timestamp" } }) });
-    await fetch(`${BASE}/v7/profils/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, code: "", vu: { ".sv": "timestamp" }, salon: "", cree: Date.UTC(2026, 9, 3) }) });
+    await fetch(`${BASE}/smout/classements/hebdo/${SEM}/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, mots: hebdo[0], moyenne: hebdo[1], temps: hebdo[2], actuelle: 1, maj: { ".sv": "timestamp" } }) });
+    await fetch(`${BASE}/smout/classements/hebdo/${SEMP}/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, mots: prec, moyenne: 3, actuelle: 1, maj: { ".sv": "timestamp" } }) });
+    await fetch(`${BASE}/smout/classements/marathon/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, record: r, score: r * 1000, maj: { ".sv": "timestamp" } }) });
+    await fetch(`${BASE}/socle/profils/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, code: "", vu: { ".sv": "timestamp" }, salon: "", cree: Date.UTC(2026, 9, 3) }) });
   }
   const p = await (await b.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   p.on("pageerror", e => err.push(e.message));
@@ -41,16 +41,16 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   // 10.11 : toucher une ligne du classement n'en sélectionne pas le texte (double clic = sélection du mot sur téléphone et ordinateur)
   ok("classement : un double clic sur une ligne ne sélectionne pas le texte", await (async () => { const bb = await (await p.$(".classement-mdj .cl-l .pn")).boundingBox(); await p.mouse.click(bb.x + 4, bb.y + 4, { clickCount: 2 }); await sleep(200);
     const sel = await ev(() => String(getSelection())); await ev(() => document.querySelector(".fiche-joueur") && document.querySelectorAll(".voile").forEach(v => v.remove())); return sel === ""; })());
-  const uid = await ev(() => FB.uid), d = (await db()).v7.classements;
+  const uid = await ev(() => FB.uid), d = (await db()).smout.classements;
   ok("envoyé à la base : mot du jour (avec le résultat du jour) et marathon", d.mdj[uid].meilleure === 7 && d.mdj[uid].essais === 3 && d.mdj[uid].moyenne === 3.56 && d.mdj[uid].trouves === 9 && d.marathon[uid].record === 12 && d.marathon[uid].score === 12345 && d.marathon[uid].mots === 12 && d.marathon[uid].essais === 6, JSON.stringify([d.mdj[uid], d.marathon[uid]]));
   ok("classement trié (le plus de mots du jour trouvés en premier, 9.11)", await ev(() => { const v = [...document.querySelectorAll(".classement-mdj .cl-l .cl-tr")].map(x => +x.textContent); return v.length >= 2 && v.every((x, i) => !i || v[i - 1] >= x); }));
   ok("autant de mots trouvés : la meilleure moyenne passe devant (Walter 2,5 avant Alice 3,6)", await ev(() => { const n = [...document.querySelectorAll(".classement-mdj .cl-l .n")].map(x => x.firstChild.textContent); return n.indexOf("Walter") >= 0 && n.indexOf("Walter") < n.indexOf("Alice"); }));
   ok("colonne « moy. essais » : 3,6 en jaune pour moi (vert jusqu'à 3,5), 2,5 en vert pour Walter", await ev(() => { const c = document.querySelector(".classement-mdj"); return /Moyenne/.test(c.textContent) && c.querySelector(".cl-l.moi .cl-cm .p-moyen")?.textContent === "3,6" && [...c.querySelectorAll(".cl-cm .p-ok")].some(x => x.textContent === "2,5"); }));
   ok("colonnes trouvés / moy. essais / série, « Aujourd'hui » sous le pseudo (3 essais pour moi, pas joué pour les autres)", await ev(() => { const c = document.querySelector(".classement-mdj"); return /Mots/.test(c.textContent) && /Moyenne/.test(c.textContent) && c.querySelector(".cl-l.moi .det")?.textContent === "Aujourd'hui : 3 essais" && c.querySelector(".cl-l.moi .cl-tr")?.textContent === "4" && [...c.querySelectorAll(".det")].some(x => x.textContent === "Aujourd'hui : pas joué") && !/série en cours/.test(c.textContent); }));
   ok("9.24 : colonne « Temps moy. » : mon temps moyen 1:42 (102 s)", await ev(() => { const c = document.querySelector(".classement-mdj"); return /Temps moy\./.test(c.querySelector(".cl-tete").textContent) && c.querySelector(".cl-l.moi .cl-ct")?.textContent === "1:42"; }));
-  ok("9.24 : temps moyen envoyé à la base (102 s)", ((await db()).v7.classements.mdj[uid] || {}).temps === 102);
+  ok("9.24 : temps moyen envoyé à la base (102 s)", ((await db()).smout.classements.mdj[uid] || {}).temps === 102);
   // 9.25 : classement de la semaine
-  { const h = ((await db()).v7.classements.hebdo || {})[SEM] || {};
+  { const h = ((await db()).smout.classements.hebdo || {})[SEM] || {};
     ok("9.25 : ma ligne de la semaine envoyée (4 mots, moyenne 3,6, temps 102 s)", (h[uid] || {}).mots === 4 && h[uid].moyenne === 3.6 && h[uid].temps === 102, JSON.stringify(h[uid])); }
   ok("9.25 : titre « Classement de la semaine » sans date (9.26)", await ev(() => { const t = document.querySelector(".classement-mdj .tt"); return /Classement de la semaine/.test(t.textContent) && !/\d/.test(t.textContent); }));
   // la semaine dernière : Yann 7, Zebulon 6, Walter 5 (Alice n'a pas joué)
@@ -60,7 +60,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("9.25 : colonne « Sem. dernière » : place de la semaine dernière (🥇 Yann 1er, 🥈 Zebulon 2e, 🥉 Walter 3e, Alice 4e sans médaille)", await ev(() => { const c = document.querySelector(".classement-mdj"), v = n => [...c.querySelectorAll(".cl-l")].find(x => new RegExp(n).test(x.textContent))?.querySelector(".cl-sp")?.textContent;
     return /Sem\. dernière/.test(c.querySelector(".cl-tete").textContent) && v("Yann") === "🥇1er" && v("Zebulon") === "🥈2e" && v("Walter") === "🥉3e" && v("Alice") === "4e"; }));
   ok("9.25 : le bloc n'a pas de dates ; il est AVANT les intitulés de colonnes", await ev(() => { const c = document.querySelector(".classement-mdj"), p = c.querySelector(".cl-prec"); return !/\d/.test(p.textContent.replace("Toi : 4e", "")) && !!(p.compareDocumentPosition(c.querySelector(".cl-tete")) & Node.DOCUMENT_POSITION_FOLLOWING); }));
-  { const pod = ((await db()).v7.podiums || {})[SEMP] || {};
+  { const pod = ((await db()).smout.podiums || {})[SEMP] || {};
     ok("9.25 : podium de la semaine dernière enregistré une seule fois (Yann 1er, 7 mots)", pod.p1 && pod.p1.pseudo === "YANN" && pod.p1.mots === 7 && pod.nb >= 3, JSON.stringify(pod)); }
   await ev(() => { Classements.podiumsCache = null; accueil(); });
   ok("9.25 : pastille 🏆 1 sur la ligne de Yann (ordinateur)", await attendre(() => { const l = [...document.querySelectorAll(".classement-mdj .cl-l")].find(x => /Yann/.test(x.textContent)); return l && /🏆 1/.test(l.querySelector(".coupe")?.textContent || ""); }));
@@ -87,8 +87,8 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   // 11.3 : en revenant sur une page, le dernier classement reçu s'affiche aussitôt (pas de « Chargement… »), puis il est remplacé par le classement à jour
   await ev(() => { document.querySelectorAll(".voile").forEach(v => v.remove()); menuSolo(); }); await attendre(() => document.querySelector(".classement-marathon")?.dataset.frais === "1");
   ok("11.3 : retour à l'accueil : classement affiché tout de suite (dernière version reçue)", await ev(() => { accueil(); const c = document.querySelector(".classement-mdj"); return c && c.querySelectorAll(".cl-l").length >= 2 && !/Chargement/.test(c.textContent); }));
-  const zeb = Object.entries((await db()).v7.classements.marathon).find(([, v]) => /zebulon/i.test(v.pseudo || ""));
-  await fetch(BASE + "/__supprimer?chemin=v7/classements/marathon/" + zeb[0], { method: "POST" });
+  const zeb = Object.entries((await db()).smout.classements.marathon).find(([, v]) => /zebulon/i.test(v.pseudo || ""));
+  await fetch(BASE + "/__supprimer?chemin=smout/classements/marathon/" + zeb[0], { method: "POST" });
   ok("11.3 : menu Solo : ancien classement marathon affiché aussitôt", await ev(() => { menuSolo(); return [...document.querySelectorAll(".classement-marathon .cl-l")].some(x => /Zebulon/.test(x.textContent)); }));
   ok("11.3 : puis remplacé par le classement à jour (Zebulon retiré)", await attendre(() => { const c = document.querySelector(".classement-marathon"); return c.dataset.frais === "1" && c.querySelectorAll(".cl-l").length >= 1 && ![...c.querySelectorAll(".cl-l")].some(x => /Zebulon/.test(x.textContent)); }));
   ok("11.4 : aucun texte sélectionnable au clic (corps de page), sauf les champs de saisie", await ev(() => { const c = e => getComputedStyle(e).userSelect, i = document.createElement("input"); document.body.append(i); const r = c(document.body) === "none" && c(i) === "text"; i.remove(); return r; }));

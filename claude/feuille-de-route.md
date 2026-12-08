@@ -2,6 +2,14 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.6
+- **Le dossier de SMOUT dans Firebase devient `/smout`** (avant `/v7`) : comptes, salons, invitations, classements, mot du jour, push, horloge, serveur de notifications. Le compte public reste sous `/socle` (11.5).
+- `/v7` gardé tel quel en **lecture seule** (toutes ses règles d'écriture à `false`) : archive, et source de la reprise des anciens comptes publics (les règles de `/socle` y vérifient encore pseudos, codes, amis et demandes). Le client refuse lui-même toute écriture hors de `/smout` et `/socle`.
+- Copie des données `/v7` → `/smout` **une seule fois**, au moment de la publication des règles (`outils/migrer_smout.py`, nouvelle étape de `regles.yml`) : enregistrement par enregistrement, jamais d'écrasement de ce qu'un appareil à jour a déjà écrit sous `/smout`, vérification, puis marque `smout/serveur/migration_v7`. Non copiés : salons et ce qui va avec (éphémères), horloge, envois récents des notifications, compte public (déjà sous `/socle`).
+- Règles `/smout` = anciennes règles `/v7` sans le compte public ; invitations et grilles du jour d'un ami vérifient l'amitié sous `/socle` seulement. Publication en fusion : SMOUT possède `/lobbies`, `/v5`, `/v7`, `/smout`.
+- Worker de notifications et outils d'administration sous `/smout` (pseudo : `/socle` puis `/v7`).
+- Tests : faux serveur sous `/smout` avec `/v7` en lecture seule (écriture admin `/__ecrire` pour semer les anciennes données) ; 210 tests de règles (vérifiés aussi sur les vraies règles avec la fausse base du socle) ; nouveau `test_migrer_smout.py` (10) ; robots web passés à `/smout`.
+
 ## 11.5
 - **Plateforme commune, étape 1 : compte public sous `/socle`** (dépôt SOCLE_JEUX, mis en place par l'agent RÉMOMY). Pseudo, code ami, profil, amis et demandes d'amis sont lus et écrits sous `/socle` (comme RÉMOMY depuis sa 1.3) : un ami ajouté dans RÉMOMY apparaît dans SMOUT et inversement, une demande envoyée depuis RÉMOMY arrive dans SMOUT. Rien d'autre ne bouge (salons, invitations, classements, mot du jour, comptes, push, horloge restent sous `/v7`).
 - `FB.req` accepte un chemin absolu (`/socle/…`) ; profil écrit avec `jeu: "smout"` ; pseudos et codes uniques vérifiés sous `/socle` ET `/v7` (réservés sous `/socle`) ; ancien pseudo libéré partout au changement.

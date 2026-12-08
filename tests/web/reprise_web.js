@@ -56,7 +56,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("pause puis « Reprendre » (mot trouvé)", await pauseReprise()); await sleep(1500);
   ok("reprise : la manche reste gagnée, le mot ne repart pas à zéro", await ev(C, m => M.G.fini && M.G.mot === m && [...document.querySelectorAll(".grille")][0].textContent.includes(m), mot));
   await taper(mot.slice(1)); await sleep(800);
-  ok("reprise : impossible de regagner le point", await ev(C, () => M.score === 1) && (await db()).v7.lobbies[code].players[await ev(C, () => FB.uid)].score === 1);
+  ok("reprise : impossible de regagner le point", await ev(C, () => M.score === 1) && (await db()).smout.lobbies[code].players[await ev(C, () => FB.uid)].score === 1);
   // Rush : 2 mots trouvés, pause, reprise → 3e mot, toujours 2 points
   await ev(A, () => FB.patch(`lobbies/${M.lobby}`, { status: "waiting" })); await attendre(A, () => !!document.querySelector(".salon-partie button.lancer"), 10000); await sleep(1500);
   ok("Rush : partie lancée", await lancer("Rush"));

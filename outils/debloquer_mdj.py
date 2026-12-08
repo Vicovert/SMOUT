@@ -11,7 +11,7 @@ from google.oauth2 import service_account
 from google.auth.transport.requests import Request
 
 RACINE_BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app"
-BASE = RACINE_BASE + "/v7"
+BASE = RACINE_BASE + "/smout"  # 11.6 : dossier de SMOUT (avant /v7, en lecture seule)
 cle = os.environ.get("FIREBASE_SA", "").strip()
 if not cle: sys.exit("Secret FIREBASE_SA absent.")
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -28,9 +28,9 @@ def req(m, chemin, data=None):
 
 # le joueur : pseudo réservé (pseudos/<PSEUDO>), sinon profils publics portant ce pseudo
 uids = set()
-u = req("GET", f"/socle/pseudos/{quote(pseudo, safe='')}") or req("GET", f"pseudos/{quote(pseudo, safe='')}")  # 11.5 : pseudo réservé sous /socle, sinon sous /v7
+u = req("GET", f"/socle/pseudos/{quote(pseudo, safe='')}") or req("GET", f"/v7/pseudos/{quote(pseudo, safe='')}")  # pseudo réservé sous /socle, sinon (ancien compte) sous /v7
 if isinstance(u, str): uids.add(u)
-for k, v in list((req("GET", "/socle/profils") or {}).items()) + list((req("GET", "profils") or {}).items()):
+for k, v in list((req("GET", "/socle/profils") or {}).items()) + list((req("GET", "/v7/profils") or {}).items()):
     if isinstance(v, dict) and str(v.get("pseudo", "")).strip().upper() == pseudo: uids.add(k)
 avec_compte = []
 for u in sorted(uids):

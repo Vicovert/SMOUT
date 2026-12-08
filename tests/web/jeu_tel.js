@@ -9,7 +9,7 @@ async function faux(code, n) {
   const out = [];
   for (let i = 0; i < n; i++) {
     const r = await (await fetch(BASE + "/signup", { method: "POST", body: "{}" })).json();
-    const put = () => fetch(`${BASE}/v7/lobbies/${code}/players/${r.localId}.json?auth=${r.idToken}`, { method: "PATCH", body: JSON.stringify({ name: NOMS[i], score: 0, last_seen: { ".sv": "timestamp" } }) });
+    const put = () => fetch(`${BASE}/smout/lobbies/${code}/players/${r.localId}.json?auth=${r.idToken}`, { method: "PATCH", body: JSON.stringify({ name: NOMS[i], score: 0, last_seen: { ".sv": "timestamp" } }) });
     await put(); out.push(put);
   }
   const t = setInterval(() => out.forEach(f => f().catch(() => {})), 4000);

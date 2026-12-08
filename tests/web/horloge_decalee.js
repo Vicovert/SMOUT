@@ -7,7 +7,7 @@ const B = "http://127.0.0.1:9000/";
 (async () => {
   const jeton = await (await fetch(B + "signup", { method: "POST", body: "{}" })).json(); const uid = jeton.idToken.slice(4);
   const VJ = require("fs").readFileSync(__dirname + "/../../web/smout.js", "utf8").match(/const VERSION_JEU = "([^"]+)"/)[1];  // version du jeu testée
-  const put = (code, v) => fetch(`${B}v7/index/${code}.json?auth=${jeton.idToken}`, { method: "PUT", body: JSON.stringify({ owner: uid, hote: "HOTE", nb: 1, prive: false, visible: true, status: "waiting", version: v, maj: { ".sv": "timestamp" } }) });
+  const put = (code, v) => fetch(`${B}smout/index/${code}.json?auth=${jeton.idToken}`, { method: "PUT", body: JSON.stringify({ owner: uid, hote: "HOTE", nb: 1, prive: false, visible: true, status: "waiting", version: v, maj: { ".sv": "timestamp" } }) });
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
   const err = [];
   for (const [nom, decal] of [["horloge juste", 0], ["horloge en avance de 2 min", 120000], ["horloge en retard de 5 min", -300000]]) {

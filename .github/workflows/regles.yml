@@ -20,3 +20,8 @@ jobs:
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
         run: python outils/publier_regles.py
+      # 11.6 : données de SMOUT copiées une seule fois de /v7 (désormais en lecture seule) vers /smout (marque smout/serveur/migration_v7 ; rien n'est écrasé)
+      - name: Copier /v7 vers /smout
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: python outils/migrer_smout.py

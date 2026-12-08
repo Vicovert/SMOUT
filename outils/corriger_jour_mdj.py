@@ -16,7 +16,7 @@ from google.oauth2 import service_account
 from google.auth.transport.requests import Request
 
 RACINE_BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app"
-BASE = RACINE_BASE + "/v7"
+BASE = RACINE_BASE + "/smout"  # 11.6 : dossier de SMOUT (avant /v7, en lecture seule)
 args = [a for a in sys.argv[1:] if not a.startswith("--")]; simulation = "--simulation" in sys.argv
 if len(args) < 3: sys.exit(__doc__)
 pseudo, date, action = args[0].strip().upper(), args[1].strip().lower(), args[2].strip().lower()
@@ -56,9 +56,9 @@ def req(m, chemin, data=None):
     return r.json()
 
 # --- le joueur (pseudo réservé, sinon profils publics) et son compte
-uids = set(); u = req("GET", f"/socle/pseudos/{quote(pseudo, safe='')}") or req("GET", f"pseudos/{quote(pseudo, safe='')}")  # 11.5 : pseudo réservé sous /socle, sinon sous /v7
+uids = set(); u = req("GET", f"/socle/pseudos/{quote(pseudo, safe='')}") or req("GET", f"/v7/pseudos/{quote(pseudo, safe='')}")  # pseudo réservé sous /socle, sinon (ancien compte) sous /v7
 if isinstance(u, str): uids.add(u)
-for k, v in list((req("GET", "/socle/profils") or {}).items()) + list((req("GET", "profils") or {}).items()):
+for k, v in list((req("GET", "/socle/profils") or {}).items()) + list((req("GET", "/v7/profils") or {}).items()):
     if isinstance(v, dict) and str(v.get("pseudo", "")).strip().upper() == pseudo: uids.add(k)
 comptes = [(x, c) for x in sorted(uids) for c in [req("GET", f"comptes/{x}") or {}] if isinstance(c, dict) and c.get("donnees")]
 if not comptes: sys.exit(f"Aucun compte pour le pseudo {pseudo} : vérifie l'orthographe.")
