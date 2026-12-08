@@ -7,7 +7,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   async function page(nom, l, hh) {
     const p = await (await b.createBrowserContext()).newPage(); await p.setViewport({ width: l, height: hh, isMobile: l < 600, hasTouch: l < 600 });
     p.on("pageerror", e => err.push(nom + ": " + e.message)); p.on("dialog", d => d.dismiss());
-    await p.setRequestInterception(true);
+    await p.evaluateOnNewDocument(() => { window.SMOUT_FLUX_URL = "http://127.0.0.1:9000/"; }); await p.setRequestInterception(true);  // 11.1 : flux temps réel vers le faux serveur
     p.on("request", async r => { const u = r.url(); let c = null;
       if (u.includes("firebasedatabase.app")) c = "http://127.0.0.1:9000/" + u.split(".app/")[1]; else if (u.includes("securetoken")) c = "http://127.0.0.1:9000/token"; else if (u.includes("identitytoolkit")) c = "http://127.0.0.1:9000/signup";
       if (!c) return r.continue();

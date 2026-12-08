@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.1
+- **Multijoueur en temps réel** (audit des héritages de l'appli PC) : le salon et la partie étaient relus en entier toutes les 0,8 s (0,35 s en Mot piégé, 1 s sur l'écran de fin), parce que l'appli PC ne savait que relire. Le site ouvre maintenant un flux Firebase (EventSource sur `lobbies/<code>`) : chaque changement (joueur qui arrive, réglage de l'hôte, lancement, essai, frappe) arrive en ~0,1-0,3 s et réveille aussitôt l'écran, et le salon n'est plus retéléchargé en boucle (forte baisse du trafic Firebase). Secours : relecture classique si le flux n'est pas prêt, coupé (rouvert après 3 s, jeton renouvelé), muet plus de 70 s, ou juste après une de nos écritures pas encore vue dans le flux. Flux fermé en quittant le salon ou en pause. `M.lireDonnees`, `M.ouvrirFlux`, `M.attendre`, `appliquerFlux`.
+- Tests : le faux serveur (`tests/fb_regles.py`) diffuse aussi un flux (put / patch / keep-alive / cancel) ; les robots y branchent le flux (`window.SMOUT_FLUX_URL`) ; nouveau `tests/web/flux_web.js` (14 vérifications : flux prêt, plus de relecture en boucle, délai < 0,6 s, lecture à jour après sa propre écriture, secours si coupé, flux fermé en quittant).
+- Textes : « Mon compte » ne parle plus du PC (« sur ton téléphone, ta tablette et ton ordinateur ») ; description du site mise à jour.
+
 ## 11.0
 - **Le jeu devient uniquement web** (demande de Victor le 08/12/2026). Code PC (Tkinter) et ses tests déplacés dans `archive/pc/` (copie complète aussi sur la branche `archive/pc-10.13`). `VERSION_APP` et les thèmes vivent dans `donnees_jeu.py` (lu par `export_web.py`, données identiques). Tests : plus de robots PC ni de parties croisées PC↔web, scénarios convertis en navigateur↔navigateur (doublons miroirs supprimés), 11 jobs au lieu de 16. Release GitHub sans fichier (plus d'exe, plus de build Windows). `CLAUDE.md` et `tests/README.md` mis à jour. À venir 11.1 : audit des fonctions web dégradées par l'équivalence PC.
 

@@ -1,10 +1,11 @@
-/* SMOUT — version web (même jeu que la version PC : mêmes règles, thèmes, listes de mots et serveur multijoueur). */
+/* SMOUT — le jeu (web seulement depuis la 11.0 ; l'ancienne appli PC est archivée dans archive/pc). */
 "use strict";
 const D = window.SMOUT_DONNEES;
 const VERSION_APP = D.version;
 const FIREBASE_URL = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app/";
 const FIREBASE_API_KEY = "AIzaSyCUliQiMhKmHZzxrMK6k35Gt0z7zBfZP3g";
 const RACINE = "v7";
+const FLUX_URL = window.SMOUT_FLUX_URL || FIREBASE_URL;  // 11.1 : flux temps réel (les tests le dirigent vers le faux serveur)
 const NOTIFS_URL = "https://smout-notifs.vicdosreis.workers.dev";  // 10.0 : serveur des vraies notifications (serveur/notifs, Cloudflare)
 const VERSION_JEU = "9.1";  // 9.1 : spectateurs et demandes pour regarder une partie en cours (les clients plus anciens entraient en joueur)
 const DELAI_ABANDON_MS = 1800000;  // salon sans signe de vie depuis 30 min : supprimable par n'importe qui (pas de déconnexion pour simple inactivité)
@@ -839,7 +840,7 @@ function ouvrirCompte(apres) {
   mdp.addEventListener("keydown", e => e.key === "Enter" && agir(Compte.connecter));
   const lab = t => h("div.t2.gras", { style: { fontSize: "14px", margin: "10px 0 2px" } }, t);
   const o = superposition(h("div.col", {}, h("div.titre", { style: { fontSize: "28px" } }, "Mon compte"),
-    h("div.t2", { style: { margin: "4px 0 6px" } }, "Le même compte sur ton PC, ton téléphone et le site : tu retrouves partout ton avancement."),
+    h("div.t2", { style: { margin: "4px 0 6px" } }, "Le même compte sur ton téléphone, ta tablette et ton ordinateur : tu retrouves partout ton avancement."),
     blocPseudo, lab("E-mail"), mail, lab("Mot de passe (6 caractères minimum)"), mdp, msg,
     h("button.lien", { style: { alignSelf: "flex-start", marginTop: "6px" }, onclick: oublie }, "Mot de passe oublié ?"),
     h("div.ligne", { style: { justifyContent: "flex-end", gap: "8px", marginTop: "18px", flexWrap: "wrap" } },
@@ -1469,6 +1470,7 @@ const FB = {
       const avant = Date.now();
       const r = await (keepalive ? fetch : fetchLimite)(`${FIREBASE_URL}${RACINE}/${path}.json?auth=${t}`, { method, keepalive, headers: { "Content-Type": "application/json" }, body: data === undefined ? undefined : JSON.stringify(data) });
       let j = null; try { j = await r.json(); } catch (e) {}
+      if (method !== "GET" && typeof M !== "undefined" && M.lobby && path.startsWith(`lobbies/${M.lobby}`)) M.ecrit = Date.now();  // 11.1 : le flux doit d'abord montrer cette écriture
       return { ok: r.ok, data: j, rtt: Date.now() - avant, avant };
     } catch (e) { return { ok: false }; }
   },
@@ -1483,6 +1485,16 @@ const FB = {
   maintenant() { return Date.now() / 1000 + this.offset; },
 };
 const SV = { ".sv": "timestamp" };
+// 11.1 : applique un événement du flux Firebase (« put » sur un chemin) à la copie locale ; renvoie la nouvelle racine
+function appliquerFlux(racine, chemin, val) {
+  const k = String(chemin).split("/").filter(Boolean);
+  if (!k.length) return val === undefined ? null : val;
+  if (!racine || typeof racine !== "object") racine = {};
+  let n = racine;
+  for (const x of k.slice(0, -1)) { if (!n[x] || typeof n[x] !== "object") n[x] = {}; n = n[x]; }
+  if (val === null || val === undefined) delete n[k[k.length - 1]]; else n[k[k.length - 1]] = val;
+  return racine;
+}
 
 /* ------------------------------------------------------------------ compte (identique à compte.py)
    Sans compte : un joueur anonyme par appareil. « Créer un compte » rattache ce joueur à l'e-mail (même identifiant) ;
@@ -1578,7 +1590,7 @@ const M = {
   // Lecture du salon. Si on n'y figure plus (exclu après une mise en veille, salon fermé) pendant 10 s, retour au menu multijoueur.
   async lireSalon() {
     if (!this.lobby) return null;
-    const lobby = this.lobby, d = await FB.get(`lobbies/${lobby}`);
+    const lobby = this.lobby, d = await this.lireDonnees(lobby);
     if (lobby !== this.lobby) return null;
     if (d && d.players && d.players[FB.uid]) { this.vuOk = Date.now(); return d; }
     if (this.spectateur) {  // spectateur : jamais de réinscription comme joueur
@@ -1603,6 +1615,47 @@ const M = {
     }
     return d;
   },
+  /* 11.1 : flux temps réel du salon (EventSource sur lobbies/<code>) : chaque changement arrive aussitôt, sans relire tout le salon
+     toutes les 0,8 s (héritage de l'appli PC). Relecture classique en secours : flux pas encore prêt, coupé, muet, ou juste après
+     une de nos écritures que le flux n'a pas encore montrée. */
+  flux: null, ecrit: 0, reveils: new Set(),
+  async lireDonnees(lobby) {
+    const f = this.flux;
+    if (f && f.code !== lobby) this.fermerFlux();
+    else if (f && f.pret && Date.now() - f.vu < 70000 && (f.vu > this.ecrit || Date.now() - this.ecrit > 1500)) return structuredClone(f.data);
+    this.ouvrirFlux(lobby);
+    return FB.get(`lobbies/${lobby}`);
+  },
+  async ouvrirFlux(code) {
+    if (!window.EventSource || this.flux || Date.now() - (this.fluxEchec || 0) < 3000) return;
+    const f = this.flux = { code, pret: false, vu: 0, data: null, es: null };
+    const t = await FB.jeton(); if (!t || this.flux !== f || this.lobby !== code) { if (this.flux === f) this.flux = null; return; }
+    const es = f.es = new EventSource(`${FLUX_URL}${RACINE}/lobbies/${code}.json?auth=${t}`);
+    const recevoir = (ev, patch) => {
+      if (this.flux !== f) return;
+      if (this.lobby !== f.code) return this.fermerFlux();  // salon quitté
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (!m || typeof m.path !== "string") return;
+      if (patch) for (const k in m.data || {}) f.data = appliquerFlux(f.data, m.path + "/" + k, m.data[k]);
+      else f.data = appliquerFlux(f.data, m.path, m.data);
+      f.pret = true; f.vu = Date.now(); this.reveiller();
+    };
+    es.addEventListener("put", ev => recevoir(ev, false)); es.addEventListener("patch", ev => recevoir(ev, true));
+    es.addEventListener("keep-alive", () => { if (this.flux === f) f.vu = Date.now(); });
+    const couper = () => { if (this.flux === f) { this.fluxEchec = Date.now(); this.fermerFlux(); } };
+    es.addEventListener("cancel", couper); es.addEventListener("auth_revoked", couper); es.onerror = couper;  // rouvert à la lecture suivante (jeton renouvelé)
+  },
+  fermerFlux() { if (this.flux) { try { this.flux.es && this.flux.es.close(); } catch (e) {} this.flux = null; } this.reveiller(); },
+  // attente entre deux lectures du salon : écourtée dès que le flux apporte un changement (au plus tôt après `mini` ms)
+  attendre(ms, mini = 150) {
+    const debut = Date.now();
+    return new Promise(r => {
+      const fin = () => { const reste = mini - (Date.now() - debut); if (reste > 0) { setTimeout(fin, reste); return; } clearTimeout(t); this.reveils.delete(fin); r(); };
+      const t = setTimeout(() => { this.reveils.delete(fin); r(); }, ms);
+      if (this.flux && this.flux.pret) this.reveils.add(fin);
+    });
+  },
+  reveiller() { if (this.reveilProg) return; this.reveilProg = setTimeout(() => { this.reveilProg = null; const r = [...this.reveils]; this.reveils.clear(); r.forEach(f => f()); }, 20); },
   async demarrerBattement() {
     if (this.battement) return;
     const tic = async () => {
@@ -1636,9 +1689,9 @@ const M = {
   },
   // mise en pause : on garde sa place dans le salon (rien n'est supprimé) ; « Reprendre » y ramène, depuis n'importe quel appareil
   // connecté au même compte. Un hôte en pause est relayé par le premier arrivé, comme un hôte inactif.
-  pause() { if (!this.lobby) return; this.memoriser(); this.lobby = ""; this.gen++; },
+  pause() { if (!this.lobby) return; this.memoriser(); this.lobby = ""; this.gen++; this.fermerFlux(); },
   async quitter(keepalive = false) {
-    if (!this.lobby) return; const code = this.lobby; this.lobby = ""; this.gen++; if (!keepalive) this.oublier();  // départ volontaire
+    if (!this.lobby) return; const code = this.lobby; this.lobby = ""; this.gen++; this.fermerFlux(); if (!keepalive) this.oublier();  // départ volontaire
     if (this.spectateur) { this.spectateur = false; await FB.req("DELETE", `lobbies/${code}/spectateurs/${FB.uid}`, undefined, keepalive); return; }
     const d = await FB.get(`lobbies/${code}`);
     if (!d) return;
@@ -2441,7 +2494,7 @@ function salon() {
         if (M.estHote) { lancer.className = n < 2 ? "btn grand discret" : "btn grand lancer"; lancer.disabled = n < 2; majModes(); }
         else { lancer.className = "btn grand discret"; lancer.textContent = M.spectateur ? "Tu regarderas la partie en spectateur" : "En attente du lancement par l'hôte…"; lancer.disabled = true; }
       }
-      await new Promise(r => setTimeout(r, 800));
+      await M.attendre(800);
     }
   }
   // 9.1 : un joueur (pas l'hôte) laisse sa place et regarde ; un spectateur prend une place libre
@@ -3181,7 +3234,7 @@ async function partie() {
       const d = await M.lireSalon();
       if (gen !== M.gen) return;
       if (d && !traiter(d)) return;
-      await new Promise(r => setTimeout(r, piege ? 350 : 800));  // Mot piégé : le verdict d'un essai passe par un autre joueur, on rafraîchit plus vite
+      await M.attendre(piege ? 350 : 800);  // 11.1 : réveillé dès qu'un changement arrive par le flux ; Mot piégé : le verdict d'un essai passe par un autre joueur, on rafraîchit plus vite
     }
   })();
   const minuteur = setInterval(() => {
@@ -3250,7 +3303,7 @@ async function resultats() {
         bouton("Retour à l'accueil", () => { M.quitter(); accueil(); }, { largeur: 240, grand: true, variante: "discret" }))));
   function rejouer() { return M.ramenerAuSalon(); }
   while (gen === M.gen) {
-    await new Promise(r => setTimeout(r, 1000));
+    await M.attendre(1000);
     if (gen !== M.gen) return;
     const dd = await M.lireSalon();
     if (gen !== M.gen) return;

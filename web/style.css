@@ -1,4 +1,4 @@
-/* SMOUT — version web. Mêmes couleurs, polices et mesures que la version PC (design.py). */
+/* SMOUT — styles du jeu (web seulement depuis la 11.0). */
 @font-face { font-family: "SMOUT Titre"; src: url("fichiers/polices/SMOUT-Titre.ttf") format("truetype"); font-weight: 700; font-display: swap; }
 @font-face { font-family: "SMOUT Chiffres"; src: url("fichiers/polices/SMOUT-Chiffres.ttf") format("truetype"); font-weight: 700; font-display: swap; }
 @font-face { font-family: "SMOUT Texte"; src: url("fichiers/polices/SMOUT-Texte.ttf") format("truetype"); font-weight: 400; font-display: swap; }

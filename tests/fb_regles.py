@@ -390,7 +390,30 @@ class H(BaseHTTPRequestHandler):
         if p[:1] == ["__admin"] or (not p and not uid):
             with LOCK: return self.rep(200, copy.deepcopy(DATA))
         if not peut_lire(uid, p): return self.refus("GET", p, uid)
+        if "text/event-stream" in (self.headers.get("Accept") or ""): return self.flux(p, uid)
         with LOCK: self.rep(200, copy.deepcopy(lire(DATA, p)))
+    def flux(self, p, uid):
+        """Flux temps réel comme Firebase (EventSource) : « put » du nœud entier, puis un « put » par enfant direct modifié
+        (ou « patch » quand plusieurs changent ensemble), « keep-alive » toutes les 15 s, « cancel » si la lecture n'est plus permise."""
+        self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Cache-Control", "no-cache")
+        self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers()
+        def ev(nom, data): self.wfile.write(f"event: {nom}\ndata: {json.dumps(data)}\n\n".encode()); self.wfile.flush()
+        try:
+            with LOCK: avant = copy.deepcopy(lire(DATA, p))
+            ev("put", {"path": "/", "data": avant}); vu = time.time()
+            while True:
+                time.sleep(0.05)
+                if not peut_lire(uid, p): ev("cancel", None); return
+                with LOCK: n = copy.deepcopy(lire(DATA, p))
+                if n != avant:
+                    if isinstance(n, dict) and isinstance(avant, dict):
+                        ch = {k: n.get(k) for k in set(n) | set(avant) if n.get(k) != avant.get(k)}
+                        if len(ch) == 1: k, v = next(iter(ch.items())); ev("put", {"path": "/" + k, "data": v})
+                        else: ev("patch", {"path": "/", "data": ch})
+                    else: ev("put", {"path": "/", "data": n})
+                    avant = n; vu = time.time()
+                elif time.time() - vu > 15: ev("keep-alive", None); vu = time.time()
+        except (BrokenPipeError, ConnectionResetError, OSError): return
     def ecrire_req(self, m, ecritures, p, uid, reponse):
         global DATA
         with LOCK:
@@ -407,4 +430,5 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 9000
+    ThreadingHTTPServer.daemon_threads = True  # les flux ouverts ne bloquent pas l'arrêt
     ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()

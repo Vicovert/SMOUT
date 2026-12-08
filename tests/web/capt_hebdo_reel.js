@@ -25,7 +25,7 @@ const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://1
   async function joueur(nom, tel) {
     const p = await (await b.createBrowserContext()).newPage(); await p.setViewport(tel ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 860 });
     p.on("pageerror", e => err.push(nom + ": " + e.message)); p.on("dialog", d => d.accept());
-    await p.setRequestInterception(true);
+    await p.evaluateOnNewDocument(() => { window.SMOUT_FLUX_URL = "http://127.0.0.1:9000/"; }); await p.setRequestInterception(true);  // 11.1 : flux temps réel vers le faux serveur
     p.on("request", async r => { const u = r.url(); let c = null;
       if (u.includes("firebasedatabase.app")) c = BASE + "/" + u.split(".app/")[1]; else if (u.includes("securetoken")) c = BASE + "/token"; else if (u.includes("identitytoolkit")) c = BASE + "/signup?op=" + u.split("accounts:")[1].split("?")[0];
       if (!c) return r.continue();
