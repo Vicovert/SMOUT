@@ -1049,7 +1049,7 @@ function lireStats() {
   const st = lireConfig().stats || {};
   for (const k of ["solo", "mdj"]) st[k] = Object.assign(statsVides(), st[k] || {});
   st.marathon = Object.assign({ parties: 0, record: 0, record_score: 0, mots: 0, meilleur_points: 0 }, st.marathon || {});
-  st.multi = Object.assign({ parties: 0, vues: [] }, st.multi || {});  // 11.2 : parties multijoueurs terminées (vues = dernières parties déjà comptées)
+  st.multi = Object.assign({ parties: 0, vues: [], victoires: 0, podiums: 0, classees: 0, modes: {} }, st.multi || {});  // 11.2 : parties multijoueurs terminées (vues = dernières parties déjà comptées)
   st.historique = st.historique || []; return st;
 }
 /* 9.21 : réparation des mots du jour comptés deux fois le même jour (bug d'avant la 9.17 : partie jouée avant la connexion au compte, puis rejouée).
@@ -1101,10 +1101,14 @@ function scoreMot(lettres, permis, utilises, difficile, secondes, inconnus) {
   return Math.round(100 * lettres * essais * reglages * rapidite * malus);
 }
 // 11.2 : une partie multijoueur terminée compte une fois, même si l'écran de fin s'affiche plusieurs fois (reprise, rechargement)
-function enregistrerMulti(cle) {
+// o : { mode, rang (0 = 1er, ex aequo compris), n (joueurs) } ; le Coopératif n'a pas de classement (ni victoire ni podium)
+function enregistrerMulti(cle, o = {}) {
   const st = lireStats(), m = st.multi;
   if (m.vues.includes(cle)) return;
-  m.parties++; m.vues = [cle, ...m.vues].slice(0, 20); majConfig({ stats: st });
+  m.parties++; m.vues = [cle, ...m.vues].slice(0, 20);
+  if (o.mode) m.modes[o.mode] = (m.modes[o.mode] || 0) + 1;
+  if (o.mode && o.mode !== "COOP" && o.n > 1 && Number.isInteger(o.rang)) { m.classees++; if (o.rang === 0) m.victoires++; if (o.rang <= 2) m.podiums++; }
+  majConfig({ stats: st });
 }
 const partiesTotales = st => st.solo.parties + st.mdj.parties + st.marathon.parties + st.multi.parties;
 function enregistrerMarathon(nb, score, dernier = "", reglages = null, plus = null) {
@@ -1210,6 +1214,10 @@ function statistiques() {
     ...groupeReglages("Total", ligne("stats", "Parties jouées", nombre(partiesTotales(st)),
       `Solo ${nombre(st.solo.parties)} · Mot du jour ${nombre(st.mdj.parties)} · Marathon ${nombre(st.marathon.parties)} · Multijoueur ${nombre(st.multi.parties)}`)),
     ...genre("Solo", st.solo), ...genre("Mot du jour", st.mdj),
+    ...groupeReglages("Multijoueur", ligne("calendrier", "Parties", nombre(st.multi.parties)),
+      ligne("couronne", "Victoires", nombre(st.multi.victoires), st.multi.classees ? `${Math.round(100 * st.multi.victoires / st.multi.classees)} % des parties classées` : null),
+      ligne("stats", "Podiums", nombre(st.multi.podiums), "Dans les 3 premiers"),
+      (() => { const e = Object.entries(st.multi.modes).sort((a, b) => b[1] - a[1])[0]; return e ? ligne("amis", "Mode préféré", (MODES.find(x => x[0] === e[0]) || [, e[0]])[1], `${nombre(e[1])} partie${e[1] > 1 ? "s" : ""}`) : null; })()),
     ...groupeReglages("Marathon", ligne("couronne", "Record", nombre(m.meilleur_points) + " pts"), ligne("lignes", "Plus de mots", nombre(m.record)), ligne("calendrier", "Parties", nombre(m.parties))),
     ...(hist.length ? groupeReglages("Dernières parties", ...hist) : [h("div.rg-gt", {}, "Dernières parties"), h("div.rg-carte", {}, h("div.rg-l", {}, h("div.rg-d", {}, "Aucune partie pour le moment.")))])));
 }
@@ -3272,11 +3280,11 @@ async function resultats() {
   if (!d || gen !== M.gen) return;
   const p = d.players || {}; if (!Object.keys(p).length) return;
   const s = d.settings || {}, mode = s.game_mode || "CLASSIQUE";
-  if (!M.spectateur && p[FB.uid]) enregistrerMulti(`${M.lobby}:${s.rush_seed || 0}`);  // 11.2 : parties totales jouées
   const hote = (p[s.host_id] || {}).name;
   const classement = Object.entries(p).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
   const top = classement[0][1].score || 0, gagnants = classement.filter(([, v]) => (v.score || 0) === top).map(([, v]) => capitaliser(v.name));
   const rang = {}; let r = 0; classement.forEach(([pid, v], i) => { if (i > 0 && (v.score || 0) < (classement[i - 1][1].score || 0)) r = i; rang[pid] = r; });
+  if (!M.spectateur && p[FB.uid]) enregistrerMulti(`${M.lobby}:${s.rush_seed || 0}`, { mode, rang: rang[FB.uid], n: classement.length });  // 11.2 : statistiques multijoueur
   const ordre = classement.length >= 3 ? [1, 0, 2] : classement.length === 2 ? [1, 0] : [0];
   const coop = mode === "COOP";  // 10.3 : Coopératif : résultat de l'équipe (finCoop), pas de classement
   const zoneCoop = h("div.zone-fin-coop"), majCoop = dd => { const sig = JSON.stringify([dd.recap_manches, Object.keys(dd.players || {})]); if (zoneCoop.dataset.sig === sig) return; zoneCoop.dataset.sig = sig; zoneCoop.replaceChildren(finCoop(dd)); };
