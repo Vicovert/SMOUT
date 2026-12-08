@@ -3,6 +3,7 @@
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
 ## 10.13
+- Colonne des temps des résumés (retour de Victor : coupée à droite sur téléphone, deux chiffres seulement, et ce n'était pas le moment voulu) : elle affiche maintenant le **moment où chaque mot a été tenté** (temps cumulé depuis le début, `mm:ss` complet, ex. 02:35), vide dès qu'un essai est inconnu. Plus de marge fantôme à gauche ; la taille des cases s'adapte à la largeur disponible (`largeur`) pour que le temps ne soit jamais coupé, même pour un mot de 10 lettres. Web `grilleTemps`/`momentsEssais`, PC `grille_temps`/`moments_essais` ; test ajouté dans `parcours_solo_web.js`.
 - Test des thèmes trop long (retour de Victor : `themes-1` a duré 13,9 min au lieu de ~7 sur la 10.12). Cause : le test PC des thèmes s'est bloqué et a été tué par son délai de 10 min, puis le job a fini **vert** sans résultat (le contrôle ne cherchait que « ÉCHEC »). Correctifs : un garde-fou par page (75 s, thread indépendant de Tk) écrit la page et la pile du blocage puis arrête le test avec le code 3 ; le test PC est relancé tout de suite une fois s'il n'a pas de « RÉSULTAT » (délai 7 min au lieu de 10) ; un test sans ligne « RÉSULTAT » (PC ou web) est maintenant un ÉCHEC. Cause exacte du blocage non trouvée (aléatoire, pas revu sur 10.10 ni 10.11) : la pile sera dans le journal du prochain blocage. Aucun changement du jeu.
 
 ## 10.12

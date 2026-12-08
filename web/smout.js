@@ -981,7 +981,7 @@ async function solo(mode = "libre") {
     }
     const tt = Math.max(26, Math.min(56, Math.floor((Math.min(window.innerWidth, 700) - 30) / mot.length) - 8));
     const tl = h("div.ligne", { style: { gap: "8px", margin: "10px 0 20px" } }, [...mot].map(ch => { const t = tuile(tt); t.maj(ch, victoire ? "bien" : ""); return t; }));
-    const hist = grilleTemps(detail.l.slice(-8), detail.tl.slice(-8), { taille: 22, lettres: false });  // 10.9 : temps de chaque essai à droite
+    const hist = grilleTemps(detail.l, detail.tl, { derniers: 8, taille: 22, lettres: false, largeur: Math.min(innerWidth, 560) - 60 });  // 10.9 : temps de chaque essai à droite
     hist.style.marginBottom = "20px";
     const msgCopie = h("div.gras", { style: { color: "var(--succes)", minHeight: "22px", fontSize: "14px", marginBottom: "6px", textAlign: "center" } });
     const v = h("div.voile", {}, h("div.centre", {},
@@ -1123,7 +1123,7 @@ function mdjDejaJoue() {
   const stats = h("div.stats", {}, ...(ok ? [stat("Temps", mmss(r.t || 0), null, 26), stat("Essais", r.v ? `${r.e} / ${r.max}` : `– / ${r.max}`, null, 26)] : []), stat("Série", `🔥 ${serie || 0}`, null, 26));
   if (ok) {
     const grille = h("div.mdj-grille"); let montre = false;
-    const dessiner = () => grille.replaceChildren(grilleTemps(r.lignes, r.tl, { taille: 32, lettres: montre }));  // 10.9 : temps de chaque essai à droite
+    const dessiner = () => grille.replaceChildren(grilleTemps(r.lignes, r.tl, { taille: 32, lettres: montre, largeur: Math.min(innerWidth, 560) - 70 }));  // 10.9 : temps de chaque essai à droite
     const voir = bouton("Afficher les lettres", () => { montre = !montre; dessiner(); voir.textContent = montre ? "Masquer les lettres" : "Afficher les lettres"; }, { variante: "discret", largeur: 220 });
     dessiner();
     carte.append(h("div.gras.mdj-titre", {}, r.v ? `Trouvé en ${r.e} essai${r.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"), grille, voir, stats, prochain,
@@ -1137,11 +1137,16 @@ function mdjDejaJoue() {
    lignes = [[mot, "bmaa…"]] (b bien placée, m mal placée, a absente) ; tl = secondes passées sur chaque essai (null si inconnu) */
 const codeLignes = lignes => lignes.map(([t, r]) => [Array.isArray(t) ? t.join("") : String(t), r.map(x => ({ bien: "b", mal: "m" }[x] || "a")).join("")]);
 const tempsParEssai = tc => tc.map((c, i) => c == null || (i && tc[i - 1] == null) ? null : Math.max(0, c - (i ? tc[i - 1] : 0)));
+/* 10.13 : moment (temps écoulé depuis le début) où chaque mot a été tenté ; vide dès qu'un essai est inconnu */
+const momentsEssais = tl => { let c = 0, ok = true; return (tl || []).map(x => { if (!ok || !Number.isFinite(x)) { ok = false; return null; } c += x; return c; }); };
 function grilleTemps(lignes, tl, o = {}) {
-  const taille = o.taille || 24, avecTemps = Array.isArray(tl) && tl.some(x => Number.isFinite(x)), lt = avecTemps ? Math.max(38, Math.round(taille * 1.5)) : 0;
-  return h("div.grille-temps", {}, ...lignes.map(([m, e], k) => h("div.gt-l", {}, avecTemps ? h("span.gt-s", { style: { width: lt + "px" } }) : null,
+  const n0 = o.derniers ? Math.max(0, lignes.length - o.derniers) : 0, mo = momentsEssais(tl).slice(n0); lignes = lignes.slice(n0);
+  const avecTemps = mo.some(x => x != null), LT = 44, nb = Math.max(1, ...lignes.map(l => l[1].length));
+  let taille = o.taille || 24;
+  if (o.largeur) taille = Math.max(14, Math.min(taille, Math.floor((o.largeur - (avecTemps ? LT + 8 : 0)) / nb) - 4));  // tient toujours dans la largeur
+  return h("div.grille-temps", {}, ...lignes.map(([m, e], k) => h("div.gt-l", {},
     h("div.ligne", {}, [...e].map((c, i) => { const t = tuile(taille, true); t.maj(o.lettres ? (m[i] || "") : "", { b: "bien", m: "mal" }[c] || "absent"); return t; })),
-    avecTemps ? h("span.gt-t.chiffres", { style: { width: lt + "px", fontSize: Math.max(12, Math.min(15, Math.round(taille * 0.45))) + "px" } }, Number.isFinite(tl[k]) ? mmss(tl[k]) : "") : null)));
+    avecTemps ? h("span.gt-t.chiffres", { style: { width: LT + "px" } }, mo[k] != null ? mmss(mo[k]) : "") : null)));
 }
 const NOMS_GENRES = { solo: "Solo", mdj: "Mot du jour", defi: "Défi", marathon: "Marathon" };
 const dateLongue = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -1156,11 +1161,11 @@ function resumePartie(x) {
       h("div.stats", { style: { gap: "28px" } }, stat("Score", nombre(x.s), "var(--mal-t)", 24), Number.isFinite(x.t) ? stat("Temps", mmss(x.t), null, 24) : null));
     if (Array.isArray(x.w) && x.w.length) corps.push(h("div.rp-mots", {}, ...x.w.map((w, i) => h("div.rp-mot", {},
       h("div.rp-tete", {}, h("span.gras", {}, `${i + 1}. `, h("span.chiffres", {}, w.m)), h("span.t2", {}, [w.v ? `${w.e} essai${w.e > 1 ? "s" : ""}` : "raté", Number.isFinite(w.t) ? mmss(w.t) : null, w.v ? `${nombre(w.s)} pts` : null].filter(Boolean).join(" · "))),
-      grilleTemps(w.l || [], w.tl, { taille: Math.min(22, tailleDe(w.m.length)), lettres: true })))));
+      grilleTemps(w.l || [], w.tl, { taille: Math.min(22, tailleDe(w.m.length)), lettres: true, largeur: interieur })))));
     else corps.push(h("div.t2", {}, `Dernier mot : ${x.m}`), h("div.t2.rp-ancien", {}, "Détail non enregistré (partie jouée avant la 10.9)"));
   } else {
     corps.push(motTuiles(x.m, x.v), h("div.titre", { style: { fontSize: "26px" } }, x.v ? `Trouvé en ${x.e} essai${x.e > 1 ? "s" : ""} ✓` : "Perdu"));
-    if (Array.isArray(x.l) && x.l.length) corps.push(grilleTemps(x.l, x.tl, { taille: tailleDe(x.m.length), lettres: true }));
+    if (Array.isArray(x.l) && x.l.length) corps.push(grilleTemps(x.l, x.tl, { taille: tailleDe(x.m.length), lettres: true, largeur: interieur }));
     else corps.push(h("div.t2.rp-ancien", {}, "Mots tentés non enregistrés (partie jouée avant la 10.9)"));
     corps.push(h("div.stats", { style: { gap: "28px" } }, Number.isFinite(x.t) ? stat("Temps", mmss(x.t), null, 24) : null, stat("Essais", x.v ? String(x.e) : "–", null, 24), x.g === "mdj" ? null : stat("Score", nombre(x.s), "var(--mal-t)", 24)));
   }
