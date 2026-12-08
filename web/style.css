@@ -11,6 +11,9 @@
 html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font-family: var(--f-texte); font-size: 15px; }
 body { overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+/* 11.4 : sur toutes les pages, toucher ou cliquer un texte ne le sélectionne jamais (copie = boutons « Copier ») ; seuls les champs de saisie restent sélectionnables */
+body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-select: text; }
 button { font: inherit; }
 svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .chevron { display: inline-flex; }

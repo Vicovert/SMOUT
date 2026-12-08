@@ -91,6 +91,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await fetch(BASE + "/__supprimer?chemin=v7/classements/marathon/" + zeb[0], { method: "POST" });
   ok("11.3 : menu Solo : ancien classement marathon affiché aussitôt", await ev(() => { menuSolo(); return [...document.querySelectorAll(".classement-marathon .cl-l")].some(x => /Zebulon/.test(x.textContent)); }));
   ok("11.3 : puis remplacé par le classement à jour (Zebulon retiré)", await attendre(() => { const c = document.querySelector(".classement-marathon"); return c.dataset.frais === "1" && c.querySelectorAll(".cl-l").length >= 1 && ![...c.querySelectorAll(".cl-l")].some(x => /Zebulon/.test(x.textContent)); }));
+  ok("11.4 : aucun texte sélectionnable au clic (corps de page), sauf les champs de saisie", await ev(() => { const c = e => getComputedStyle(e).userSelect, i = document.createElement("input"); document.body.append(i); const r = c(document.body) === "none" && c(i) === "text"; i.remove(); return r; }));
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);
 })().catch(e => { console.log("EXCEPTION", e); process.exit(1); });
