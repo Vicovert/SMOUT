@@ -312,7 +312,7 @@
       "codes_amis": {
         ".read": "auth != null",
         "$c": {
-          ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (!newData.exists() && data.val() === auth.uid))",
+          ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid && (!root.child('socle/codes_amis/' + $c).exists() || root.child('socle/codes_amis/' + $c).val() === auth.uid)) || (!newData.exists() && data.val() === auth.uid))",
           ".validate": "$c.matches(/^[A-Z2-9]{6}$/) && newData.isString()"
         }
       },
@@ -372,7 +372,7 @@
         "$cible": {
           ".read": "auth != null && auth.uid === $cible",
           "$code": {
-            ".write": "auth != null && ((auth.uid === $cible && !newData.exists()) || (newData.child('de').val() === auth.uid && root.child('v7/lobbies/' + $code + '/players/' + auth.uid).exists() && root.child('v7/amis/' + $cible + '/' + auth.uid).exists()) || (!newData.exists() && data.child('de').val() === auth.uid))",
+            ".write": "auth != null && ((auth.uid === $cible && !newData.exists()) || (newData.child('de').val() === auth.uid && root.child('v7/lobbies/' + $code + '/players/' + auth.uid).exists() && (root.child('socle/amis/' + $cible + '/' + auth.uid).exists() || root.child('v7/amis/' + $cible + '/' + auth.uid).exists())) || (!newData.exists() && data.child('de').val() === auth.uid))",
             ".validate": "newData.hasChildren(['de', 'pseudo', 't'])",
             "de": {
               ".validate": "newData.isString()"
@@ -577,7 +577,7 @@
         "$jour": {
           ".validate": "$jour.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
           "$uid": {
-            ".read": "auth != null && (auth.uid === $uid || (root.child('v7/amis/' + auth.uid + '/' + $uid).exists() && root.child('v7/mdj_grilles/' + $jour + '/' + auth.uid).exists()))",
+            ".read": "auth != null && (auth.uid === $uid || ((root.child('socle/amis/' + auth.uid + '/' + $uid).exists() || root.child('v7/amis/' + auth.uid + '/' + $uid).exists()) && root.child('v7/mdj_grilles/' + $jour + '/' + auth.uid).exists()))",
             ".write": "auth != null && auth.uid === $uid",
             ".validate": "newData.hasChildren(['v', 'e', 'l'])",
             "v": {
@@ -617,7 +617,7 @@
       "pseudos": {
         ".read": "auth != null",
         "$p": {
-          ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (!newData.exists() && data.val() === auth.uid) || (data.val() === auth.uid && newData.val() === auth.uid))",
+          ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid && (!root.child('socle/pseudos/' + $p).exists() || root.child('socle/pseudos/' + $p).val() === auth.uid)) || (!newData.exists() && data.val() === auth.uid) || (data.val() === auth.uid && newData.val() === auth.uid))",
           ".validate": "newData.isString() && $p.length <= 10"
         }
       }

@@ -82,7 +82,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(() => [...document.querySelectorAll(".classement-marathon .cl-l")].find(x => /Zebulon/.test(x.textContent)).click());
   ok("fiche joueur : ancienneté, meilleure série, record, « Ajouter en ami »", await attendre(() => { const f = document.querySelector(".fiche-joueur:not(.cache)"); return f && /Joueur depuis octobre 2026/.test(f.textContent) && /58/.test(f.textContent) && /Ajouter en ami/.test(f.textContent); }));
   await ev(() => [...document.querySelectorAll(".fiche-joueur button")].find(x => x.textContent === "Ajouter en ami").click()); await sleep(600);
-  ok("fiche : demande d'ami envoyée", !!((await db()).v7.amis_demandes[autres[0]] || {})[uid]);
+  ok("fiche : demande d'ami envoyée (sous /socle, 11.5)", !!(((await db()).socle || {}).amis_demandes?.[autres[0]] || {})[uid]);
   ok("mini-grilles : lettres affichées dès 9 px (police plus grande)", await ev(() => { const t = tuile(10, true); t.maj("A", "bien"); document.body.append(t); const r = t.textContent === "A" && parseFloat(getComputedStyle(t).fontSize) >= 7; t.remove(); return r; }));
   // 11.3 : en revenant sur une page, le dernier classement reçu s'affiche aussitôt (pas de « Chargement… »), puis il est remplacé par le classement à jour
   await ev(() => { document.querySelectorAll(".voile").forEach(v => v.remove()); menuSolo(); }); await attendre(() => document.querySelector(".classement-marathon")?.dataset.frais === "1");

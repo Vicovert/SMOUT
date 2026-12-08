@@ -25,7 +25,7 @@ etape "Comptes"; (cd "$ICI/web" && timeout 300 node compte_web.js) 2>&1 | tee /t
 etape "Salon et partie : donner l'hôte, pause et reprise, relais au premier arrivé"; (cd "$ICI/web" && timeout 300 node hote_web.js) 2>&1 | tee /tmp/t_hote.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_hote.txt
 fi
 if groupe base-web; then
-for t in flux_web solo_web solo72_web hors_ligne captures_multi clavier_tel jeu_tel spectateur_web amis_web frappe_web classements_web selection_web retour_tel horloge_decalee reveil_tel reprise_web repar_mdj; do etape "Web : $t"; (cd "$ICI/web" && timeout 400 node $t.js) 2>&1 | tee /tmp/t_$t.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_$t.txt; done
+for t in flux_web solo_web solo72_web hors_ligne captures_multi clavier_tel jeu_tel spectateur_web amis_web socle_web frappe_web classements_web selection_web retour_tel horloge_decalee reveil_tel reprise_web repar_mdj; do etape "Web : $t"; (cd "$ICI/web" && timeout 400 node $t.js) 2>&1 | tee /tmp/t_$t.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_$t.txt; done
 fi
 if groupe parcours; then
 # Parcours : les trajets inhabituels d'un joueur (2e partie dans le même salon, pause, rechargement, mot du jour avant/après connexion…) pour chaque mode et fonctionnalité

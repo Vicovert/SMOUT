@@ -1,5 +1,5 @@
 """Faux serveur Firebase (REST + connexion anonyme) qui APPLIQUE les règles v7 de database.rules.json
-(réécrites en Python, mêmes conditions). Journal des refus dans /tmp/fb_refus.log.
+(réécrites en Python, mêmes conditions), et celles de /socle (11.5 : SOCLE_JEUX/database.rules.json, compte public commun aux jeux). Journal des refus dans /tmp/fb_refus.log.
 Admin : POST /__vieillir?ms=N recule tous les horodatages ; GET /__admin.json lit tout ; POST /__reset vide."""
 import json, threading, time, sys, itertools, copy, re
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -47,6 +47,7 @@ existe = lambda v: v is not None and v != {}
 # ---------------------------------------------------------------- règles v7 (traduction de database.rules.json)
 def peut_lire(uid, p):
     if not uid: return False
+    if p[:1] == ["socle"]: return peut_lire_socle(uid, p)
     if p[:1] != ["v7"]: return False
     if p == ["v7", "index"] or (len(p) >= 3 and p[1] == "index"): return True
     if len(p) >= 3 and p[1] == "lobbies":  # joueurs et spectateurs (9.1) ; un spectateur peut toujours lire sa propre fiche
@@ -61,7 +62,7 @@ def peut_lire(uid, p):
     if len(p) >= 3 and p[1] in ("amis", "amis_demandes", "invitations"): return p[2] == uid  # 9.2 : sa liste, ses demandes, ses invitations
     if len(p) >= 3 and p[1] == "push": return p[2] == uid  # 10.0 : ses abonnements aux notifications
     if len(p) >= 4 and p[1] == "mdj_grilles":  # 10.6 : grille du jour d'un ami, seulement quand on a soi-même fini
-        return p[3] == uid or (existe(lire(DATA, ["v7", "amis", uid, p[3]])) and existe(lire(DATA, ["v7", "mdj_grilles", p[2], uid])))
+        return p[3] == uid or ((existe(lire(DATA, ["socle", "amis", uid, p[3]])) or existe(lire(DATA, ["v7", "amis", uid, p[3]]))) and existe(lire(DATA, ["v7", "mdj_grilles", p[2], uid])))  # 11.5 : ami sous /socle ou /v7
     if len(p) >= 5 and p[1] == "pieges":  # mot piégé : lisible par les participants de la manche, sauf par celui qui doit le deviner
         return (uid != p[4] and participant(DATA, p[2], uid)) or existe(lire(DATA, ["v7", "lobbies", p[2], "spectateurs", uid]))  # les spectateurs voient tout
     return False
@@ -71,6 +72,7 @@ def participant(D, code, uid):
 
 def regle_ecriture(uid, niveau, D, N):
     """niveau = chemin d'une règle .write ; D = données actuelles, N = nouvelles données (racine complète)."""
+    if uid and niveau[:1] == ["socle"]: return regle_socle(uid, niveau, D, N)
     if not uid or niveau[:1] != ["v7"]: return False
     if len(niveau) == 3 and niveau[1] == "comptes": return niveau[2] == uid  # compte : modifiable par son seul propriétaire
     if len(niveau) == 3 and niveau[1] == "index":
@@ -88,10 +90,10 @@ def regle_ecriture(uid, niveau, D, N):
         return not existe(lob) or (lire(lob, ["settings", "host_id"]) == uid)
     if len(niveau) == 3 and niveau[1] == "codes_amis":  # 9.2 : code ami → joueur (créé ou effacé par son propriétaire)
         d, n = lire(D, niveau), lire(N, niveau)
-        return (not existe(d) and n == uid) or (not existe(n) and d == uid)
+        return (not existe(d) and n == uid and lire(D, ["socle", "codes_amis", niveau[2]]) in (None, uid)) or (not existe(n) and d == uid)  # 11.5 : pas déjà pris sous /socle
     if len(niveau) == 3 and niveau[1] == "pseudos":  # 9.14 : pseudo réservé → joueur (pris par un seul, libéré par lui seul)
         d, n = lire(D, niveau), lire(N, niveau)
-        return (not existe(d) and n == uid) or (not existe(n) and d == uid) or (d == uid and n == uid)
+        return (not existe(d) and n == uid and lire(D, ["socle", "pseudos", niveau[2]]) in (None, uid)) or (not existe(n) and d == uid) or (d == uid and n == uid)  # 11.5 : pas déjà pris sous /socle
     if len(niveau) == 3 and niveau[1] == "profils": return niveau[2] == uid
     if len(niveau) == 3 and niveau[1] == "push": return niveau[2] == uid  # 10.0
     if len(niveau) == 4 and niveau[1] == "classements" and niveau[2] in ("mdj", "marathon"): return niveau[3] == uid  # 9.4
@@ -108,7 +110,7 @@ def regle_ecriture(uid, niveau, D, N):
     if len(niveau) == 4 and niveau[1] == "invitations":
         cible, code = niveau[2], niveau[3]; d, n = lire(D, niveau), lire(N, niveau)
         if uid == cible and not existe(n): return True
-        if existe(n) and (n or {}).get("de") == uid and existe(lire(D, ["v7", "lobbies", code, "players", uid])) and existe(lire(D, ["v7", "amis", cible, uid])): return True
+        if existe(n) and (n or {}).get("de") == uid and existe(lire(D, ["v7", "lobbies", code, "players", uid])) and (existe(lire(D, ["socle", "amis", cible, uid])) or existe(lire(D, ["v7", "amis", cible, uid]))): return True  # 11.5 : ami sous /socle ou /v7
         return not existe(n) and (d or {}).get("de") == uid
     if len(niveau) == 4 and niveau[1] == "demandes":  # 9.1 : demande pour regarder une partie en cours
         code, pid = niveau[2], niveau[3]; d, n = lire(D, niveau), lire(N, niveau)
@@ -168,6 +170,7 @@ def regle_ecriture(uid, niveau, D, N):
 
 def valider(N, cible):
     """Règles .validate touchées par l'écriture."""
+    if cible[:1] == ["socle"]: return valider_socle(N, cible)
     if len(cible) >= 3 and cible[1] == "pseudos":  # 9.14
         n = lire(N, cible[:3])
         if existe(n) and not (isinstance(n, str) and len(cible[2]) <= 10): return False
@@ -305,6 +308,62 @@ def valider(N, cible):
             if not isinstance(m, str) or not re.fullmatch(r"[A-Z]+", m) or not isinstance(n["de"], str): return False
             if not (reg.get("min", 0) <= len(m) <= reg.get("max", 0)): return False
             if "auto" in n and not isinstance(n["auto"], bool): return False
+    return True
+
+# ---------------------------------------------------------------- règles /socle (11.5 : traduction de SOCLE_JEUX/database.rules.json)
+def peut_lire_socle(uid, p):
+    if len(p) >= 2 and p[1] in ("pseudos", "codes_amis"): return True
+    if len(p) >= 3 and p[1] == "profils": return True
+    if len(p) >= 3 and p[1] in ("amis", "comptes"): return p[2] == uid
+    if len(p) >= 3 and p[1] == "amis_demandes": return p[2] == uid or (len(p) >= 4 and p[3] == uid)  # ses demandes ; celle qu'on a envoyée
+    return False
+
+def regle_socle(uid, niveau, D, N):
+    d, n = lire(D, niveau), lire(N, niveau)
+    if len(niveau) == 3 and niveau[1] in ("pseudos", "codes_amis"):  # pris par un seul (et pas réservé par un autre dans /v7), libéré par lui seul
+        v7 = lire(D, ["v7", niveau[1], niveau[2]])
+        return ((not existe(d) and n == uid and v7 in (None, uid)) or (not existe(n) and d == uid)
+                or (niveau[1] == "pseudos" and d == uid and n == uid))
+    if len(niveau) == 3 and niveau[1] in ("profils", "comptes", "horloge"): return niveau[2] == uid
+    if len(niveau) == 4 and niveau[1] == "amis":
+        u, a = niveau[2], niveau[3]
+        if uid == u: return (not existe(n) or existe(lire(D, ["socle", "amis_demandes", u, a])) or existe(lire(D, ["socle", "amis", a, u]))
+                             or existe(lire(D, ["v7", "amis", u, a])))
+        return uid == a and (not existe(n) or existe(lire(D, ["socle", "amis_demandes", a, u])))
+    if len(niveau) == 4 and niveau[1] == "amis_demandes":
+        cible, de = niveau[2], niveau[3]
+        return ((uid == de and de != cible and (not existe(n) or not existe(lire(D, ["socle", "amis", cible, de]))))
+                or (uid == cible and (not existe(n) or existe(lire(D, ["v7", "amis_demandes", cible, de])))))  # recopie d'une demande reçue dans /v7
+    return False
+
+def valider_socle(N, cible):
+    t_ok = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and x <= maintenant() + 5000
+    s_ok = lambda x, m: isinstance(x, str) and len(x) <= m
+    if len(cible) >= 3 and cible[1] == "pseudos":
+        n = lire(N, cible[:3])
+        if existe(n) and not (isinstance(n, str) and len(cible[2]) <= 10): return False
+    if len(cible) >= 3 and cible[1] == "codes_amis":
+        n = lire(N, cible[:3])
+        if existe(n) and (not re.fullmatch(r"[A-Z2-9]{6}", cible[2]) or not isinstance(n, str)): return False
+    if len(cible) >= 3 and cible[1] == "profils":
+        n = lire(N, cible[:3])
+        if existe(n):
+            if not isinstance(n, dict) or set(n) - {"pseudo", "code", "vu", "cree", "jeu", "salon"}: return False
+            if "pseudo" in n and not s_ok(n["pseudo"], 30): return False
+            if "code" in n and not s_ok(n["code"], 8): return False
+            if "vu" in n and not t_ok(n["vu"]): return False
+            if "cree" in n and not isinstance(n["cree"], (int, float)): return False
+            if "jeu" in n and not (isinstance(n["jeu"], str) and re.fullmatch(r"[a-z0-9_]{0,20}", n["jeu"])): return False
+            if "salon" in n and not s_ok(n["salon"], 8): return False
+    if len(cible) >= 4 and cible[1] == "amis":
+        n = lire(N, cible[:4])
+        if existe(n) and (n is not True or cible[2] == cible[3]): return False
+    if len(cible) >= 4 and cible[1] == "amis_demandes":
+        n = lire(N, cible[:4])
+        if existe(n) and (not isinstance(n, dict) or set(n) != {"pseudo", "t"} or not s_ok(n["pseudo"], 30) or not t_ok(n["t"])): return False
+    if len(cible) >= 3 and cible[1] == "horloge":
+        n = lire(N, cible[:3])
+        if existe(n) and not t_ok(n): return False
     return True
 
 def autorise(uid, ecritures):

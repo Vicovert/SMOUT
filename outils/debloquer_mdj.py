@@ -10,7 +10,8 @@ import requests
 from google.oauth2 import service_account
 from google.auth.transport.requests import Request
 
-BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app/v7"
+RACINE_BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app"
+BASE = RACINE_BASE + "/v7"
 cle = os.environ.get("FIREBASE_SA", "").strip()
 if not cle: sys.exit("Secret FIREBASE_SA absent.")
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -21,15 +22,15 @@ cred = service_account.Credentials.from_service_account_info(json.loads(cle), sc
     "https://www.googleapis.com/auth/firebase.database", "https://www.googleapis.com/auth/userinfo.email"])
 cred.refresh(Request()); h = {"Authorization": f"Bearer {cred.token}"}
 def req(m, chemin, data=None):
-    r = requests.request(m, f"{BASE}/{chemin}.json", headers=h, timeout=30, data=None if data is None else json.dumps(data))
+    r = requests.request(m, (RACINE_BASE + chemin if chemin.startswith("/") else f"{BASE}/{chemin}") + ".json", headers=h, timeout=30, data=None if data is None else json.dumps(data))
     if r.status_code != 200: sys.exit(f"{m} {chemin} : {r.status_code} {r.text[:200]}")
     return r.json()
 
 # le joueur : pseudo réservé (pseudos/<PSEUDO>), sinon profils publics portant ce pseudo
 uids = set()
-u = req("GET", f"pseudos/{quote(pseudo, safe='')}")
+u = req("GET", f"/socle/pseudos/{quote(pseudo, safe='')}") or req("GET", f"pseudos/{quote(pseudo, safe='')}")  # 11.5 : pseudo réservé sous /socle, sinon sous /v7
 if isinstance(u, str): uids.add(u)
-for k, v in (req("GET", "profils") or {}).items():
+for k, v in list((req("GET", "/socle/profils") or {}).items()) + list((req("GET", "profils") or {}).items()):
     if isinstance(v, dict) and str(v.get("pseudo", "")).strip().upper() == pseudo: uids.add(k)
 avec_compte = []
 for u in sorted(uids):

@@ -6,7 +6,7 @@
    Lit la base en administrateur (secret FIREBASE_SA, posé par le workflow) : abonnements v7/push/<uid>, clé VAPID v7/serveur/vapid
    (créée au premier appel, illisible par les joueurs). Notifications chiffrées selon RFC 8291 (aes128gcm) et signées VAPID (RFC 8292). */
 const PROJET = "smout-multi";
-const BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app/v7";
+const RACINE_BASE = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app", BASE = RACINE_BASE + "/v7";  // 11.5 : chemin commençant par « / » = depuis la racine (/socle/…)
 const SITE = "https://vicovert.github.io/SMOUT/";
 
 const enc = s => new TextEncoder().encode(s);
@@ -37,7 +37,7 @@ async function admin(env) {
   return jetonAdmin;
 }
 async function base(env, methode, chemin, donnees, entetes = {}) {
-  return fetch(`${BASE}/${chemin}.json`, { method: methode, body: donnees === undefined ? undefined : JSON.stringify(donnees),
+  return fetch(`${chemin.startsWith("/") ? RACINE_BASE : BASE + "/"}${chemin}.json`, { method: methode, body: donnees === undefined ? undefined : JSON.stringify(donnees),
     headers: { Authorization: `Bearer ${await admin(env)}`, "Content-Type": "application/json", ...entetes } });
 }
 async function lire(env, chemin) { const r = await base(env, "GET", chemin); return r.ok ? r.json() : null; }
@@ -128,8 +128,8 @@ async function routeNotifier(req, env) {
   const { type, cible } = q || {}, code = String((q || {}).code || "");
   if (!/^[A-Za-z0-9]{6,64}$/.test(cible || "") || cible === de) return reponse({ erreur: "cible" }, 400);
   let existe = false, lien = "?ouvrir=amis";
-  if (type === "ami") existe = !!(await lire(env, `amis_demandes/${cible}/${de}`));
-  else if (type === "accepte") existe = (await lire(env, `amis/${cible}/${de}`)) === true;
+  if (type === "ami") existe = !!(await lire(env, `/socle/amis_demandes/${cible}/${de}`));  // 11.5 : amis et demandes sous /socle (communs aux jeux)
+  else if (type === "accepte") existe = (await lire(env, `/socle/amis/${cible}/${de}`)) === true;
   else if (type === "invitation" && /^[0-9A-Z]{3,10}$/.test(code)) { const inv = await lire(env, `invitations/${cible}/${code}`); existe = !!inv && inv.de === de; lien = `?salon=${code}`; }
   else return reponse({ erreur: "type" }, 400);
   if (!existe) return reponse({ erreur: "absent" }, 403);
@@ -137,7 +137,7 @@ async function routeNotifier(req, env) {
   const cle = `${type}_${de}_${code}`.replace(/[^A-Za-z0-9_]/g, ""), dernier = await lire(env, `serveur/envois/${cible}/${cle}`);
   if (typeof dernier === "number" && Date.now() - dernier < 60000) return reponse({ envoye: 0, repete: true });
   await base(env, "PUT", `serveur/envois/${cible}/${cle}`, Date.now());
-  const pseudo = String((await lire(env, `profils/${de}/pseudo`)) || "Un joueur").slice(0, 30);
+  const pseudo = String((await lire(env, `/socle/profils/${de}/pseudo`)) || (await lire(env, `profils/${de}/pseudo`)) || "Un joueur").slice(0, 30);
   const texte = type === "ami" ? `${pseudo} veut être ton ami` : type === "accepte" ? `${pseudo} a accepté ta demande d'ami` : `${pseudo} t'invite dans son salon`;
   return reponse({ envoye: await notifier(env, cible, { type, titre: "SMOUT", texte, lien, etiquette: `${type}-${de}` }) });
 }
