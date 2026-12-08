@@ -13,7 +13,7 @@ const B = "http://127.0.0.1:9000/";
   for (const [nom, decal] of [["horloge juste", 0], ["horloge en avance de 2 min", 120000], ["horloge en retard de 5 min", -300000]]) {
     const p = await b.newPage(); p.on("pageerror", e => err.push(e.message));
     await p.evaluateOnNewDocument(d => { const r = Date.now; Date.now = () => r() + d; localStorage.setItem("smout_config", JSON.stringify({ pseudo: "TEST" })); }, decal);
-    await p.setRequestInterception(true);
+    await p.evaluateOnNewDocument(() => { window.SMOUT_FLUX_URL = "http://127.0.0.1:9000/"; }); await p.setRequestInterception(true);  // 11.1 : flux temps réel vers le faux serveur
     p.on("request", async r => { const u = r.url(); let c = null;
       if (u.includes("firebasedatabase.app")) c = B + u.split(".app/")[1]; else if (u.includes("securetoken")) c = B + "token"; else if (u.includes("identitytoolkit")) c = B + "signup";
       if (!c) return r.continue();

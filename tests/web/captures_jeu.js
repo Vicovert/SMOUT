@@ -32,7 +32,7 @@ async function faux(code, n) {  // n joueurs factices inscrits dans le salon (je
     const ctx = await b.createBrowserContext(); const p = await ctx.newPage();
     await p.setViewport({ width: +L, height: +H, isMobile: +L < 600, hasTouch: +L < 600 });
     p.on("pageerror", e => err.push(`${mode}/${n}: ${e.message}`)); p.on("dialog", d => d.accept());
-    await p.setRequestInterception(true);
+    await p.evaluateOnNewDocument(() => { window.SMOUT_FLUX_URL = "http://127.0.0.1:9000/"; }); await p.setRequestInterception(true);  // 11.1 : flux temps réel vers le faux serveur
     p.on("request", async r => { const u = r.url(); let c = null;
       if (u.includes("firebasedatabase.app")) c = BASE + "/" + u.split(".app/")[1]; else if (u.includes("securetoken")) c = BASE + "/token"; else if (u.includes("identitytoolkit")) c = BASE + "/signup";
       if (!c) return r.continue();

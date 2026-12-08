@@ -10,7 +10,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
   async function joueur(nom, L, H) {
     const p = await (await b.createBrowserContext()).newPage(); await p.setViewport({ width: L, height: H, isMobile: L < 600, hasTouch: L < 600 });
     p.on("pageerror", e => err.push(nom + ": " + e.message));
-    await p.setRequestInterception(true);
+    await p.evaluateOnNewDocument(() => { window.SMOUT_FLUX_URL = "http://127.0.0.1:9000/"; }); await p.setRequestInterception(true);  // 11.1 : flux temps réel vers le faux serveur
     p.on("request", async r => { const u = r.url(); let c = null;
       if (u.includes("firebasedatabase.app")) c = BASE + "/" + u.split(".app/")[1]; else if (u.includes("securetoken")) c = BASE + "/token"; else if (u.includes("identitytoolkit")) c = BASE + "/signup";
       if (!c) return r.continue();

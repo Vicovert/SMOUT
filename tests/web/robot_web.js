@@ -91,7 +91,7 @@ async function jeuPiege(manche) {
   p.on("pageerror", e => { R.erreurs.push(e.message); log("ERREUR PAGE", e.message); });
   p.on("console", m => { if (m.type() === "error" && !/401|Failed to load resource/.test(m.text())) { R.erreurs.push(m.text()); log("console", m.text()); } });
   p.on("dialog", async d => { R.evenements.push("alerte: " + d.message()); log("alerte", d.message()); if (d.type() === "confirm") await d.accept(); else await d.dismiss(); });  // « Forcer le démarrage », « Retour au salon » : on confirme
-  await p.setRequestInterception(true);
+  await p.evaluateOnNewDocument(() => { window.SMOUT_FLUX_URL = "http://127.0.0.1:9000/"; }); await p.setRequestInterception(true);  // 11.1 : flux temps réel vers le faux serveur
   p.on("request", async r => {
     const u = r.url(); let c = null;
     if (u.includes("firebasedatabase.app")) c = "http://127.0.0.1:9000/" + u.split(".app/")[1];
