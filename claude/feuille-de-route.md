@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.3
+- Classements (classement de la semaine et marathon) : plus de « Chargement… » à chaque passage sur la page. La dernière version reçue (gardée dans le navigateur, `smout_cl_<type>`, par semaine pour le classement hebdo) s'affiche tout de suite ; le classement à jour est relu en arrière-plan et la remplace dès qu'il arrive (sans redessiner si rien n'a changé, position de défilement gardée). « Chargement… » seulement à la toute 1re visite. Marathon en direct : l'événement « pret » est envoyé après coup. Tests : 3 vérifications dans `classements_web.js`.
+
 ## 11.2
 - Page Statistiques refaite en liste, comme les Réglages (style choisi par Victor) : groupes Total, Solo, Mot du jour, Multijoueur (parties, victoires, podiums (3 premiers), mode préféré ; le Coopératif n'a ni victoire ni podium ; ex aequo à la 1re place = victoire), Marathon, Dernières parties ; une ligne par statistique (icône, intitulé, valeur à droite), sans la répartition des essais (retirée à la demande de Victor) ; dernières parties : genre + mot, date dessous, résultat et points à droite, chevron (touchée : résumé). Ligne « Parties jouées » (total de toutes les parties : solo, mot du jour, marathon, multijoueur), avec le détail par genre dessous. Les parties multijoueurs terminées sont désormais comptées (`stats.multi`, une fois par partie même si l'écran de fin revient ; pas les spectateurs) ; le compteur multi part de 0 à cette version. Robots : vérifient qu'une partie (ou deux avec « Rejouer ») compte exactement une fois.
 

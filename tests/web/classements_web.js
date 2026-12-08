@@ -84,6 +84,13 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(() => [...document.querySelectorAll(".fiche-joueur button")].find(x => x.textContent === "Ajouter en ami").click()); await sleep(600);
   ok("fiche : demande d'ami envoyée", !!((await db()).v7.amis_demandes[autres[0]] || {})[uid]);
   ok("mini-grilles : lettres affichées dès 9 px (police plus grande)", await ev(() => { const t = tuile(10, true); t.maj("A", "bien"); document.body.append(t); const r = t.textContent === "A" && parseFloat(getComputedStyle(t).fontSize) >= 7; t.remove(); return r; }));
+  // 11.3 : en revenant sur une page, le dernier classement reçu s'affiche aussitôt (pas de « Chargement… »), puis il est remplacé par le classement à jour
+  await ev(() => { document.querySelectorAll(".voile").forEach(v => v.remove()); menuSolo(); }); await attendre(() => document.querySelector(".classement-marathon")?.dataset.frais === "1");
+  ok("11.3 : retour à l'accueil : classement affiché tout de suite (dernière version reçue)", await ev(() => { accueil(); const c = document.querySelector(".classement-mdj"); return c && c.querySelectorAll(".cl-l").length >= 2 && !/Chargement/.test(c.textContent); }));
+  const zeb = Object.entries((await db()).v7.classements.marathon).find(([, v]) => /zebulon/i.test(v.pseudo || ""));
+  await fetch(BASE + "/__supprimer?chemin=v7/classements/marathon/" + zeb[0], { method: "POST" });
+  ok("11.3 : menu Solo : ancien classement marathon affiché aussitôt", await ev(() => { menuSolo(); return [...document.querySelectorAll(".classement-marathon .cl-l")].some(x => /Zebulon/.test(x.textContent)); }));
+  ok("11.3 : puis remplacé par le classement à jour (Zebulon retiré)", await attendre(() => { const c = document.querySelector(".classement-marathon"); return c.dataset.frais === "1" && c.querySelectorAll(".cl-l").length >= 1 && ![...c.querySelectorAll(".cl-l")].some(x => /Zebulon/.test(x.textContent)); }));
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);
 })().catch(e => { console.log("EXCEPTION", e); process.exit(1); });

@@ -2076,24 +2076,28 @@ function classementBloc(type, live = null) {
   const ligne = (e, rang, moi) => mdj ? ligneMdj(e, rang, moi) : type === "marathon" && !live ? ligneMarathon(e, rang, moi) : h("div.cl-l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },
     h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("span.n", {}, moi && live ? "Toi" : capitaliser(e.pseudo)),
     ...(mdj ? [h("span.cl-c1", {}, h("span.puce.p-serie", {}, "🔥 " + e.valeur)), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-c2", {}, h("span.puce.p-" + jourTxt(e)[1], {}, jourTxt(e)[0]))] : [h("span.v", {}, nombre(e.valeur))]));
-  (async () => {
-    if (!(await FB.jeton())) { corps.replaceChildren(h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Hors ligne")); return; }
-    await Classements.pousser();
-    const r = type === "mdj" && !live ? await Classements.semainePrecedente().catch(() => null) : null;  // 9.25 : semaine dernière (podium, ma place, place de chacun)
+  // 11.3 : la dernière version reçue s'affiche tout de suite (plus de « Chargement… » à chaque passage sur la page) ;
+  // le classement à jour est relu en arrière-plan et la remplace dès qu'il arrive
+  let blocPrec = null, ro = null;
+  const dessiner = d => {
+    const r = d.r, coupes = d.coupes || {};
+    let l = (d.l || []).map(e => ({ ...e }));
     const precDe = {}; if (r) r.liste.forEach((e, k) => { precDe[e.uid] = 1 + r.liste.findIndex(x => Classements.memeRang(x, e)); });
+    if (blocPrec) { blocPrec.remove(); blocPrec = null; }
     if (r) {
       const med = ["🥇", "🥈", "🥉"];
-      const bloc = h("div.cl-prec", {}, h("div.cl-prec-t", {}, h("b", {}, "Semaine dernière")),
+      blocPrec = h("div.cl-prec", {}, h("div.cl-prec-t", {}, h("b", {}, "Semaine dernière")),
         h("div.cl-prec-p", {}, h("div.cl-prec-g", {}, ...r.liste.slice(0, 3).map((e, k) => h("span", {}, med[k] + " " + capitaliser(e.pseudo)))), r.rang ? h("span.cl-prec-m", {}, "Toi : ", h("b", {}, r.rang === 1 ? "1er" : r.rang + "e")) : null));  // 9.26 : « Toi » sur la ligne du podium, à droite
-      (tete || corps).before(bloc);  // le résumé d'abord, puis les intitulés de colonnes et le tableau (les intitulés ne coupent pas la lecture)
+      (tete || corps).before(blocPrec);  // le résumé d'abord, puis les intitulés de colonnes et le tableau (les intitulés ne coupent pas la lecture)
     }
-    let l = type === "mdj" && !live ? await Classements.lireHebdo(lundiDe()) : await Classements.lire(type); const moiUid = Compte.email() ? FB.uid : null;
-    const coupes = mdj ? await Classements.premieres().catch(() => ({})) : {};
+    const moiUid = Compte.email() ? FB.uid : null;
     if (live) { l = l.filter(e => e.uid !== moiUid); l.push({ uid: moiUid, pseudo: pseudo(), valeur: live.valeur, vivant: true }); l.sort((a, b) => b.valeur - a.valeur || (a.vivant ? -1 : 1)); }
     const rangDe = i => 1 + l.findIndex(x => x.valeur === l[i].valeur && (live || type !== "mdj" || (x.moy ?? 9) === (l[i].moy ?? 9) && (x.temps ?? 1e9) === (l[i].temps ?? 1e9)));  // ex aequo : même rang
     const i = l.findIndex(e => (live ? e.vivant : e.uid === moiUid) && (live || moiUid));
     const lignes = l.map((e, k) => ligne(Object.assign(e, { coupes: coupes[e.uid] || 0, prec: precDe[e.uid] || null }), rangDe(k), k === i));  // 9.8 : tout le classement (5 lignes visibles, on fait défiler ; ma ligne reste collée en haut ou en bas)
+    const defil = corps.scrollTop;
     corps.replaceChildren(...(lignes.length ? lignes : [h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Personne pour le moment.")]));
+    corps.scrollTop = defil;  // remplacé sans faire sauter la liste
     // 10.0 : cadre de 5 lignes exactement (sinon le haut de la 5e dépassait derrière ma ligne collée en bas)
     // 10.8 : hauteur réelle des 5 premières lignes (lignes de hauteurs différentes, polices chargées après coup, bloc affiché plus tard…), recalculée à chaque changement de taille
     const ajuster = () => {
@@ -2101,14 +2105,29 @@ function classementBloc(type, live = null) {
       const h0 = lignes[0].getBoundingClientRect(), h4 = lignes[4].offsetTop - lignes[0].offsetTop + lignes[4].offsetHeight;
       if (h0.height > 0 && h4 > 0) corps.style.maxHeight = `${Math.ceil(h4)}px`;
     };
-    requestAnimationFrame(ajuster); setTimeout(ajuster, 400); setTimeout(ajuster, 1500);
+    ajuster(); requestAnimationFrame(ajuster); setTimeout(ajuster, 400); setTimeout(ajuster, 1500);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajuster);
-    if (window.ResizeObserver) { const ro = new ResizeObserver(() => ajuster()); lignes.slice(0, 5).forEach(x => ro.observe(x)); nettoyageEcran.push(() => ro.disconnect()); }
+    if (ro) ro.disconnect();
+    if (window.ResizeObserver) { ro = new ResizeObserver(() => ajuster()); lignes.slice(0, 5).forEach(x => ro.observe(x)); const r0 = ro; nettoyageEcran.push(() => r0.disconnect()); }
     if (live) { const devant = i > 0 ? l[i - 1] : null; note.textContent = devant ? `Encore ${nombre(devant.valeur - live.valeur + 1)} pts pour dépasser ${capitaliser(devant.pseudo)}` : "Tu es en tête !";
-      b.rang = i + 1; b.devant = devant; b.dispatchEvent(new Event("pret")); }
+      b.rang = i + 1; b.devant = devant; setTimeout(() => b.dispatchEvent(new Event("pret")), 0); }  // 11.3 : après coup (le dessin depuis la mémoire se fait avant que l'appelant écoute)
     else if (!Compte.email()) note.textContent = "Crée un compte pour apparaître dans le classement.";
-    else if (type === "mdj") note.textContent = "";  // 9.6 : « Ta série en cours » retirée (doublon avec le tableau)
-    else note.textContent = "";  // 9.6 : « Ton record » retiré (doublon avec le tableau)
+    else note.textContent = "";  // 9.6 : « Ta série en cours » et « Ton record » retirés (doublons avec le tableau)
+  };
+  const cle = `smout_cl_${type}${mdj ? "_" + lundiDe() : ""}`;  // semaine du classement hebdo : pas d'ancienne semaine affichée un lundi
+  let cache = null; try { cache = JSON.parse(localStorage.getItem(cle) || "null"); } catch (e) {}
+  if (mdj) try { Object.keys(localStorage).filter(k => k.startsWith("smout_cl_mdj_") && k !== cle).forEach(k => localStorage.removeItem(k)); } catch (e) {}  // semaines passées
+  if (cache && cache.l) { dessiner(cache); b.classList.add("cl-cache"); }
+  (async () => {
+    if (!(await FB.jeton())) { if (!cache) corps.replaceChildren(h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Hors ligne")); return; }
+    await Classements.pousser();
+    const r = mdj ? await Classements.semainePrecedente().catch(() => null) : null;  // 9.25 : semaine dernière (podium, ma place, place de chacun)
+    let l; try { l = mdj ? await Classements.lireHebdo(lundiDe()) : await Classements.lire(type); } catch (e) { if (!cache) corps.replaceChildren(h("div.t2", { style: { fontSize: "13px", padding: "6px 8px" } }, "Hors ligne")); return; }
+    const coupes = mdj ? await Classements.premieres().catch(() => ({})) : {};
+    const d = { l, r, coupes };
+    try { localStorage.setItem(cle, JSON.stringify(d)); } catch (e) {}
+    if (!cache || JSON.stringify(cache) !== JSON.stringify(d)) dessiner(d);  // rien ne bouge si rien n'a changé
+    b.classList.remove("cl-cache"); b.dataset.frais = "1";
   })();
   return b;
 }
