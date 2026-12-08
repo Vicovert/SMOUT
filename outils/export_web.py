@@ -1,4 +1,4 @@
-"""Construit la version web dans le dossier donné (par défaut _site) : pages, thèmes et version tirés du code PC."""
+"""Construit la version web dans le dossier donné (par défaut _site) : pages, thèmes et version (donnees_jeu.py)."""
 import ast, json, os, shutil, sys
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,16 +22,16 @@ def construire(sortie):
         p = os.path.join(RACINE, "fichiers", f)
         if os.path.exists(p): shutil.copy2(p, os.path.join(sortie, "fichiers", f))
     donnees = {
-        "version": valeur_ast("design.py", "VERSION_APP"),
-        "url_web": valeur_ast("design.py", "URL_WEB"),
-        "themes": valeur_ast("main.py", "THEMES"),
-        "categories": valeur_ast("design.py", "THEMES_CAT_LIB"),
-        "ordre_categories": valeur_ast("main.py", "ORDRE_CATEGORIES"),
-        "noms_themes": valeur_ast("design.py", "NOMS_THEMES"),
-        "theme_defaut": valeur_ast("main.py", "THEME_PAR_DEFAUT"),
+        "version": valeur_ast("donnees_jeu.py", "VERSION_APP"),
+        "url_web": valeur_ast("donnees_jeu.py", "URL_WEB"),
+        "themes": valeur_ast("donnees_jeu.py", "THEMES"),
+        "categories": valeur_ast("donnees_jeu.py", "THEMES_CAT_LIB"),
+        "ordre_categories": valeur_ast("donnees_jeu.py", "ORDRE_CATEGORIES"),
+        "noms_themes": valeur_ast("donnees_jeu.py", "NOMS_THEMES"),
+        "theme_defaut": valeur_ast("donnees_jeu.py", "THEME_PAR_DEFAUT"),
     }
     with open(os.path.join(sortie, "donnees.js"), "w", encoding="utf-8") as f:
-        f.write("// Généré automatiquement depuis le code PC (outils/export_web.py) : ne pas modifier à la main.\n")
+        f.write("// Généré automatiquement depuis donnees_jeu.py (outils/export_web.py) : ne pas modifier à la main.\n")
         f.write("window.SMOUT_DONNEES = " + json.dumps(donnees, ensure_ascii=False) + ";\n")
     open(os.path.join(sortie, ".nojekyll"), "w").close()
     # 9.5 : dernière version publiée, lue par le jeu (jamais en cache) pour proposer la mise à jour

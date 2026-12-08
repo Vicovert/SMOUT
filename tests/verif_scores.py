@@ -53,7 +53,7 @@ def blast():  # chaque manche distribue 4 + 3 points aux deux premiers ; qui ne 
 
 def piege(attendu):  # Mot piégé : scores exacts, et identiques au total recalculé depuis le récapitulatif (« qui a choisi quoi pour qui »)
     exact(attendu)
-    src = open(__file__.replace("tests/verif_scores.py", "page_multi.py")).read()
+    src = open(__file__.replace("tests/verif_scores.py", "archive/pc/page_multi.py")).read()
     ns = {}; exec(src[src.index("def piege_points_paire"):src.index("def piege_lignes_recap")], ns)
     hote = robots[0]
     if not hote.get("recap_piege"): echec("pas de récapitulatif de Mot piégé")

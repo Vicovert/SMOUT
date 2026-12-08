@@ -1,5 +1,5 @@
 #!/bin/bash
-# scenario.sh <nom> '<json pc ou web>' ... : chaque argument = "pc|web:json"
+# scenario.sh <nom> '<json>' ... : chaque argument = "web:json" (un robot navigateur par joueur)
 ICI=$(cd "$(dirname "$0")" && pwd); DEPOT=$(dirname "$ICI")
 nom=$1; shift; mkdir -p /tmp/sc/$nom; rm -f /tmp/sc/$nom/*; : > /tmp/fb_refus.log
 curl -s -X POST http://127.0.0.1:9000/__reset >/dev/null
@@ -7,11 +7,7 @@ i=0; pids=()
 for a in "$@"; do
   sup=${a%%:*}; js=${a#*:}; i=$((i+1)); out=/tmp/sc/$nom/r$i.json
   js=$(python3 -c "import json,sys;d=json.loads(sys.argv[1]);d['sortie']=sys.argv[2];print(json.dumps(d))" "$js" "$out")
-  if [ $sup = pc ]; then
-    (HOME=/tmp/h$nom$i; rm -rf $HOME; mkdir -p $HOME; timeout ${DUREE:-400} xvfb-run -a -s "-screen 0 ${ECRAN:-1200x860}x24" ${PY:-python3} "$ICI/robot_pc.py" "$DEPOT" "$js" > /tmp/sc/$nom/log$i.txt 2>&1) &
-  else
-    (cd "$ICI/web" && timeout ${DUREE:-400} node robot_web.js "$js" > /tmp/sc/$nom/log$i.txt 2>&1) &
-  fi
+  (cd "$ICI/web" && timeout ${DUREE:-400} node robot_web.js "$js" > /tmp/sc/$nom/log$i.txt 2>&1) &
   pids+=($!); sleep ${PAUSE:-4}
 done
 wait "${pids[@]}"
