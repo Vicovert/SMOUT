@@ -148,7 +148,7 @@ async function jeuPiege(manche) {
     R.code = await ev(() => M.lobby); log("a rejoint", R.code);
     await sleep(1500);  // l'invité voit les réglages de l'hôte (en lecture seule : pas de curseurs)
     const inv = await ev(() => ({ salon: !!document.querySelector(".salon-partie"), t: document.body.innerText, curseurs: [...document.querySelectorAll(".salon-partie input[type=range], .salon-partie .tuile-reglage .pas")].filter(x => x.offsetParent !== null).length }));
-    R.reglages_invite = !inv.salon || (/manches/i.test(inv.t) && /essais/i.test(inv.t) && /lettres/i.test(inv.t) && inv.curseurs === 0);  // (partie déjà lancée : rien à vérifier)
+    R.reglages_invite = !inv.salon || ((/manches/i.test(inv.t) || /temps de jeu/i.test(inv.t)) && /essais/i.test(inv.t) && /lettres/i.test(inv.t) && inv.curseurs === 0);  // (partie déjà lancée : rien à vérifier)
     log(R.reglages_invite ? "réglages de l hôte visibles sans curseurs" : "ÉCHEC réglages de l hôte non visibles", JSON.stringify({ curseurs: inv.curseurs, t: inv.t.slice(0, 400) }));
     if (!R.reglages_invite && !S.attendu_refus) return fin(false);
     if (S.capture_salon) { await sleep(2500); await p.screenshot({ path: S.capture_salon }); }
