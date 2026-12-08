@@ -1215,8 +1215,8 @@ function statistiques() {
       `Solo ${nombre(st.solo.parties)} · Mot du jour ${nombre(st.mdj.parties)} · Marathon ${nombre(st.marathon.parties)} · Multijoueur ${nombre(st.multi.parties)}`)),
     ...genre("Solo", st.solo), ...genre("Mot du jour", st.mdj),
     ...groupeReglages("Multijoueur", ligne("calendrier", "Parties", nombre(st.multi.parties)),
-      ligne("couronne", "Victoires", nombre(st.multi.victoires), st.multi.classees ? `${Math.round(100 * st.multi.victoires / st.multi.classees)} % des parties classées` : null),
-      ligne("stats", "Podiums", nombre(st.multi.podiums), "Dans les 3 premiers"),
+      ligne("couronne", "Victoires", nombre(st.multi.victoires)),
+      ligne("stats", "Podiums", nombre(st.multi.podiums)),
       (() => { const e = Object.entries(st.multi.modes).sort((a, b) => b[1] - a[1])[0]; return e ? ligne("amis", "Mode préféré", (MODES.find(x => x[0] === e[0]) || [, e[0]])[1], `${nombre(e[1])} partie${e[1] > 1 ? "s" : ""}`) : null; })()),
     ...groupeReglages("Marathon", ligne("couronne", "Record", nombre(m.meilleur_points) + " pts"), ligne("lignes", "Plus de mots", nombre(m.record)), ligne("calendrier", "Parties", nombre(m.parties))),
     ...(hist.length ? groupeReglages("Dernières parties", ...hist) : [h("div.rg-gt", {}, "Dernières parties"), h("div.rg-carte", {}, h("div.rg-l", {}, h("div.rg-d", {}, "Aucune partie pour le moment.")))])));
