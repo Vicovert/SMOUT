@@ -2,10 +2,10 @@
 
 _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travail »). Historique détaillé des versions : `claude/feuille-de-route.md`._
 
-**Dernière mise à jour : 06/12/2026**
+**Dernière mise à jour : 08/12/2026**
 
 ## En ligne
-- Version : **10.13** (release `SMOUT.10.13.exe`, 08/12/2026 ; temps des résumés = moment de chaque mot, mm:ss complet, jamais coupé ; test des thèmes PC sans blocage) (10.12 : 07/12/2026 ; site à jour). Icône de notification en silhouette (plus de carré blanc dans la barre d'état Android). 10.11 : plus de sélection de texte au toucher des listes ; bouton « Tester » dans Réglages > Notifications. 10.10 : notifications réparées (réabonnement automatique), confirmation d'« Abandonner », classement marathon Score/Mots/Temps. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte (avec les notifications), Nettoyer les branches. À tester par Victor (Pixel 9a) : icône de notification après « Tester » ; rappel du mot du jour à 8 h.
+- Version : **11.0 en préparation** : le jeu devient uniquement web (code PC archivé dans `archive/pc/`, tests allégés, release sans exe) ; 11.1 à suivre : audit des fonctions web dégradées par l'équivalence PC. Dernière release en ligne : **10.13** (`SMOUT.10.13.exe`, 08/12/2026 ; temps des résumés = moment de chaque mot, mm:ss complet, jamais coupé ; test des thèmes PC sans blocage) (10.12 : 07/12/2026 ; site à jour). Icône de notification en silhouette (plus de carré blanc dans la barre d'état Android). 10.11 : plus de sélection de texte au toucher des listes ; bouton « Tester » dans Réglages > Notifications. 10.10 : notifications réparées (réabonnement automatique), confirmation d'« Abandonner », classement marathon Score/Mots/Temps. Outils d'administration (Actions) : Corriger un jour du mot du jour, Débloquer le mot du jour, Inspecter un compte (avec les notifications), Nettoyer les branches. À tester par Victor (Pixel 9a) : icône de notification après « Tester » ; rappel du mot du jour à 8 h.
 - Protocole multi : `VERSION_JEU` 9.1, données sous `/v7` (spectateurs, demandes)
 
 ## À faire par Victor
