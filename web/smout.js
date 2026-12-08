@@ -1188,34 +1188,39 @@ async function demanderCompteMdj() {
 }
 
 /* ------------------------------------------------------------------ statistiques */
+// 11.2 : page en liste, comme les Réglages (titre de groupe, cartes, une ligne par statistique : icône, intitulé, valeur à droite)
 function statistiques() {
   const st = lireStats();
-  const carte = (nom, s) => {
-    const taux = s.parties ? Math.round(100 * s.victoires / s.parties) : 0, mx = Math.max(1, ...Object.values(s.repartition));
+  const val = t => h("div.st-v.chiffres", {}, t);
+  const ligne = (ic, nom, v, desc) => ligneReglage(ic, nom, val(v), desc ? { desc } : {});
+  const repartition = s => {  // essais utilisés pour les mots trouvés (barres)
+    const mx = Math.max(1, ...Object.values(s.repartition));
     const barres = [1, 2, 3, 4, 5, 6, 7, 8].filter(n => n <= 7 || s.repartition[n]).map(n => { const v = s.repartition[n] || 0;
       return h("div.ligne", { style: { gap: "8px", margin: "2px 0" } }, h("span.chiffres.t2", { style: { width: "14px", fontSize: "13px" } }, String(n)),
-        v ? h("div", { style: { width: `calc(18px + ${Math.round(70 * v / mx)}%)`, background: v === mx ? "var(--bien)" : "var(--tuile)", color: v === mx ? "var(--sur-bien)" : "var(--texte)", borderRadius: "5px", fontSize: "11px", textAlign: "right", padding: "1px 6px", fontFamily: "var(--f-chiffres)" } }, String(v))
-          : h("div.barre-vide", { style: { width: "10px", height: "6px", borderRadius: "3px", background: "var(--tuile)", margin: "6px 0" } })); });  // 10.0 : plus de pastille « 0 »
-    return h("div.panneau", { style: { padding: "20px", flex: "1 1 280px" } }, h("div.gras", { style: { fontSize: "18px" } }, nom),
-      h("div.ligne", { style: { gap: "14px", margin: "8px 0 10px" } }, stat("Parties", String(s.parties), null, 22), stat("Réussite", `${taux} %`, null, 22), stat("Série", String(s.serie), null, 22), stat("Max", String(s.meilleure_serie), null, 22)), ...barres);
+        v ? h("div", { style: { width: `calc(18px + ${Math.round(70 * v / mx)}%)`, background: v === mx ? "var(--bien)" : "var(--tuile)", color: v === mx ? "var(--sur-bien)" : "var(--texte)", borderRadius: "5px", fontSize: "11px", textAlign: "right", padding: "1px 7px", fontWeight: "700" } }, String(v))
+          : h("div.barre-vide", { style: { width: "10px", height: "6px", borderRadius: "3px", background: "var(--tuile)", margin: "6px 0" } })); });
+    return ligneReglage("lignes", "Essais pour trouver le mot", h("div.st-barres", {}, ...barres), { dessous: true });
   };
+  const genre = (titre, s) => groupeReglages(titre,
+    ligne("calendrier", "Parties", nombre(s.parties)),
+    ligne("couronne", "Réussite", `${s.parties ? Math.round(100 * s.victoires / s.parties) : 0} %`),
+    ligne("stats", "Série actuelle", nombre(s.serie)),
+    ligne("stats", "Meilleure série", nombre(s.meilleure_serie)),
+    s.victoires ? repartition(s) : null);
   const m = st.marathon;
-  // 10.9 : sur téléphone, mode et résultat abrégés (.ct) pour garder le mot ; une ligne touchée ouvre le résumé de la partie
-  const deux = (lg, ct) => [h("span.lg", {}, lg), h("span.ct", {}, ct)];
-  const hist = st.historique.slice(0, 8).map(x => { const g = NOMS_GENRES[x.g] || x.g, gc = { mdj: "MDJ", marathon: "Mara." }[x.g] || g;
-    const res = x.g === "marathon" ? [`${x.e} mot${x.e > 1 ? "s" : ""}`, `${x.e} mot${x.e > 1 ? "s" : ""}`] : x.v ? [`${x.e} essai${x.e > 1 ? "s" : ""}`, `${x.e} ess.`] : ["perdu", "perdu"];
-    return h("div.r", { style: { color: x.v ? "var(--texte)" : "var(--texte2)" }, title: "Voir le résumé", onclick: () => resumePartie(x) }, h("span.chiffres", {}, `${x.d.slice(8, 10)}/${x.d.slice(5, 7)}`), h("span", {}, ...deux(g, gc)), h("span.chiffres", {}, x.m), h("span", {}, ...deux(...res)), h("span.chiffres", { style: { textAlign: "right" } }, nombre(x.s), h("span.lg", {}, " pts"))); });
-  ecran(entete("", accueil), h("div", { style: { padding: "0 4vw 30px" } },
-    h("div.titre", { style: { fontSize: "46px", margin: "0 0 18px" } }, "Statistiques"),
-    // 11.2 : total de toutes les parties (solo, mot du jour, marathon, multijoueur)
-    h("div.panneau.total-parties", { style: { padding: "18px 20px", marginBottom: "16px" } }, stat("Parties jouées", nombre(partiesTotales(st)), null, 40),
-      h("div.t2", { style: { fontSize: "14px", marginTop: "6px", textAlign: "center" } }, `Solo ${nombre(st.solo.parties)} · Mot du jour ${nombre(st.mdj.parties)} · Marathon ${nombre(st.marathon.parties)} · Multijoueur ${nombre(st.multi.parties)}`)),
-    h("div.ligne", { style: { gap: "16px", flexWrap: "wrap", alignItems: "stretch" } }, carte("Solo", st.solo), carte("Mot du jour", st.mdj)),
-    h("div.ligne", { style: { gap: "16px", flexWrap: "wrap", alignItems: "flex-start", marginTop: "16px" } },
-      h("div.panneau", { style: { padding: "20px", flex: "1 1 280px" } }, h("div.gras", { style: { fontSize: "18px" } }, "Marathon"),
-        h("div.ligne", { style: { gap: "14px", marginTop: "8px" } }, stat("Record", nombre(m.meilleur_points) + " pts", null, 22), stat("Plus de mots", String(m.record), null, 22), stat("Parties", String(m.parties), null, 22))),
-      h("div.panneau", { style: { padding: "20px", flex: "2 1 400px" } }, h("div.gras", { style: { fontSize: "18px", marginBottom: "8px" } }, "Dernières parties"),
-        hist.length ? h("div.historique", {}, ...hist) : h("div.t2", {}, "Aucune partie pour le moment.")))));
+  const hist = st.historique.slice(0, 10).map(x => {
+    const g = NOMS_GENRES[x.g] || x.g, d = `${x.d.slice(8, 10)}/${x.d.slice(5, 7)}/${x.d.slice(0, 4)}`;
+    const res = x.g === "marathon" ? `${x.e} mot${x.e > 1 ? "s" : ""}` : x.v ? `${x.e} ess.` : "perdu";
+    return h("div.rg-l.hist-l", { title: "Voir le résumé", onclick: () => resumePartie(x), style: { color: x.v ? null : "var(--texte2)" } },
+      h("div.rg-t", {}, h("div.rg-n", {}, g, x.m ? h("span.chiffres", { style: { marginLeft: "8px" } }, x.m) : null), h("div.rg-d", {}, d)),
+      val(x.v || x.g === "marathon" ? `${res} · ${nombre(x.s || 0)} pts` : res), h("span.hist-ch", { html: svg("chevron", 16) }));
+  });
+  ecran(entete("", accueil), h("div.rg.page-stats", {}, h("div.rg-titre", {}, "Statistiques"),
+    ...groupeReglages("Total", ligne("stats", "Parties jouées", nombre(partiesTotales(st)),
+      `Solo ${nombre(st.solo.parties)} · Mot du jour ${nombre(st.mdj.parties)} · Marathon ${nombre(st.marathon.parties)} · Multijoueur ${nombre(st.multi.parties)}`)),
+    ...genre("Solo", st.solo), ...genre("Mot du jour", st.mdj),
+    ...groupeReglages("Marathon", ligne("couronne", "Record", nombre(m.meilleur_points) + " pts"), ligne("lignes", "Plus de mots", nombre(m.record)), ligne("calendrier", "Parties", nombre(m.parties))),
+    ...(hist.length ? groupeReglages("Dernières parties", ...hist) : [h("div.rg-gt", {}, "Dernières parties"), h("div.rg-carte", {}, h("div.rg-l", {}, h("div.rg-d", {}, "Aucune partie pour le moment.")))])));
 }
 
 function evaluer(tape, mot) {

@@ -48,7 +48,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("A : impossible de rejouer", await dejaJoue(A));
   // 10.9 : la partie garde ses mots tentés et le temps de chaque essai ; une ligne des « Dernières parties » ouvre son résumé
   ok("A : mots tentés et temps enregistrés", await ev(A, m => { const x = lireStats().historique[0]; return x.l?.[0]?.[0] === m && x.l[0][1] === "b".repeat(m.length) && Number.isFinite(x.tl?.[0]) && Number.isFinite(x.t); }, mot));
-  await ev(A, () => { statistiques(); document.querySelector(".historique .r span").click(); });
+  await ev(A, () => { statistiques(); document.querySelector(".hist-l").click(); });
   ok("A : résumé de la partie (grille, temps de l'essai)", await attendre(A, () => !!document.querySelector(".resume-partie .grille-temps .gt-t") && /Trouvé en 1 essai/.test(document.querySelector(".resume-partie").innerText), 4000));
   ok("A : temps du résumé = moment cumulé en mm:ss, jamais coupé (mot de 10 lettres)", await ev(A, () => { const g = grilleTemps([["ABRICOTIER", "amaammaama"], ["TRAMPOLINE", "bbbbbbbbbb"]], [75, 80], { taille: 32, lettres: true, largeur: 300 }); const w = document.createElement("div"); w.style.cssText = "width:300px"; w.append(g); document.body.append(w); const t = [...g.querySelectorAll(".gt-t")], r = w.getBoundingClientRect(); const bon = t[0].textContent === "01:15" && t[1].textContent === "02:35" && t.every(e => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= r.left + 300 + 1); w.remove(); return bon; }));
   await ev(A, () => { document.querySelector(".voile-resume")?.remove(); accueil(); });

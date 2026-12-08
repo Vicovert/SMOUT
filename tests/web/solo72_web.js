@@ -48,7 +48,7 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   // stats
   await p.evaluate(() => statistiques()); await sleep(200);
   const ts = await texte(p);
-  ok("écran statistiques", ts.includes("Statistiques") && ts.includes("Marathon") && ts.includes("Dernières parties") && ts.includes(premier));
+  ok("écran statistiques", /Statistiques/.test(ts) && /marathon/i.test(ts) && /dernières parties/i.test(ts) && ts.includes(premier));
   await p.screenshot({ path: "/tmp/w_stats.png" });
   // 9.14 : plus de mode daltonien
   await p.evaluate(() => { majConfig({ daltonien: true }); parametres(); }); await sleep(100);
