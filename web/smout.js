@@ -1193,20 +1193,11 @@ function statistiques() {
   const st = lireStats();
   const val = t => h("div.st-v.chiffres", {}, t);
   const ligne = (ic, nom, v, desc) => ligneReglage(ic, nom, val(v), desc ? { desc } : {});
-  const repartition = s => {  // essais utilisés pour les mots trouvés (barres)
-    const mx = Math.max(1, ...Object.values(s.repartition));
-    const barres = [1, 2, 3, 4, 5, 6, 7, 8].filter(n => n <= 7 || s.repartition[n]).map(n => { const v = s.repartition[n] || 0;
-      return h("div.ligne", { style: { gap: "8px", margin: "2px 0" } }, h("span.chiffres.t2", { style: { width: "14px", fontSize: "13px" } }, String(n)),
-        v ? h("div", { style: { width: `calc(18px + ${Math.round(70 * v / mx)}%)`, background: v === mx ? "var(--bien)" : "var(--tuile)", color: v === mx ? "var(--sur-bien)" : "var(--texte)", borderRadius: "5px", fontSize: "11px", textAlign: "right", padding: "1px 7px", fontWeight: "700" } }, String(v))
-          : h("div.barre-vide", { style: { width: "10px", height: "6px", borderRadius: "3px", background: "var(--tuile)", margin: "6px 0" } })); });
-    return ligneReglage("lignes", "Essais pour trouver le mot", h("div.st-barres", {}, ...barres), { dessous: true });
-  };
   const genre = (titre, s) => groupeReglages(titre,
     ligne("calendrier", "Parties", nombre(s.parties)),
     ligne("couronne", "Réussite", `${s.parties ? Math.round(100 * s.victoires / s.parties) : 0} %`),
     ligne("stats", "Série actuelle", nombre(s.serie)),
-    ligne("stats", "Meilleure série", nombre(s.meilleure_serie)),
-    s.victoires ? repartition(s) : null);
+    ligne("stats", "Meilleure série", nombre(s.meilleure_serie)));
   const m = st.marathon;
   const hist = st.historique.slice(0, 10).map(x => {
     const g = NOMS_GENRES[x.g] || x.g, d = `${x.d.slice(8, 10)}/${x.d.slice(5, 7)}/${x.d.slice(0, 4)}`;

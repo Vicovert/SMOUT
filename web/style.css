@@ -173,7 +173,6 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .rg-puce { border: 0; font: inherit; font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 10px; background: var(--fond); color: var(--mal-t); cursor: pointer; flex: none; }
 @media (max-width: 520px) { .rg-l.large { flex-wrap: wrap; } .rg-l.large .rg-plage { width: 100%; justify-content: flex-end; } }
 .st-v { font-size: 20px; font-weight: 700; flex: none; text-align: right; }  /* 11.2 : valeur d'une statistique */
-.st-barres { padding: 0 2px; }
 .hist-l { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; } .hist-l:hover { background: color-mix(in srgb, var(--tuile) 40%, transparent); }
 .hist-l .st-v { font-size: 16px; } .hist-ch { color: var(--texte2); display: flex; margin-left: -6px; }
 @media (max-width: 520px) { .hist-l .rg-n { font-size: 15px; } .hist-l .st-v { font-size: 15px; } }
