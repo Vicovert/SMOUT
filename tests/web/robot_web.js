@@ -225,6 +225,12 @@ async function jeuPiege(manche) {
       log("retour au salon");
     }
   }
+  // 11.2 : chaque partie terminée compte une fois dans « Parties jouées » (jamais deux fois, même si l'écran de fin revient)
+  R.multi = await ev(() => { const m = lireStats().multi; return { parties: m.parties, victoires: m.victoires, podiums: m.podiums, classees: m.classees, modes: m.modes }; });
+  R.multi_parties = R.multi.parties; log("statistiques multi", JSON.stringify(R.multi));
+  if (R.multi.victoires > R.multi.classees || R.multi.podiums > R.multi.classees || R.multi.classees > R.multi.parties) R.erreurs.push("statistiques multi incohérentes " + JSON.stringify(R.multi));
+  if (S.mode && S.role !== "reprise" && !S.planter_manche && (R.multi.modes[S.mode] || 0) !== (S.parties || 1)) R.erreurs.push(`mode ${S.mode} compté ${R.multi.modes[S.mode] || 0} fois`);
+  if (S.role !== "reprise" && !S.planter_manche && R.multi_parties !== (S.parties || 1)) R.erreurs.push(`parties multi comptées : ${R.multi_parties} au lieu de ${S.parties || 1}`);
   await sleep((S.rester ?? 6) * 1000);
   await fin(true);
 })().catch(e => { R.erreurs.push(String(e)); log("EXCEPTION", e.message); fin(false); });
