@@ -22,6 +22,7 @@ bloc() { N_BLOC=$((N_BLOC+1)); if [ -n "$TRANCHE" ]; then [ $(( (N_BLOC - 1) % $
 if groupe base-pc; then
 etape "Règles Firebase v7"; $PY "$ICI/test_regles.py" 2>&1 | tee /tmp/t1.txt | tail -n 1; verifier /tmp/t1.txt
 etape "Solo PC"; (xpy "$ICI/test_solo_base.py" "$DEPOT"; xpy "$ICI/test_solo_72.py" "$DEPOT") 2>&1 | tee /tmp/t2.txt | grep -E -A14 "ÉCHEC|False|conformes|Traceback|RAPPEL"; verifier /tmp/t2.txt
+etape "Publication des règles en fusion (SMOUT ne touche que /lobbies, /v5, /v7)"; $PY "$ICI/test_fusion_regles.py" 2>&1 | tee /tmp/t_fusion.txt | grep -E "ÉCHEC|conformes|Traceback"; verifier /tmp/t_fusion.txt
 etape "Comptes (web puis PC, compte créé sur le web relu sur PC)"; CROISE="croise$(date +%s)@test.fr"; ((cd "$ICI/web" && COMPTE_CROISE=$CROISE timeout 300 node compte_web.js); COMPTE_CROISE=$CROISE $PY "$ICI/test_compte.py" "$DEPOT") 2>&1 | tee /tmp/t_compte.txt | grep -E "ÉCHEC|conformes|EXCEPTION|Traceback"; verifier /tmp/t_compte.txt
 etape "Salon et partie : donner l'hôte, pause et reprise, relais au premier arrivé (web puis PC)"; ((cd "$ICI/web" && timeout 300 node hote_web.js); xpy "$ICI/test_hote_pc.py" "$DEPOT") 2>&1 | tee /tmp/t_hote.txt | grep -E "ÉCHEC|conformes|EXCEPTION|Traceback"; verifier /tmp/t_hote.txt
 etape "Classements et fiche joueur (PC)"; xpy "$ICI/test_classements_pc.py" "$DEPOT" 2>&1 | tee /tmp/t_classements_pc.txt | grep -E "ÉCHEC|conformes|Traceback"; verifier /tmp/t_classements_pc.txt
