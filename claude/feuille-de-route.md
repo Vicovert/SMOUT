@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.7
+- **Plateforme commune, étape « branchement »** : le site embarque une copie du socle (Vicovert/SOCLE_JEUX 1.5, commit dans `socle.lock`, comme RÉMOMY) : `outils/export_web.py` récupère le socle à ce commit (ou `$SOCLE_DIR`), le construit et copie `socle/socle.js` dans le site ; `index.html` le charge avant `smout.js` ; mis en cache par le service worker (appli installable).
+- Rien ne change pour le joueur : le socle n'est pas encore utilisé (pas de `Socle.brancher`, pas de `socle.css`, aucune entrée d'historique, un seul bouton retour : celui de SMOUT). Les réglages restent dans `smout_config` (clé que le socle utilise aussi pour `smout` : aucune migration).
+- Nouveau test `socle_embarque.js` : version du socle = `socle.lock`, aucun écouteur ni style posé, 40 thèmes aux couleurs identiques (SMOUT et socle), `smout_config` intact, `socle.js` en cache hors ligne. Prochaine étape : 11.8 « compte » (Socle.brancher, Pseudos, Amis, profil, synchro).
+
 ## 11.6
 - **Le dossier de SMOUT dans Firebase devient `/smout`** (avant `/v7`) : comptes, salons, invitations, classements, mot du jour, push, horloge, serveur de notifications. Le compte public reste sous `/socle` (11.5).
 - `/v7` gardé tel quel en **lecture seule** (toutes ses règles d'écriture à `false`) : archive, et source de la reprise des anciens comptes publics (les règles de `/socle` y vérifient encore pseudos, codes, amis et demandes). Le client refuse lui-même toute écriture hors de `/smout` et `/socle`.

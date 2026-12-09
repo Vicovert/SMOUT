@@ -1,5 +1,5 @@
 """Construit la version web dans le dossier donné (par défaut _site) : pages, thèmes et version (donnees_jeu.py)."""
-import ast, json, os, shutil, sys
+import ast, json, os, shutil, subprocess, sys, tempfile
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -9,6 +9,17 @@ def valeur_ast(fichier, nom):
         if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == nom for t in n.targets):
             return ast.literal_eval(n.value)
     raise KeyError(nom)
+
+def trouver_socle():
+    """Dossier du socle commun (Vicovert/SOCLE_JEUX) : $SOCLE_DIR, sinon un clone léger au commit de socle.lock."""
+    d = os.environ.get("SOCLE_DIR")
+    if d: return os.path.abspath(d)
+    verrou = json.load(open(os.path.join(RACINE, "socle.lock"), encoding="utf-8"))
+    d = tempfile.mkdtemp(prefix="socle_jeux_")
+    subprocess.run(["git", "init", "-q", d], check=True)
+    subprocess.run(["git", "-C", d, "fetch", "-q", "--depth", "1", "https://github.com/Vicovert/SOCLE_JEUX", verrou["commit"]], check=True)
+    subprocess.run(["git", "-C", d, "checkout", "-q", "FETCH_HEAD"], check=True)
+    return d
 
 def construire(sortie):
     os.makedirs(sortie, exist_ok=True)
@@ -21,6 +32,12 @@ def construire(sortie):
     for f in ("logo.ico", "logo.png"):
         p = os.path.join(RACINE, "fichiers", f)
         if os.path.exists(p): shutil.copy2(p, os.path.join(sortie, "fichiers", f))
+    # 11.7 : copie du socle commun (socle.js seulement : le jeu garde ses styles et ses polices jusqu'à l'étape « compte »)
+    tmp = tempfile.mkdtemp(prefix="socle_site_")
+    subprocess.run([sys.executable, os.path.join(trouver_socle(), "outils", "construire.py"), tmp], check=True, stdout=subprocess.DEVNULL)
+    os.makedirs(os.path.join(sortie, "socle"), exist_ok=True)
+    for f in ("socle.js", "VERSION"): shutil.copy2(os.path.join(tmp, f), os.path.join(sortie, "socle", f))
+    shutil.rmtree(tmp, ignore_errors=True)
     donnees = {
         "version": valeur_ast("donnees_jeu.py", "VERSION_APP"),
         "url_web": valeur_ast("donnees_jeu.py", "URL_WEB"),
@@ -38,7 +55,7 @@ def construire(sortie):
     with open(os.path.join(sortie, "version.json"), "w", encoding="utf-8") as f: json.dump({"version": donnees["version"]}, f)
     # 9.5 : fichiers appelés avec la version, pour qu'un rechargement prenne bien les nouveaux (pas l'ancien cache du navigateur)
     ip = os.path.join(sortie, "index.html"); html = open(ip, encoding="utf-8").read()
-    for f in ("style.css", "donnees.js", "smout.js"): html = html.replace(f'"{f}"', f'"{f}?v={donnees["version"]}"')
+    for f in ("style.css", "donnees.js", "smout.js", "socle/socle.js"): html = html.replace(f'"{f}"', f'"{f}?v={donnees["version"]}"')
     open(ip, "w", encoding="utf-8").write(html)
     # Service worker (jeu installable et solo hors ligne) : liste des fichiers + empreinte du contenu pour forcer la mise à jour
     import hashlib
