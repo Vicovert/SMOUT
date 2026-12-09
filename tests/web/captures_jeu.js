@@ -40,7 +40,7 @@ async function faux(code, n) {  // n joueurs factices inscrits dans le salon (je
       const x = await fetch(c, { method: r.method(), body: r.postData(), headers: { "Content-Type": "application/json" } }); r.respond({ status: x.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: await x.text() }); });
     await p.evaluateOnNewDocument(() => { if (!sessionStorage.getItem("i")) { localStorage.setItem("smout_config", JSON.stringify({ pseudo: "ALICE" })); sessionStorage.setItem("i", "1"); } });
     try {
-      await p.goto(process.env.SMOUT_SITE || "http://127.0.0.1:8000/", { waitUntil: "networkidle0" });
+      await p.goto(process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/", { waitUntil: "networkidle0" });
       await p.evaluate(() => multiAccueil()); await sleep(600);
       await p.evaluate(() => document.querySelector("button.a-creer").click()); await sleep(400);
       await p.evaluate(() => [...document.querySelectorAll("button")].find(x => x.textContent === "Créer le salon").click()); await sleep(1500);

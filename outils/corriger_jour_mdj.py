@@ -1,6 +1,6 @@
 """Corrige le mot du jour d'un joueur pour un jour de la semaine en cours, depuis GitHub Actions (corriger-jour-mdj.yml) :
 trouvé / raté / supprimé, nombre d'essais, temps. Met à jour ensemble :
-- le compte (comptes/<uid> : stats.mdj_sem et son détail par jour, historique, statistiques du mot du jour) : l'appareil du joueur
+- le compte (/socle/comptes/<uid>/smout, ou l'ancien comptes/<uid> : stats.mdj_sem et son détail par jour, historique, statistiques du mot du jour) : l'appareil du joueur
   relit le compte (au plus 30 s, version 10.2 ou plus) et repart des valeurs corrigées ;
 - sa ligne du classement de la semaine (classements/hebdo/<lundi>/<uid>) : mots, moyenne d'essais, temps moyen.
 Temps d'un jour joué avant la 10.2 (non enregistré jour par jour) : remplacé par le temps moyen de la semaine pour le calcul.
@@ -12,6 +12,7 @@ import datetime, json, os, sys
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 import requests
+import avancement  # 11.8 : avancement sous /socle/comptes/<uid>/smout (ou l'ancien /smout/comptes/<uid>)
 from google.oauth2 import service_account
 from google.auth.transport.requests import Request
 
@@ -60,10 +61,10 @@ uids = set(); u = req("GET", f"/socle/pseudos/{quote(pseudo, safe='')}") or req(
 if isinstance(u, str): uids.add(u)
 for k, v in list((req("GET", "/socle/profils") or {}).items()) + list((req("GET", "/v7/profils") or {}).items()):
     if isinstance(v, dict) and str(v.get("pseudo", "")).strip().upper() == pseudo: uids.add(k)
-comptes = [(x, c) for x in sorted(uids) for c in [req("GET", f"comptes/{x}") or {}] if isinstance(c, dict) and c.get("donnees")]
+comptes = [(x, c) for x in sorted(uids) for c in [avancement.lire(req, x)] if c]  # 11.8 : /socle/comptes/<uid>/smout (ou l'ancien comptes/<uid>)
 if not comptes: sys.exit(f"Aucun compte pour le pseudo {pseudo} : vérifie l'orthographe.")
 if len(comptes) > 1: sys.exit("Plusieurs comptes portent ce pseudo : rien n'est modifié (demande à Claude).")
-uid, c = comptes[0]; d = json.loads(c["donnees"]); st = d.setdefault("stats", {})
+uid, c = comptes[0]; d = c["d"]; st = d.setdefault("stats", {})
 
 def appliquer_serie(d):
     """Série du mot du jour = SERIE aujourd'hui : dernier gagné = aujourd'hui s'il l'a gagné (après correction), sinon hier."""
@@ -80,7 +81,7 @@ def ecrire_serie_classements():
 if action == "inchange":  # seulement la série
     appliquer_serie(d)
     if simulation: print("SIMULATION : rien n'est écrit."); sys.exit(0)
-    req("PATCH", f"comptes/{uid}", {"donnees": json.dumps(d, ensure_ascii=False), "maj": {".sv": "timestamp"}}); ecrire_serie_classements()
+    avancement.ecrire(req, c, d); ecrire_serie_classements()
     print("Série corrigée."); sys.exit(0)
 hist = st.setdefault("historique", []); L = st.setdefault("mdj", {})
 
@@ -149,7 +150,7 @@ if w["parties"]:
 apres = dict(parties=w["parties"], mots=w["mots"], moyenne=round(w["essais_total"] / w["parties"], 2) if w["parties"] else None, temps=ligne.get("temps") if w["parties"] else None)
 print(f"Semaine du {lundi} : avant {avant} → après {apres}")
 if simulation: print("SIMULATION : rien n'est écrit."); sys.exit(0)
-req("PATCH", f"comptes/{uid}", {"donnees": json.dumps(d, ensure_ascii=False), "maj": {".sv": "timestamp"}})
+avancement.ecrire(req, c, d)
 if w["parties"]:
     if serie is not None: ligne["actuelle"] = serie; ligne["gagne"] = d["mdj_dernier_gagne"]
     req("PUT", f"classements/hebdo/{lundi}/{uid}", ligne)

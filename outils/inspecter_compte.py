@@ -3,6 +3,7 @@ La clé du compte de service est dans le secret GitHub FIREBASE_SA : jamais dans
 Usage : FIREBASE_SA='{...}' python outils/inspecter_compte.py PSEUDO"""
 import json, os, sys
 import requests
+import avancement  # 11.8 : avancement sous /socle/comptes/<uid>/smout (ou l'ancien /smout/comptes/<uid>)
 from google.oauth2 import service_account
 from google.auth.transport.requests import Request
 
@@ -18,15 +19,19 @@ def lire(chemin):
     r = requests.get(f"{BASE}/{chemin}.json", headers=h, timeout=30)
     if r.status_code != 200: sys.exit(f"Lecture {chemin} : {r.status_code} {r.text[:200]}")
     return r.json()
+def lire_absolu(chemin):  # 11.8 : chemin absolu (/socle/…)
+    r = requests.get(f"{BASE.rsplit('/', 1)[0]}{chemin}.json", headers=h, timeout=30)
+    if r.status_code != 200: sys.exit(f"Lecture {chemin} : {r.status_code} {r.text[:200]}")
+    return r.json()
 cl = lire("classements/mdj") or {}
 trouves = {u: v for u, v in cl.items() if isinstance(v, dict) and str(v.get("pseudo", "")).upper() == pseudo}
 print(f"Classement mot du jour : {len(trouves)} entrée(s) au pseudo {pseudo}")
 for u, v in trouves.items():
     print(f"- uid {u[:6]}… : {json.dumps(v, ensure_ascii=False)}")
-    compte = lire(f"comptes/{u}") or {}
-    print("  compte : maj =", compte.get("maj"), "| données présentes :", bool(compte.get("donnees")))
-    try: d = json.loads(compte.get("donnees") or "{}")
-    except Exception: d = {}
+    try: compte = avancement.lire(lambda m, ch: lire(ch) if not ch.startswith("/") else lire_absolu(ch), u)
+    except ValueError: compte = None
+    print("  compte :", (("sous /socle" if compte["socle"] else "ancien emplacement /smout") + " | maj = " + str(compte["maj"])) if compte else "aucune donnée lisible")
+    d = compte["d"] if compte else {}
     st = d.get("stats") or {}; mdj = st.get("mdj") or {}
     print("  stats mot du jour :", json.dumps({k: mdj.get(k) for k in ("parties", "victoires", "repartition", "serie", "meilleure_serie", "temps_total", "temps_nb")}, ensure_ascii=False))
     print("  config :", json.dumps({k: d.get(k) for k in ("last_mdj", "mdj_serie", "mdj_dernier_gagne")} | {"grille_gardee_du": (d.get("mdj_resultat") or {}).get("d")}, ensure_ascii=False))

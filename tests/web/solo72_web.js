@@ -5,7 +5,7 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
 (async () => {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
   const erreurs = [];
-  async function page(l, hh, url = (process.env.SMOUT_SITE || "http://127.0.0.1:8000/"), conf = { pseudo: "TEST" }) {
+  async function page(l, hh, url = (process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/"), conf = { pseudo: "TEST" }) {
     const p = await b.newPage(); await p.setViewport({ width: l, height: hh, isMobile: l < 600, hasTouch: l < 600 });
     p.on("pageerror", e => erreurs.push(e.message)); p.on("dialog", d => d.dismiss());
     await p.evaluateOnNewDocument(c => { if (!sessionStorage.getItem("init")) { localStorage.setItem("smout_config", JSON.stringify(c)); sessionStorage.setItem("init", "1"); } }, conf);

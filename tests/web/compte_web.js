@@ -1,12 +1,14 @@
-// Compte SMOUT côté web (objet Compte de smout.js) sur le faux serveur : création par l'interface (rattachement du joueur anonyme),
+// Compte SMOUT côté web (11.8 : compte du socle, Socle.Compte, branché par smout.js) sur le faux serveur : création par l'interface (rattachement du joueur anonyme),
 // erreurs, connexion sur un 2e appareil, synchronisation dans les deux sens (envoi automatique, relecture au chargement), déconnexion.
 // Laisse le compte COMPTE_CROISE (mot de passe « croise1 ») pour le test PC (connexion d'un compte créé sur le web).
 const puppeteer = require("puppeteer-core");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/";
+const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
 const MAIL = process.env.COMPTE_CROISE || "croise@test.fr";
 const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i ? "  — " + i : "")); };
 const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {};
+// 11.8 : avancement de SMOUT sous /socle/comptes/<uid>/smout = { maj, donnees: JSON({ smout_config }) } ; session dans socle_session
+const avancement = async uid => { const c = ((((await db()).socle || {}).comptes || {})[uid] || {}).smout || {}; try { return (JSON.parse(c.donnees || "{}").smout_config) || {}; } catch (e) { return {}; } };
 (async () => {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
   const err = [];
@@ -21,7 +23,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
       const x = await fetch(c, { method: r.method(), body: r.postData(), headers: { "Content-Type": r.headers()["content-type"] || "application/json" } });
       r.respond({ status: x.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: await x.text() }); });
     await p.evaluateOnNewDocument(c => { if (!sessionStorage.getItem("i")) { localStorage.setItem("smout_config", JSON.stringify(c)); sessionStorage.setItem("i", "1"); } }, config);
-    await p.goto(SITE, { waitUntil: "networkidle0" }); return p;
+    await p.goto(SITE, { waitUntil: "networkidle2" }); return p;
   }
   const ev = (p, f, ...a) => p.evaluate(f, ...a);
   const clic = (p, t) => ev(p, t => { const e = [...document.querySelectorAll("button")].find(x => x.textContent.trim() === t && x.offsetParent); if (e) e.click(); return !!e; }, t);
@@ -36,10 +38,10 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await saisir(a, MAIL, "abc"); await clic(a, "Créer le compte"); await sleep(500);
   ok("mot de passe trop court refusé", (await message(a)).includes("trop court"), await message(a));
   await saisir(a, MAIL, "croise1"); await clic(a, "Créer le compte"); await sleep(1200);
-  const cA = await ev(a, () => lireConfig());
+  const cA = await ev(a, () => Socle.session.lire());
   ok("compte créé, joueur anonyme rattaché (même identifiant)", cA.compte_email === MAIL && (await ev(a, () => FB.uid)) === uidA, JSON.stringify(cA).slice(0, 160));
-  const enr = JSON.parse((((await db()).smout.comptes || {})[uidA] || {}).donnees || "{}");
-  ok("avancement envoyé au compte", enr.pseudo === "CAMILLE" && enr.stats && enr.stats.solo.parties === 5, JSON.stringify(enr).slice(0, 160));
+  const enr = await avancement(uidA), prA = (((await db()).socle || {}).profils || {})[uidA] || {};
+  ok("avancement envoyé au compte (sous /socle), pseudo dans le profil public", enr.mdj_serie === 3 && enr.stats && enr.stats.solo.parties === 5 && !("pseudo" in enr) && prA.pseudo === "CAMILLE", JSON.stringify(enr).slice(0, 160) + " " + JSON.stringify(prA));
   await ev(a, () => changerPseudo()); await sleep(200);
   ok("pseudo : « Connecté : adresse » et l'icône « Se déconnecter »", await ev(a, m => document.body.innerText.includes("Connecté : " + m), MAIL) && await ev(a, () => !!document.querySelector('button[aria-label="Se déconnecter"]')));
   await ev(a, () => document.querySelector('.voile:not(.cache) button[aria-label="Fermer"]')?.click());
@@ -57,22 +59,32 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await saisir(bb, MAIL, "croise1"); await clic(bb, "Se connecter"); await sleep(1500);
   const cB = await ev(bb, () => lireConfig());
   ok("connexion sur un 2e appareil : même joueur", (await ev(bb, () => FB.uid)) === uidA);
-  ok("l'avancement du compte remplace celui de l'appareil", cB.pseudo === "CAMILLE" && cB.mdj_serie === 3 && cB.theme === "AURORE", JSON.stringify(cB).slice(0, 160));
+  ok("l'avancement du compte remplace celui de l'appareil (pseudo du compte)", (await ev(bb, () => pseudo())) === "CAMILLE" && cB.mdj_serie === 3 && cB.theme === "AURORE", JSON.stringify(cB).slice(0, 160));
   ok("mot du jour joué avant de se connecter : toujours marqué joué (pas de 2e partie, 9.17)", cB.last_mdj === jour, String(cB.last_mdj));
   ok("l'accueil affiche le pseudo du compte", (await ev(bb, () => document.body.innerText)).includes("C") && (await ev(bb, () => pseudo())) === "CAMILLE");
 
   // changement sur B → compte → relu par A au chargement
   await ev(bb, () => majConfig({ mdj_serie: 9 })); await sleep(3500);
-  const enr2 = JSON.parse((((await db()).smout.comptes || {})[uidA] || {}).donnees || "{}");
+  const enr2 = await avancement(uidA);
   ok("un changement est envoyé automatiquement au compte", enr2.mdj_serie === 9, String(enr2.mdj_serie));
-  await a.reload({ waitUntil: "networkidle0" }); await sleep(1500);
+  await a.reload({ waitUntil: "networkidle2" }); await sleep(1500);
   ok("au chargement, l'autre appareil relit l'avancement plus récent", (await ev(a, () => lireConfig().mdj_serie)) === 9);
-  ok("on reste connecté après rechargement", (await ev(a, () => lireConfig().compte_email)) === MAIL);
+  ok("on reste connecté après rechargement", (await ev(a, () => Socle.session.lire().compte_email)) === MAIL);
 
   // déconnexion sur B (le compte reste pour le test PC)
   await ev(bb, () => Compte.deconnecter()); await ev(bb, () => FB.jeton());
-  const cB2 = await ev(bb, () => lireConfig());
-  ok("déconnexion : compte oublié, avancement local gardé, nouveau joueur anonyme", !cB2.compte_email && cB2.pseudo === "CAMILLE" && (await ev(bb, () => FB.uid)) !== uidA);
+  const cB2 = await ev(bb, () => Object.assign({}, lireConfig(), { session: Socle.session.lire(), ps: pseudo() }));
+  ok("déconnexion : compte oublié (pseudo compris), avancement local gardé, nouveau joueur anonyme", !cB2.session.compte_email && cB2.ps === "ANONYME" && cB2.mdj_serie === 9 && (await ev(bb, () => FB.uid)) !== uidA, JSON.stringify(cB2.session));
+  // 11.8 : joueur connecté avant la 11.8 : session dans smout_config, avancement sous /smout/comptes/<uid> (pas encore sous /socle)
+  const e = await appareil("E", {}); await ev(e, () => FB.jeton()); const uidE = await ev(e, () => FB.uid);
+  ok("(préparation) compte E créé", (await ev(e, () => Compte.creer("elise@test.fr", "elise1"))) === null);
+  await sleep(500); await fetch(`${BASE}/__supprimer?chemin=socle/comptes/${uidE}`, { method: "POST" });
+  await fetch(`${BASE}/__ecrire?chemin=smout/comptes/${uidE}`, { method: "POST", body: JSON.stringify({ maj: Date.now(), donnees: JSON.stringify({ pseudo: "ELISE", mdj_serie: 42, theme: "AURORE" }) }) });
+  const f = await appareil("F", { auth_refresh: "r-" + uidE, compte_email: "elise@test.fr", pseudo: "ELISE", pseudo_reserve: "ELISE", compte_sync: 5, mdj_serie: 1 }); await sleep(2500);
+  const cF = await ev(f, () => ({ s: Socle.session.lire(), c: lireConfig(), uid: FB.uid }));
+  ok("ancienne session de smout_config importée dans le socle (toujours connecté, même joueur), puis retirée", cF.s.compte_email === "elise@test.fr" && cF.s.pseudo === "ELISE" && cF.uid === uidE && !("auth_refresh" in cF.c) && !("compte_email" in cF.c) && !("pseudo" in cF.c), JSON.stringify(cF.s));
+  const dF = await db();
+  ok("avancement de /smout/comptes repris (appliqué, copié sous /socle, ancien gardé)", cF.c.mdj_serie === 42 && !!((((dF.socle || {}).comptes || {})[uidE] || {}).smout) && !!((dF.smout.comptes || {})[uidE]), String(cF.c.mdj_serie));
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);
 })().catch(e => { console.log("EXCEPTION", e); process.exit(1); });

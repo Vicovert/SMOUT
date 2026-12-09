@@ -2,7 +2,7 @@
 // ne doit plus figer la partie (elle est abandonnée au retour et la partie se remet à jour).
 const puppeteer = require("puppeteer-core");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/";
+const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
 const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i && !c ? "  — " + i : "")); };
 (async () => {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
@@ -14,6 +14,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
     await p.evaluateOnNewDocument(() => { window.SMOUT_FLUX_URL = "http://127.0.0.1:9000/"; }); await p.setRequestInterception(true);  // 11.1 : flux temps réel vers le faux serveur
     p.on("request", async r => { const u = r.url(); let c = null;
       if (u.includes("firebasedatabase.app")) c = BASE + "/" + u.split(".app/")[1]; else if (u.includes("securetoken")) c = BASE + "/token"; else if (u.includes("identitytoolkit")) c = BASE + "/signup";
+      if (p.bloquer && u.includes("/lobbies/") && (c || u.startsWith(BASE))) return;  // réseau coupé pendant l'absence (11.8 : en mode test, les requêtes vont directement au faux serveur)
       if (!c) return r.continue();
       if (r.method() === "OPTIONS") return r.respond({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Allow-Headers": "*" } });
       if (p.bloquer && u.includes("/lobbies/")) return;  // réseau coupé pendant l'absence : la requête ne reçoit jamais de réponse
