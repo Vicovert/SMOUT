@@ -20,6 +20,9 @@ Objectif de Victor (08/12/2026) : plusieurs jeux sur une même plateforme ; tout
 - Pour l'instant, **c'est l'agent REMOMY qui met tout en place** : SMOUT ne modifie pas `socle_jeux` ni les règles ou dossiers Firebase communs, et attend les consignes de Victor (la lecture seule reste possible).
 - La migration se fait **par étapes lancées par Victor** (prompt de l'agent REMOMY) : étape 1 = compte public sous `/socle` (11.5). Les étapes suivantes (salons, invitations, classements, statistiques, mise à jour de l'appli en modules du socle) attendent son prompt. Si une règle de `/socle` manque ou gêne : ne pas la contourner, écrire à Victor le besoin exact pour l'agent REMOMY.
 
+## Anciens joueurs et anciennes versions : aucune compatibilité (demandé par Victor le 09/12/2026)
+Victor se moque des anciens joueurs : **ne jamais écrire de code, de règle, de test ni de migration pour qu'une ancienne version de l'appli, ou un ancien appareil, continue de fonctionner avec la nouvelle** (protocole des salons, formats de données, clés de stockage, règles Firebase de transition). Un changement incompatible est permis : les appareils non mis à jour se rechargent. Ne pas demander non plus à l'agent REMOMY de garder une compatibilité de ce genre ; ne plus en parler à Victor comme d'un risque ou d'un frein. Ne pas supprimer pour autant du code existant sans raison : on ne **ajoute** simplement plus de compatibilité.
+
 ## Un seul client
 Plus de règle d'équivalence PC/web : on ne code que le web (`web/`). Ne pas modifier `archive/pc/`.
 
