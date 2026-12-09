@@ -1845,30 +1845,10 @@ function lancerSalon(v, joueurs) {
   if (M.lobby) FB.patch(`lobbies/${M.lobby}`, raz);
   return ns;
 }
-// salon : couleur du thème de chaque joueur autour de son nom et sur son avatar (9.16) ; publie le mien s'il manque
-function couleursSalon() {
-  const e = h("span.couleurs-joueurs", { style: { display: "none" } });
-  let publie = "";
-  e.maj = ctx => {
-    if (e.parentNode && [...e.parentNode.children].every(x => x.style.display === "none")) e.parentNode.style.display = "none";
-    const p = ctx.joueurs || {}, moi = p[FB.uid];
-    if (moi && !ctx.spectateur && !moi.theme && publie !== ctx.code) { publie = ctx.code; FB.patch(`lobbies/${ctx.code}/players/${FB.uid}`, { theme: palettePublique() }); }
-    const pids = Object.keys(p).sort((a, b) => ((p[a].arrivee || 9e15) - (p[b].arrivee || 9e15)) || (a < b ? -1 : 1));
-    const slots = [...document.querySelectorAll(".salon-joueurs .joueur")];
-    pids.forEach((pid, i) => {
-      const sl = slots[i], c = (p[pid].theme || {}).c || (pid === FB.uid ? P.accent : null);
-      if (!sl || !sl.classList.contains("plein") || !/^#[0-9a-fA-F]{6}$/.test(c || "")) return;
-      sl.style.setProperty("--jc", c); sl.style.boxShadow = `inset 0 0 0 2px ${c}`;
-      const av = sl.firstElementChild; if (av && !av.classList.contains("n")) { av.style.background = c; av.style.color = contraste(c); }
-    });
-  };
-  return e;
-}
 const MULTI = {
   reglages: REGLAGES_SALON,
   panneau: panneauSalon,
   lancer: lancerSalon,
-  salon: { actions: () => [couleursSalon()] },
   partie: () => { adopterReglages(M.reglages); M.reglages.round_num = Number(M.reglages.current_round || 1); partie(); },
   reprise: () => M.G && M.G.rush && M.lobby ? { rush: M.G.rush, graine: M.reglages.rush_seed } : undefined,  // Rush / Chaîne : mot en cours
   apresInvitation: (ami, code) => Notifs.envoyer("invitation", ami, code),  // vraie notification sur le téléphone de l'ami

@@ -200,6 +200,7 @@ def valider(N, cible):
             for pid, p in (lob.get("players") or {}).items():
                 if not isinstance(p, dict) or not isinstance(p.get("name"), str) or len(p["name"]) > 30: return False
                 if "score" in p and not isinstance(p["score"], (int, float)): return False
+                if "theme" in p and not (isinstance(p["theme"], dict) and all(isinstance(v, str) and len(v) <= 9 for v in p["theme"].values())): return False  # 11.10 : socle 1.9
             for pid, sp in (lob.get("spectateurs") or {}).items():
                 if not isinstance(sp, dict) or not isinstance(sp.get("name"), str) or len(sp["name"]) > 30: return False
             sous = cible[3:]
