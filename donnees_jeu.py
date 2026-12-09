@@ -1,6 +1,6 @@
 """Données du jeu lues par outils/export_web.py pour produire donnees.js (version, thèmes). Version : seule source (11.0 : le code PC est archivé dans archive/pc)."""
 
-VERSION_APP = "11.10"
+VERSION_APP = "11.11"
 URL_WEB = "https://vicovert.github.io/SMOUT/"
 
 THEME_PAR_DEFAUT = 'PLATEAU DE NUIT'

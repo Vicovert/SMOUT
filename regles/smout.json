@@ -101,6 +101,32 @@
           ".validate": false
         }
       },
+      "diag": {
+        "$app": {
+          ".validate": "newData.hasChildren(['t', 'v', 'etape']) && $app.length <= 20",
+          "t": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+          },
+          "v": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "perm": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "abo": {
+            ".validate": "newData.isString() && newData.val().length <= 12"
+          },
+          "etape": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "err": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "$autre": {
+            ".validate": false
+          }
+        }
+      },
       "$autre": {
         ".validate": false
       }

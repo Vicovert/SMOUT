@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.11
+- Notifications (Pixel 9a de Victor) : après une mise à jour, l'autorisation est toujours accordée mais l'abonnement a disparu, et la réparation automatique du lancement ne l'a pas refait. Chaque appareil envoie maintenant au lancement un relevé (`push/<uid>/diag/<appareil>` : autorisation, abonnement présent / absent / mort, étape réussie ou ratée avec le message d'erreur), affiché par « Inspecter un compte » ; la réparation est aussi réessayée à chaque retour de l'appli au premier plan. Règle `push/$uid/diag` ajoutée (`regles/smout.json`, faux serveur aligné). Tests ajoutés dans `notifs_web.js`.
+
 ## 11.10
 - Socle 1.9 (`socle.lock` → 575e1c5) : le salon du socle publie la couleur du thème de chaque joueur (`players/<uid>/theme/c`) et la dessine en anneau autour de son nom ; SMOUT retire sa propre coloration (`couleursSalon`, `multi.salon.actions`).
 - Règles régénérées : `players/<uid>/theme/<k>` = texte de 9 caractères au plus (modèle du socle 1.9) ; faux serveur `tests/fb_regles.py` aligné.
