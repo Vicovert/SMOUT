@@ -19,7 +19,7 @@ async function faux(code, n) {  // n joueurs factices inscrits dans le salon (je
     if (process.env.VIVANT) {  // joueurs « vivants » : chacun a SON thème, une ligne déjà jouée et une frappe en cours
       const th = THEMES_TEST[i % THEMES_TEST.length], H = `${BASE}/smout/lobbies/${code}`, A = `?auth=${r.idToken}`;
       await fetch(`${H}/players/${r.localId}.json${A}`, { method: "PATCH", body: JSON.stringify({ theme: th, frappe: "AB" + "CDE".slice(0, i % 3) }) });
-      out[i].apres = () => fetch(`${H}/match_data/${r.localId}/0.json${A}`, { method: "PUT", body: JSON.stringify({ c: ["B", "A", "M", "A", "M", "A"], l: ["A", "R", "T", "I", "S", "T"] }) });
+      out[i].apres = () => fetch(`${H}/partie/match_data/${r.localId}/0.json${A}`, { method: "PUT", body: JSON.stringify({ c: ["B", "A", "M", "A", "M", "A"], l: ["A", "R", "T", "I", "S", "T"] }) });
     }
   }
   const t = setInterval(() => out.forEach(o => o.put().catch(() => {})), 4000);
@@ -51,7 +51,7 @@ async function faux(code, n) {  // n joueurs factices inscrits dans le salon (je
       await sleep(1200);
       await p.evaluate(() => document.querySelector(".salon-partie button.lancer").click());
       await p.waitForFunction(() => document.querySelector(".clavier") || /Choisis/.test(document.body.innerText), { timeout: 20000 }); await sleep(1500);
-      for (const o of f.out) if (o.apres) await o.apres(); await sleep(1500);  // lignes déjà jouées (écrites après le lancement : il remet match_data à zéro)
+      for (const o of f.out) if (o.apres) await o.apres(); await sleep(1500);  // lignes déjà jouées (écrites après le lancement : il remet la partie à zéro)
       if (n === 1) { await f.retirer(0); await sleep(2500); }  // seul : le joueur factice est parti
       await p.screenshot({ path: `${dossier}/web_${L}_${mode}_${n}.png`, fullPage: +L < 600 });  // téléphone : page entière (les adversaires sont sous le clavier)
       const deb = await p.evaluate(() => { const r = []; const W = document.documentElement.clientWidth; document.querySelectorAll("body *").forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.right > W + 1 && getComputedStyle(e).position !== "fixed") r.push(e.className); }); return r.slice(0, 3); });

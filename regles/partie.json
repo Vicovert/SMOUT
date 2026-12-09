@@ -1,0 +1,50 @@
+{
+  "match_data": {
+    "$uid": {
+      ".write": "auth != null && auth.uid === $uid && root.child('smout/lobbies/' + $code + '/players/' + auth.uid).exists()"
+    }
+  },
+  "fini_states": {
+    "$uid": {
+      ".write": "auth != null && auth.uid === $uid && root.child('smout/lobbies/' + $code + '/players/' + auth.uid).exists()",
+      ".validate": "newData.isBoolean()"
+    }
+  },
+  "round_wins": {
+    "$round": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && root.child('smout/lobbies/' + $code + '/players/' + auth.uid).exists()"
+      }
+    }
+  },
+  "piege_pret": {
+    "$cible": {
+      ".write": "auth != null && auth.uid !== $cible && root.child('smout/lobbies/' + $code + '/settings/piege_de/' + auth.uid).exists()",
+      ".validate": "newData.hasChildren(['n', 'p'])"
+    }
+  },
+  "piege_essais": {
+    "$cible": {
+      "$k": {
+        ".write": "auth != null && auth.uid === $cible && !data.exists()",
+        ".validate": "newData.isString() && newData.val().matches(/^[A-Z]+$/)"
+      }
+    }
+  },
+  "piege_verdicts": {
+    "$cible": {
+      "$k": {
+        ".write": "auth != null && auth.uid !== $cible && !data.exists() && root.child('smout/lobbies/' + $code + '/settings/piege_de/' + auth.uid).exists()",
+        ".validate": "newData.isString() && newData.val().matches(/^[BMA]+$/)"
+      }
+    }
+  },
+  "piege_recap": {
+    "$r": {
+      "$cible": {
+        ".write": "auth != null && auth.uid !== $cible && !data.exists() && root.child('smout/lobbies/' + $code + '/settings/piege_de/' + auth.uid).exists()",
+        ".validate": "newData.hasChildren(['de', 'mot'])"
+      }
+    }
+  }
+}

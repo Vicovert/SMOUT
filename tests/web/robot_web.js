@@ -10,7 +10,7 @@ let b, p;
 async function fin(ok) {
   R.ok = ok && !R.erreurs.length;
   try { const d = await db(); const lb = d.smout.lobbies[R.code]; R.scores_base = Object.fromEntries(Object.values(lb.players).map(x => [x.name, x.score]));
-    if (lb.piege_recap) { R.recap_piege = lb.piege_recap; R.uids = Object.fromEntries(Object.entries(lb.players).map(([u, v]) => [u, v.name])); } } catch (e) {}
+    if ((lb.partie || {}).piege_recap) { R.recap_piege = lb.partie.piege_recap; R.uids = Object.fromEntries(Object.entries(lb.players).map(([u, v]) => [u, v.name])); } } catch (e) {}
   fs.writeFileSync(S.sortie, JSON.stringify(R, null, 1)); log("fin", R.ok ? "OK" : "ÉCHEC");
   try { await p.evaluate(() => M.quitter()); await sleep(1500); await b.close(); } catch (e) {}
   process.exit(0);
@@ -76,7 +76,7 @@ async function jeuPiege(manche) {
   for (let k = 0; k < coups.length; k++) {
     await p.keyboard.type(coups[k].slice(1).toLowerCase(), { delay: 15 }); await p.keyboard.press("Enter");
     let verdict = "";
-    for (let i = 0; i < 750 && !verdict; i++) { verdict = ((((await db()).smout.lobbies[code].piege_verdicts || {})[uid] || {})[`e${k}`]) || ""; if (!verdict) await sleep(200); }
+    for (let i = 0; i < 750 && !verdict; i++) { verdict = ((((await db()).smout.lobbies[code].partie || {}).piege_verdicts || {})[uid] || {})[`e${k}`]) || ""; if (!verdict) await sleep(200); }
     if (!verdict) { log("ÉCHEC pas de verdict pour", coups[k]); return fin(false); }
     nb = k + 1; if (/^B+$/.test(verdict)) trouve = true;
     await sleep(900);

@@ -59,7 +59,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("invité ✓", await attendre(A, () => !!document.querySelector(".tiroir-inviter .invite-ok")));
   await ev(B, () => accueil()); await ev(B, () => Amis.tic());
   ok("Bob : bandeau « t'invite dans son salon »", await attendre(B, () => /t'invite dans son salon/.test(document.querySelector(".bandeau-inv")?.textContent || "")));
-  await clic(B, ".bandeau-inv .inv-oui"); await sleep(700);
+  await clic(B, ".bandeau-inv .btn"); await sleep(700);
   ok("salon protégé : mot de passe demandé (pas le code)", await attendre(B, () => /Salon protégé/.test(document.querySelector(".voile:not(.cache)")?.textContent || "")));
   await ev(B, () => { document.querySelector(".voile:not(.cache) input").value = "chat"; document.querySelector(".voile:not(.cache) .dlg-oui").click(); });
   ok("Bob rejoint le salon par l'invitation", await attendre(B, c => M.lobby === c && !M.spectateur, 10000, code) && !!(await db()).smout.lobbies[code].players[uB]);
@@ -72,7 +72,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(A, () => document.querySelector('.entete button.icone[aria-label="Inviter des amis"]').click()); await sleep(800);
   await ev(A, () => [...document.querySelectorAll(".tiroir-inviter .ami")].find(x => x.textContent.includes("Chloe")).querySelector(".btn-inviter").click()); await sleep(500);
   await ev(C, () => accueil()); await ev(C, () => Amis.tic());
-  await attendre(C, () => !!document.querySelector(".bandeau-inv .inv-oui"), 8000); await clic(C, ".bandeau-inv .inv-oui"); await sleep(700);
+  await attendre(C, () => !!document.querySelector(".bandeau-inv .btn"), 8000); await clic(C, ".bandeau-inv .btn"); await sleep(700);
   await ev(C, () => { const i = document.querySelector(".voile:not(.cache) input"); if (i) { i.value = "chat"; document.querySelector(".voile:not(.cache) .dlg-oui").click(); } });
   ok("partie en cours : l'invitée entre directement en spectatrice", await attendre(C, () => M.spectateur && !!document.querySelector(".vue-spect"), 12000));
   ok("pas de bandeau en pleine partie", !(await ev(A, () => !!document.querySelector(".bandeau-inv"))));

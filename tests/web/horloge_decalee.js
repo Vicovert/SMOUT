@@ -6,7 +6,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
 const B = "http://127.0.0.1:9000/";
 (async () => {
   const jeton = await (await fetch(B + "signup", { method: "POST", body: "{}" })).json(); const uid = jeton.idToken.slice(4);
-  const VJ = require("fs").readFileSync(__dirname + "/../../web/smout.js", "utf8").match(/const VERSION_JEU = "([^"]+)"/)[1];  // version du jeu testée
+  const VJ = require("fs").readFileSync(__dirname + "/../../donnees_jeu.py", "utf8").match(/VERSION_APP = "([^"]+)"/)[1];  // 11.9 : les salons portent la version de l'appli
   const put = (code, v) => fetch(`${B}smout/index/${code}.json?auth=${jeton.idToken}`, { method: "PUT", body: JSON.stringify({ owner: uid, hote: "HOTE", nb: 1, prive: false, visible: true, status: "waiting", version: v, maj: { ".sv": "timestamp" } }) });
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
   const err = [];
@@ -21,10 +21,9 @@ const B = "http://127.0.0.1:9000/";
       const x = await fetch(c, { method: r.method(), body: r.postData(), headers: { "Content-Type": "application/json" } }); r.respond({ status: x.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: await x.text() }); });
     await put("4242", VJ); await put("4343", "8.0");   // le serveur horodate lui-même (maj)
     await p.goto(process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/", { waitUntil: "networkidle0" });
-    await p.evaluate(() => { VERSION_JEU_TEST = 1; }).catch(() => {});
-    await p.evaluate(() => rejoindreSalon()); await sleep(2500);
+    await p.evaluate(() => Socle.Salons.ecranRejoindre()); await sleep(2500);
     const t = await p.evaluate(() => document.body.innerText);
-    const v = await p.evaluate(() => VERSION_JEU);
+    const v = await p.evaluate(() => VERSION_APP);
     ok(`${nom} : le salon de même version est dans la liste`, t.includes("Salon d'Hote") && t.includes("Code 4242"));
     ok(`${nom} : le salon d'une autre version est signalé`, /1 salon d'une autre version/.test(t), `version locale ${v}`);
     await p.close();

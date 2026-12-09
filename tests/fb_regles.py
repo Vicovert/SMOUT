@@ -1,4 +1,4 @@
-"""Faux serveur Firebase (REST + connexion anonyme) qui APPLIQUE les règles de database.rules.json (11.6 : /smout ; /v7 en lecture seule)
+"""Faux serveur Firebase (REST + connexion anonyme) qui APPLIQUE les règles de database.rules.json (11.6 : /smout ; /v7 en lecture seule ; 11.9 : modèle des salons du socle + regles/partie.json)
 (réécrites en Python, mêmes conditions), et celles de /socle (11.5 : SOCLE_JEUX/database.rules.json, compte public commun aux jeux). Journal des refus dans /tmp/fb_refus.log.
 Admin : POST /__ecrire?chemin=a/b (corps = valeur, sans règles : anciennes données /v7) ; POST /__vieillir?ms=N recule tous les horodatages ; GET /__admin.json lit tout ; POST /__reset vide."""
 import json, threading, time, sys, itertools, copy, re
@@ -167,12 +167,16 @@ def regle_ecriture(uid, niveau, D, N):
                 sec = lire(D, ["smout", "secrets", code])
                 return sec is None or (n or {}).get("preuve") == sec
             return not existe(n) and existe(d) and (d.get("last_seen") or 0) < maintenant() - 25000
-        if len(sous) == 2 and sous[0] in ("match_data", "fini_states"): return uid == sous[1]
-        if len(sous) == 3 and sous[0] == "round_wins": return uid == sous[2]
-        if len(sous) == 2 and sous[0] == "piege_pret": return uid != sous[1] and participant(D, code, uid)
-        if len(sous) == 3 and sous[0] == "piege_essais": return uid == sous[1] and not existe(lire(d_lob, sous))
-        if len(sous) == 3 and sous[0] == "piege_verdicts": return uid != sous[1] and not existe(lire(d_lob, sous)) and participant(D, code, uid)
-        if len(sous) == 3 and sous[0] == "piege_recap": return uid != sous[2] and not existe(lire(d_lob, sous)) and participant(D, code, uid)
+        joueur = existe(lire(d_lob, ["players", uid]))
+        if len(sous) == 2 and sous[0] == "donnees": return uid == sous[1] and joueur  # 11.9 (modèle du socle) : données d'un joueur, écrites par lui
+        if sous[:1] == ["partie"]:  # 11.9 : règles de la partie SMOUT (regles/partie.json)
+            sous = sous[1:]; d_par = d_lob.get("partie") or {}
+            if len(sous) == 2 and sous[0] in ("match_data", "fini_states"): return uid == sous[1] and joueur
+            if len(sous) == 3 and sous[0] == "round_wins": return uid == sous[2] and joueur
+            if len(sous) == 2 and sous[0] == "piege_pret": return uid != sous[1] and participant(D, code, uid)
+            if len(sous) == 3 and sous[0] == "piege_essais": return uid == sous[1] and not existe(lire(d_par, sous))
+            if len(sous) == 3 and sous[0] == "piege_verdicts": return uid != sous[1] and not existe(lire(d_par, sous)) and participant(D, code, uid)
+            if len(sous) == 3 and sous[0] == "piege_recap": return uid != sous[2] and not existe(lire(d_par, sous)) and participant(D, code, uid)
     return False
 
 def valider(N, cible):
@@ -192,16 +196,14 @@ def valider(N, cible):
         lob = lire(N, cible[:3])
         if existe(lob):
             s = lob.get("settings")
-            if s is not None and not all(k in s for k in ("essais", "min", "max", "rounds", "host_id", "timer", "version")): return False
+            if s is not None and not all(k in s for k in ("host_id", "version")): return False  # 11.9 : modèle du socle
             for pid, p in (lob.get("players") or {}).items():
-                if not isinstance(p, dict) or "name" not in p or "score" not in p: return False
-                if "frappe" in p and not (isinstance(p["frappe"], str) and len(p["frappe"]) <= 12): return False  # frappe en direct (Mot piégé)
-                if "theme" in p and not (isinstance(p["theme"], dict) and all(isinstance(c, str) and len(c) <= 9 for c in p["theme"].values())): return False  # couleurs du thème du joueur
+                if not isinstance(p, dict) or not isinstance(p.get("name"), str) or len(p["name"]) > 30: return False
+                if "score" in p and not isinstance(p["score"], (int, float)): return False
             for pid, sp in (lob.get("spectateurs") or {}).items():
                 if not isinstance(sp, dict) or not isinstance(sp.get("name"), str) or len(sp["name"]) > 30: return False
-            for t, c in ((s or {}).get("piege_de") or {}).items():
-                if not isinstance(c, str) or c == t: return False
             sous = cible[3:]
+            if sous[:1] == ["partie"]: sous, lob = sous[1:], lob.get("partie") or {}  # 11.9 : données de la partie sous lobbies/<code>/partie
             v = lire(lob, sous) if sous else None
             if sous[:1] == ["piege_pret"] and len(sous) >= 2 and existe(lire(lob, sous[:2])) and not all(k in lire(lob, sous[:2]) for k in ("n", "p")): return False
             if sous[:1] == ["piege_essais"] and len(sous) == 3 and v is not None and not (isinstance(v, str) and re.fullmatch(r"[A-Z]+", v)): return False

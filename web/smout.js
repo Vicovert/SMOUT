@@ -19,7 +19,6 @@ const SOCLE = "/socle/", V7 = "/v7/";
   }
 }
 const NOTIFS_URL = "https://smout-notifs.vicdosreis.workers.dev";  // 10.0 : serveur des vraies notifications (serveur/notifs, Cloudflare)
-const VERSION_JEU = "9.1";  // 9.1 : spectateurs et demandes pour regarder une partie en cours (les clients plus anciens entraient en joueur)
 const DELAI_ABANDON_MS = 1800000;  // salon sans signe de vie depuis 30 min : supprimable par n'importe qui (pas de déconnexion pour simple inactivité)
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const THEMES = Object.assign({}, D.themes);
@@ -35,8 +34,6 @@ const MODES = [
   ["PIEGE", "Mot piégé", "Choisis le mot d'un autre"],
 ];
 const RUSHS = ["RUSH", "CHAINE"];
-const MAX_JOUEURS = 8;
-const DELAI_REPRISE = 7200;  // « Reprendre » est proposé pendant 2 h après la pause ou l'interruption (tant que le salon existe)  // joueurs par salon (identique au PC et aux règles Firebase : index/nb ≤ 8)
 const TEMPS_POSSIBLES = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 420, 480, 540, 600];  // pas du réglage du temps (s)
 // chaque mode a sa couleur (identique à COULEURS_MODES de page_multi.py) et une règle en une phrase
 const COULEURS_MODES = { CLASSIQUE: "#F5B83D", BLAST: "#FF6B6B", PRECISION: "#4CC9F0", MYSTERE: "#A78BFA", RUSH: "#FF8FC7", ELIMINATION: "#FF9F43", CHAINE: "#2DD4BF", COOP: "#7ED957", PIEGE: "#5B7CFA" };
@@ -418,12 +415,12 @@ function h(tag, attrs, ...enfants) {
   return e;
 }
 const APP = () => document.getElementById("app");
-let nettoyageEcran = [];
+// 11.9 : nettoyages d'écran rangés dans la liste du socle : ses écrans (salon, multijoueur) les lancent aussi en remplaçant un écran de SMOUT
+const nettoyageEcran = { push: f => Socle.dom.ajouterNettoyage(f) };
 let enAccueil = false, enJeu = false;  // enAccueil : le retour du téléphone y quitte la page ; enJeu : partie en cours (le retour demande confirmation)
 function ecran(...enfants) {
-  Socle.dom.ecran();  // 11.8 : ferme aussi les fenêtres du socle (panneau Profil / Amis, Mon compte)
+  Socle.dom.ecran();  // 11.8 : ferme aussi les fenêtres du socle (panneau Profil / Amis, Mon compte) ; 11.9 : lance les nettoyages
   enAccueil = false; enJeu = false;
-  nettoyageEcran.forEach(f => { try { f(); } catch (e) {} }); nettoyageEcran = [];
   document.onkeydown = null;
   const a = APP(); a.innerHTML = ""; const p = h("div.page", {}, ...enfants); a.append(p); window.scrollTo(0, 0); return p;
 }
@@ -678,7 +675,7 @@ function accueil() {
       // Solo et Multijoueur côte à côte, chacun de sa couleur ; le Mot du jour, à part, dessous, d'une troisième couleur
       h("div.menu-ligne", {}, carte("Solo", "Normal, marathon, réglages", menuSolo, null, ".solo"), carte("Multijoueur", "Salons publics ou entre amis", multiAccueil, null, ".multi")),
       h("div.menu-ligne.mdj", {}, carte("Mot du jour", "Un mot, une partie par jour", () => solo("mdj"), badge, ".mdj")), h("div.cl-place")));
-  enAccueil = true; setTimeout(() => MiseAJour.proposer(), 300); majPastilleAmis();
+  enAccueil = true; nettoyageEcran.push(() => { enAccueil = false; }); setTimeout(() => MiseAJour.proposer(), 300); majPastilleAmis();
   placerClassement(classementBloc("mdj"), "droite");  // 9.4
 }
 /* page intermédiaire du solo : titre en tuiles, grand bouton « Jouer », puis Marathon et Paramètres (chacun avec son icône) */
@@ -1350,16 +1347,6 @@ const FB = {
   maintenant() { return Socle.FB.maintenant(); },
 };
 const SV = { ".sv": "timestamp" };
-// 11.1 : applique un événement du flux Firebase (« put » sur un chemin) à la copie locale ; renvoie la nouvelle racine
-function appliquerFlux(racine, chemin, val) {
-  const k = String(chemin).split("/").filter(Boolean);
-  if (!k.length) return val === undefined ? null : val;
-  if (!racine || typeof racine !== "object") racine = {};
-  let n = racine;
-  for (const x of k.slice(0, -1)) { if (!n[x] || typeof n[x] !== "object") n[x] = {}; n = n[x]; }
-  if (val === null || val === undefined) delete n[k[k.length - 1]]; else n[k[k.length - 1]] = val;
-  return racine;
-}
 
 /* ------------------------------------------------------------------ compte (11.8 : celui du socle)
    Sans compte : un joueur anonyme par appareil. « Créer un compte » rattache ce joueur à l'e-mail (même identifiant) ;
@@ -1390,132 +1377,20 @@ APRES_MAJ_CONFIG.push(cles => {  // envoi automatique, regroupé (au plus un env
   envoiCompte = setTimeout(() => { envoiCompte = null; Compte.pousser(); }, 2000);
 });
 
-/* ------------------------------------------------------------------ multijoueur : état commun (équivalent de PageMulti) */
-const M = {
-  lobby: "", estHote: false, score: 0, reglages: { essais: 8, min: 6, max: 7, rounds: 3, round_num: 1, timer: 180, password: "", visible: true, game_mode: "CLASSIQUE" },
-  nbJoueurs: 1, statut: "waiting", dernierMot: "", gen: 0, battement: null,
-  spectateur: false,  // 9.1 : on regarde (fiche dans spectateurs/<uid>), on ne joue pas
-  pseudo() { return pseudo(); },
-  vuOk: 0,
-  // Lecture du salon. Si on n'y figure plus (exclu après une mise en veille, salon fermé) pendant 10 s, retour au menu multijoueur.
-  async lireSalon() {
-    if (!this.lobby) return null;
-    const lobby = this.lobby, d = await this.lireDonnees(lobby);
-    if (lobby !== this.lobby) return null;
-    if (d && d.players && d.players[FB.uid]) { this.vuOk = Date.now(); return d; }
-    if (this.spectateur) {  // spectateur : jamais de réinscription comme joueur
-      if (d && d.spectateurs && d.spectateurs[FB.uid]) { this.vuOk = Date.now(); return d; }
-      if (this.vuOk && Date.now() - this.vuOk > 10000) { this.lobby = ""; this.gen++; this.spectateur = false; this.vuOk = 0; ecran(); setTimeout(() => { multiAccueil(); informer("Ce salon n'existe plus.", "Salon fermé"); }, 0); return null; }
-      return d;
-    }
-    // retiré du salon (ancien client, longue mise en veille) : on s'y réinscrit tout seul, sans déconnexion
-    if (Date.now() - (this.dernierRetour || 0) > 3000) {
-      this.dernierRetour = Date.now();
-      const moi = { name: this.pseudo(), score: this.score, last_seen: SV, arrivee: SV, theme: palettePublique() }, preuve = await preuveSalon(lobby, this.reglages.password || "");
-      if (preuve) moi.preuve = preuve;
-      if (await FB.ok("PUT", `lobbies/${lobby}/players/${FB.uid}`, moi)) {
-        const d2 = await FB.get(`lobbies/${lobby}`);
-        if (lobby === this.lobby && d2 && d2.players && d2.players[FB.uid]) { this.vuOk = Date.now(); return d2; }
-      }
-    }
-    if (this.vuOk && Date.now() - this.vuOk > 10000) {
-      this.lobby = ""; this.gen++; this.estHote = false; this.vuOk = 0;
-      ecran(); setTimeout(() => { multiAccueil(); informer("Ce salon n'existe plus.", "Salon fermé"); }, 0);
-      return null;
-    }
-    return d;
-  },
-  /* 11.1 : flux temps réel du salon (EventSource sur lobbies/<code>) : chaque changement arrive aussitôt, sans relire tout le salon
-     toutes les 0,8 s (héritage de l'appli PC). Relecture classique en secours : flux pas encore prêt, coupé, muet, ou juste après
-     une de nos écritures que le flux n'a pas encore montrée. */
-  flux: null, ecrit: 0, reveils: new Set(),
-  async lireDonnees(lobby) {
-    const f = this.flux;
-    if (f && f.code !== lobby) this.fermerFlux();
-    else if (f && f.pret && Date.now() - f.vu < 70000 && (f.vu > this.ecrit || Date.now() - this.ecrit > 1500)) return structuredClone(f.data);
-    this.ouvrirFlux(lobby);
-    return FB.get(`lobbies/${lobby}`);
-  },
-  async ouvrirFlux(code) {
-    if (!window.EventSource || this.flux || Date.now() - (this.fluxEchec || 0) < 3000) return;
-    const f = this.flux = { code, pret: false, vu: 0, data: null, es: null };
-    const t = await FB.jeton(); if (!t || this.flux !== f || this.lobby !== code) { if (this.flux === f) this.flux = null; return; }
-    const es = f.es = new EventSource(`${FB.base()}${RACINE}/lobbies/${code}.json?auth=${t}`);
-    const recevoir = (ev, patch) => {
-      if (this.flux !== f) return;
-      if (this.lobby !== f.code) return this.fermerFlux();  // salon quitté
-      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (!m || typeof m.path !== "string") return;
-      if (patch) for (const k in m.data || {}) f.data = appliquerFlux(f.data, m.path + "/" + k, m.data[k]);
-      else f.data = appliquerFlux(f.data, m.path, m.data);
-      f.pret = true; f.vu = Date.now(); this.reveiller();
-    };
-    es.addEventListener("put", ev => recevoir(ev, false)); es.addEventListener("patch", ev => recevoir(ev, true));
-    es.addEventListener("keep-alive", () => { if (this.flux === f) f.vu = Date.now(); });
-    const couper = () => { if (this.flux === f) { this.fluxEchec = Date.now(); this.fermerFlux(); } };
-    es.addEventListener("cancel", couper); es.addEventListener("auth_revoked", couper); es.onerror = couper;  // rouvert à la lecture suivante (jeton renouvelé)
-  },
-  fermerFlux() { if (this.flux) { try { this.flux.es && this.flux.es.close(); } catch (e) {} this.flux = null; } this.reveiller(); },
-  // attente entre deux lectures du salon : écourtée dès que le flux apporte un changement (au plus tôt après `mini` ms)
-  attendre(ms, mini = 150) {
-    const debut = Date.now();
-    return new Promise(r => {
-      const fin = () => { const reste = mini - (Date.now() - debut); if (reste > 0) { setTimeout(fin, reste); return; } clearTimeout(t); this.reveils.delete(fin); r(); };
-      const t = setTimeout(() => { this.reveils.delete(fin); r(); }, ms);
-      if (this.flux && this.flux.pret) this.reveils.add(fin);
-    });
-  },
-  reveiller() { if (this.reveilProg) return; this.reveilProg = setTimeout(() => { this.reveilProg = null; const r = [...this.reveils]; this.reveils.clear(); r.forEach(f => f()); }, 20); },
-  async demarrerBattement() {
-    if (this.battement) return;
-    const tic = async () => {
-      if (this.lobby && this.spectateur) { FB.req("PATCH", `lobbies/${this.lobby}/spectateurs/${FB.uid}`, { last_seen: SV, name: this.pseudo() }); return; }
-      if (this.lobby) {
-        const uid = FB.uid; this.memoriser();
-        const r = await FB.req("PATCH", `lobbies/${this.lobby}`, { maj: SV, [`players/${uid}/last_seen`]: SV, [`players/${uid}/name`]: this.pseudo(), [`players/${uid}/score`]: this.score });
-        if (r.ok && r.data && typeof r.data.maj === "number") FB.offset = (r.data.maj - (r.avant + r.rtt / 2)) / 1000;
-        if (this.estHote) this.majIndex();
-      }
-    };
-    this.battement = setInterval(tic, 5000); tic();
-  },
-  majIndex() {
-    if (!this.lobby) return; const sc = this.reglages;
-    FB.patch(`index/${this.lobby}`, { owner: FB.uid, hote: this.pseudo().slice(0, 20), nb: this.nbJoueurs, prive: !!sc.password, visible: !!sc.visible, status: this.statut, version: VERSION_JEU, maj: SV });
-  },
-  async supprimerSalon(code) {
-    if (await FB.ok("DELETE", `lobbies/${code}`)) { await FB.ok("DELETE", `secrets/${code}`); await FB.ok("DELETE", `pieges/${code}`); await FB.ok("DELETE", `index/${code}`); return true; }
-    return false;
-  },
-  // garde le salon en mémoire : si la page se ferme ou plante, « Reprendre » permet d'y revenir
-  memoriser() { if (this.lobby && !this.spectateur) majConfig({ partie_en_cours: { code: this.lobby, mdp: this.reglages.password || "", t: Date.now() / 1000, score: this.score, ...(this.G && this.G.rush ? { rush: this.G.rush, graine: this.reglages.rush_seed } : {}) } }); },
-  oublier() { majConfig({ partie_en_cours: null }); },
-  // hôte : tout le monde retourne au salon (partie annulée, scores remis à zéro) ; les clients le voient au prochain rafraîchissement
-  async ramenerAuSalon() {
-    const dd = await this.lireSalon(); if (!dd) return;
-    this.score = 0; const pp = dd.players || {}; for (const pid in pp) { pp[pid].score = 0; pp[pid].rush_index = 0; }
-    const ss = dd.settings || {}; ss.rush_seed = 1000 + Math.floor(Math.random() * 999000); this.statut = "waiting";
-    FB.put(`lobbies/${this.lobby}`, { status: "waiting", maj: SV, players: pp, settings: ss, match_data: null, fini_states: null, round_wins: null, rush_recap: null, recap_manches: null, piege_pret: null, piege_essais: null, piege_verdicts: null, piege_recap: null });
-  },
-  // mise en pause : on garde sa place dans le salon (rien n'est supprimé) ; « Reprendre » y ramène, depuis n'importe quel appareil
-  // connecté au même compte. Un hôte en pause est relayé par le premier arrivé, comme un hôte inactif.
-  pause() { if (!this.lobby) return; this.memoriser(); this.lobby = ""; this.gen++; this.fermerFlux(); },
-  async quitter(keepalive = false) {
-    if (!this.lobby) return; const code = this.lobby; this.lobby = ""; this.gen++; this.fermerFlux(); if (!keepalive) this.oublier();  // départ volontaire
-    if (this.spectateur) { this.spectateur = false; await FB.req("DELETE", `lobbies/${code}/spectateurs/${FB.uid}`, undefined, keepalive); return; }
-    const d = await FB.get(`lobbies/${code}`);
-    if (!d) return;
-    const joueurs = d.players || {};
-    if ((d.settings || {}).host_id === FB.uid && Object.keys(joueurs).length > 1) {
-      const nouvel = successeur(joueurs, FB.uid);
-      await FB.ok("PATCH", `lobbies/${code}/settings`, { host_id: nouvel }); await FB.ok("PATCH", `index/${code}`, { owner: nouvel });
-    }
-    if (joueurs[FB.uid]) { await FB.req("DELETE", `lobbies/${code}/players/${FB.uid}`, undefined, keepalive); delete joueurs[FB.uid]; }
-    if (!Object.keys(joueurs).length) await this.supprimerSalon(code);
-  },
-};
-window.addEventListener("pagehide", () => { if (M.lobby && FB.jetonId) fetch(`${FB.base()}${RACINE}/lobbies/${M.lobby}/${M.spectateur ? "spectateurs" : "players"}/${FB.uid}.json?auth=${FB.jetonId}`, { method: "DELETE", keepalive: true }); });
-const preuveSalon = async (code, mdp) => mdp ? (await sha256hex(`${code}:${mdp}`)).slice(0, 32) : null;
+/* ------------------------------------------------------------------ multijoueur (11.9 : salons du socle)
+   Créer, rejoindre, liste des salons, salon, spectateurs, demandes pour regarder, invitations, reprise : module Salons du socle
+   (Socle.Salons, données sous /smout : index, secrets, lobbies, demandes, invitations). SMOUT fournit ses réglages (modes de jeu),
+   la partie et les résultats (multi, plus bas) ; les données de la partie sont sous lobbies/<code>/partie (règles : regles/partie.json). */
+const M = Socle.Salons;
+const preuveSalon = M.preuveSalon;
+{  // un salon supprimé emporte ses mots piégés (pieges/<code> : effaçable seulement une fois le salon disparu)
+  const supprimer = M.supprimerSalon;
+  M.supprimerSalon = async function (code) { const ok = await supprimer.call(this, code); if (ok) FB.ok("DELETE", `pieges/${code}`); return ok; };
+}
+// données de la partie (sous lobbies/<code>/partie) lues comme avant, à la racine du salon
+const aplatirPartie = d => { if (d && d.partie && typeof d.partie === "object") for (const [k, v] of Object.entries(d.partie)) if (!(k in d)) d[k] = v; return d; };
+const lirePartie = async () => aplatirPartie(await M.lireSalon());
+const multiAccueil = () => M.accueil();
 const enCodes = res => res.map(e => e === "bien" ? "B" : e === "mal" ? "M" : "A");
 const deCode = c => c === "B" ? "bien" : c === "M" ? "mal" : "absent";
 // 9.0 : bouton de l'hôte « Retour au salon » (en haut à gauche, à côté de la flèche) : ramène tous les joueurs au salon, après confirmation
@@ -1528,189 +1403,39 @@ function barreHaut(onRetour, droite = "") {
   const e = h("div.barre-haut", {}, boutonRetour(onRetour, "Quitter"), h("div.titre", { style: { fontSize: "24px" } }, "SMOUT"), d); e.droite = d; return e;
 }
 
-/* ---------- Multijoueur : créer ou rejoindre */
-const pseudoDefini = () => pseudo() && pseudo() !== "ANONYME";
-const pseudoOk = retour => { if (pseudoDefini()) return true; changerPseudo(retour); return false; };
-// 9.14 : avant de créer ou rejoindre un salon, le pseudo ne doit pas être réservé par un autre joueur
-async function pseudoLibreOuProfil(retour) {
-  if (await Pseudos.libre(pseudo())) return true;
-  await informer(`Le pseudo « ${capitaliser(pseudo())} » est déjà pris : choisis-en un autre dans ton profil.`, "Pseudo déjà pris"); changerPseudo(retour); return false;
-}
-async function rejoindre(c, motDePasse, silencieux = false, score = null) {
-  const joueur = { name: pseudo(), score: score || 0, last_seen: SV, arrivee: SV }; const preuve = await preuveSalon(c, motDePasse);
-  if (preuve) joueur.preuve = preuve;
-  if (score === null) {  // 9.1 (pas pour « Reprendre » : on y a gardé sa place) : partie en cours → demande à l'hôte ; salon plein → spectateur
-    const idx = await FB.get(`index/${c}`) || {};
-    if (idx.status === "playing") return demanderARegarder(c, motDePasse, preuve);
-    if ((idx.nb || 0) >= MAX_JOUEURS) return entrerSpectateur(c, motDePasse, preuve, silencieux);
-  }
-  if (!(await FB.ok("PUT", `lobbies/${c}/players/${FB.uid}`, joueur))) { if (!silencieux) informer("Ce salon est introuvable.", "Salon introuvable"); return false; }
-  const d = await FB.get(`lobbies/${c}`) || {};
-  if (Object.keys(d.players || {}).length > MAX_JOUEURS) { await FB.ok("DELETE", `lobbies/${c}/players/${FB.uid}`); return entrerSpectateur(c, motDePasse, preuve, silencieux); }  // complet entre-temps
-  M.spectateur = false; M.estHote = false; M.lobby = c; M.score = score || 0; M.reprise = score !== null; M.vuOk = Date.now();
-  Object.assign(M.reglages, { password: motDePasse, visible: (d.settings || {}).visible !== false });
-  M.demarrerBattement(); salon();
-  return true;
-}
-async function multiAccueil() {
-  M.gen++;
-  const puce = h("button.puce-pseudo.bouton-amis", { onclick: () => panneauProfil(null, multiAccueil), title: "Profil et amis" },
-    pseudoDefini() ? avatar(pseudo(), 30, 0) : null, h("span", {}, pseudoDefini() ? capitaliser(pseudo()) : "Choisir un pseudo"), h("span.crayon", { html: svg("crayon", 16) }), h("span.badge.cache"));
-  const zoneReprise = h("div");
-  function afficherReprise() {
-    zoneReprise.innerHTML = ""; const pe = lireConfig().partie_en_cours;
-    if (!pe || Date.now() / 1000 - (pe.t || 0) > DELAI_REPRISE) return;
-    zoneReprise.append(h("div.panneau.ligne", { style: { marginBottom: "18px", padding: "14px 18px", gap: "10px", flexWrap: "wrap", boxShadow: "inset 0 0 0 1.5px var(--mal)" } },
-      h("div.gras", { style: { fontSize: "16px", flex: 1, minWidth: "190px" } }, `Partie interrompue · salon ${pe.code}`),
-      bouton("Reprendre", () => reprendre(pe), { largeur: 150, hauteur: 44 }), bouton("Ignorer", () => { M.oublier(); afficherReprise(); }, { variante: "discret", largeur: 110, hauteur: 44 })));
-  }
-  async function reprendre(pe) {
-    if (!(await FB.jeton())) return informer("Connexion au serveur impossible.", "Pas de connexion");
-    if (!(await rejoindre(pe.code, pe.mdp || "", true, Number(pe.score) || 0))) { M.oublier(); afficherReprise(); informer("Cette partie est terminée ou le salon n'existe plus.", "Partie terminée"); }
-  }
-  // 10.0 : titre à gauche en haut, cartes compactes avec une icône
-  const tuileAction = (cls, ic, t, st, f) => h("button.action." + cls, { onclick: f }, h("span.ico", { html: svg(ic, 24) }), h("div", {}, h("div.t", {}, t), h("div.s", {}, st)));
-  ecran(h("div.entete", {}, boutonRetour(accueil, "Accueil"), h("div.milieu"), h("div.ligne", { style: { gap: "10px" } }, puce)),  // 9.13 : plus de bouton Amis (le pseudo ouvre le panneau profil + amis)
-    h("div.centre", { style: { paddingBottom: "40px" } }, h("div.page-multi", { style: { width: "min(800px, 94vw)" } },
-      h("div.rg-titre", {}, "Multijoueur"),
-      zoneReprise,
-      h("div.actions", {},
-        tuileAction("a-creer", "plus", "Créer un salon", "Choisis le mode et invite tes amis", async () => pseudoOk(multiAccueil) && await pseudoLibreOuProfil(multiAccueil) && creerSalon()),
-        tuileAction("a-rejoindre", "entrer", "Rejoindre un salon", "Avec un code ou depuis la liste", async () => pseudoOk(multiAccueil) && await pseudoLibreOuProfil(multiAccueil) && rejoindreSalon())))));
-  afficherReprise();
-}
-
-// 9.1 : salon plein (avant la partie) → on entre comme spectateur ; « Prendre la place » dès qu'une place se libère
-async function entrerSpectateur(c, motDePasse, preuve, silencieux = false) {
-  const fiche = { name: pseudo(), last_seen: SV, arrivee: SV }; if (preuve) fiche.preuve = preuve;
-  if (!(await FB.ok("PUT", `lobbies/${c}/spectateurs/${FB.uid}`, fiche))) { if (!silencieux) informer("Impossible d'entrer dans ce salon.", "Salon introuvable"); return false; }
-  M.spectateur = true; M.estHote = false; M.lobby = c; M.score = 0; M.reprise = false; M.vuOk = Date.now();
-  Object.assign(M.reglages, { password: motDePasse });
-  M.demarrerBattement(); salon();
-  return true;
-}
-// 9.1 : partie en cours → demande à l'hôte de la regarder ; fenêtre d'attente jusqu'à sa réponse
-async function demanderARegarder(c, motDePasse, preuve) {
-  const chemin = `demandes/${c}/${FB.uid}`, dem = { name: pseudo(), t: SV }; if (preuve) dem.preuve = preuve;
-  if (!(await FB.ok("PUT", chemin, dem))) return false;  // mauvais mot de passe ou salon disparu
-  const idx = await FB.get(`index/${c}`) || {};
-  let fini = false, annule = false;
-  const quitter = bouton("Quitter", async () => {
-    if (!(await confirmer("Annuler la demande ?", "L'hôte ne verra plus ta demande.", "Annuler la demande", "Attendre"))) return;
-    annule = true; fini = true; o.remove(); FB.ok("DELETE", chemin);
-  }, { variante: "discret", largeur: 200 });
-  quitter.classList.add("quitter-attente");
-  const o = superposition(h("div.attente", {}, h("div.rond"), h("div.titre", { style: { fontSize: "24px" } }, "En attente de l'hôte"),
-    h("div.t2", {}, `${capitaliser(idx.hote || "L'hôte")} doit accepter ta demande. Tu regarderas la partie en spectateur, puis tu pourras prendre une place au retour au salon.`), quitter), 440);
-  document.querySelectorAll(".voile:not(.cache)").forEach(v => v !== o && v.classList.add("cache"));  // ferme la fenêtre du mot de passe
-  o.classList.add("attente-hote"); o.montrer();
-  const gen = M.gen; let n = 0;
-  while (!fini) {
-    await new Promise(r => setTimeout(r, 1500)); if (fini) break;
-    if (gen !== M.gen) { fini = true; FB.ok("DELETE", chemin); break; }  // on a quitté l'écran
-    if (await FB.get(`lobbies/${c}/spectateurs/${FB.uid}`)) {  // accepté
-      fini = true; o.remove(); M.spectateur = true; M.estHote = false; M.lobby = c; M.score = 0; M.reprise = false; M.vuOk = Date.now();
-      Object.assign(M.reglages, { password: motDePasse }); M.demarrerBattement(); salon(); return true;
-    }
-    const encore = await FB.get(chemin);
-    if (fini) break;
-    if (!encore) { fini = true; o.remove(); informer("L'hôte a refusé ta demande, ou la partie est terminée.", "Demande refusée"); return true; }
-    const ix = await FB.get(`index/${c}`) || {};
-    if (ix.status === "waiting") { fini = true; o.remove(); await FB.ok("DELETE", chemin); return rejoindre(c, motDePasse); }  // partie finie : on entre dans le salon
-    if (++n % 3 === 0) FB.patch(chemin, { t: SV });  // la demande reste « active » pour l'hôte
-  }
-  return true;
-}
-
 /* ------------------------------------------------------------------ amis (9.2 ; 11.8 : ceux du socle)
    Réservé aux comptes e-mail. Code ami, profil public, liste, demandes : module Amis du socle (sous /socle, panneau Profil / Amis).
    SMOUT y ajoute ses options : salon de l'ami (Rejoindre), Inviter dans son salon, fiche joueur, invitations reçues
    (smout/invitations/<cible>/<code du salon> : on rejoint sans taper le code, le mot de passe reste demandé), série 🔥, notifications. */
-const autreJeu = p => p && p.jeu && p.jeu !== "smout" ? Socle.NOMS_JEUX[p.jeu] || String(p.jeu).toUpperCase() : null;  // 11.5 : ami dans un autre jeu
 const Amis = Socle.Amis;
 {  // 10.0 : vraie notification à l'ami (demande d'ami, demande acceptée)
   const demander = Amis.demander, accepter = Amis.accepter;
   Amis.demander = async function (uid) { const r = await demander.call(this, uid); if (r === null) Notifs.envoyer("ami", uid); return r; };
   Amis.accepter = async function (de) { await accepter.call(this, de); Notifs.envoyer("accepte", de); };
 }
-const Invitations = {
-  minuteur: null, n: 0, flux: null, uidFlux: "",
-  async relever() {  // invitations reçues (de moins de 10 min)
-    const inv = await FB.get(`invitations/${FB.uid}`) || {}, now = FB.maintenant() * 1000;
-    Amis.invitations = Object.fromEntries(Object.entries(inv).filter(([, v]) => v && now - (v.t || 0) < 10 * 60000));
-    Amis.signaler();  // pastille, bandeau, panneau
-  },
-  // 10.0 : flux Firebase : une invitation s'affiche aussitôt ; le relevé toutes les 10 s reste en secours (demandes d'amis : flux du socle)
-  async ecouter() {
-    if (this.flux && this.uidFlux === FB.uid) return;
-    this.couper(); if (!window.EventSource || !Compte.email()) return;
-    const t = await FB.jeton(); if (!t || this.flux) return;
-    const vite = () => { clearTimeout(this.attente); this.attente = setTimeout(() => this.relever(), 150); };
-    this.uidFlux = FB.uid;
-    const es = this.flux = new EventSource(`${FB.base()}${RACINE}/invitations/${FB.uid}.json?auth=${t}`);
-    es.addEventListener("put", vite); es.addEventListener("patch", vite);
-    es.addEventListener("auth_revoked", () => this.couper()); es.addEventListener("cancel", () => this.couper());
-    es.onerror = () => this.couper();  // coupé (jeton expiré, réseau…) : rouvert au prochain relevé
-  },
-  couper() { if (this.flux) this.flux.close(); this.flux = null; },
-  async tic() {  // toutes les 10 s (comptes seulement) : invitations, classements, corrections de l'administrateur
-    if (!Amis.actif()) { this.couper(); if (Object.keys(Amis.invitations || {}).length) { Amis.invitations = {}; Amis.signaler(); } return; }
-    const n = this.n++;
-    if (n % 3 === 1) Classements.pousser();  // 9.4 : classements (seulement si les valeurs ont changé)
-    if (n % 3 === 2 && !enJeu) Compte.tirer().catch(() => {});  // 10.2 : correction faite par l'administrateur appliquée sans relancer (voir apresSynchro)
-    await this.relever(); this.ecouter();
-  },
-  demarrer() { if (!this.minuteur) { this.minuteur = setInterval(() => this.tic(), 10000); setTimeout(() => this.tic(), 1500); } },
-  async inviter(ami) {
-    const code = M.lobby, ok = code && await FB.ok("PUT", `invitations/${ami}/${code}`, { de: FB.uid, pseudo: pseudo(), t: SV });
-    if (ok) Notifs.envoyer("invitation", ami, code); return ok;
-  },
-  ignorer(c) { Amis.vues.add("i" + c); delete Amis.invitations[c]; FB.ok("DELETE", `invitations/${FB.uid}/${c}`); Amis.signaler(); },
-  // bandeau en haut des écrans (le socle l'enlève en pleine partie et panneau ouvert) : invitation reçue ; vrai s'il est affiché
-  bandeau() {
-    let b = document.querySelector(".bandeau-jeu");
-    const inv = invitationsRecues().find(([c]) => !Amis.vues.has("i" + c));
-    if (!inv) { if (b) b.remove(); return false; }
-    const cle = "i" + inv[0]; if (b && b.dataset.cle === cle) return true; if (b) b.remove();
-    const nom = capitaliser(inv[1].pseudo || "?");
-    b = h("div.bandeau-inv.bandeau-jeu", { "data-cle": cle }, avatar(nom, 34, 1), h("div.txt", {}, h("b", {}, nom), " t'invite dans son salon"),
-      bouton("Rejoindre", () => { Amis.vues.add(cle); b.remove(); rejoindreInvitation(inv[0]); }, { largeur: 110 }),
-      bouton("Ignorer", () => { b.remove(); this.ignorer(inv[0]); }, { variante: "discret", largeur: 96 }));
-    b.querySelector(".btn").classList.add("inv-oui"); document.body.append(b);
-    return true;
-  },
+// 11.9 : tâches de fond des comptes, toutes les 10 s : classements (si les valeurs ont changé), corrections de l'administrateur
+// (les invitations reçues sont relevées par le socle)
+const Taches = {
+  n: 0,
+  demarrer() { setInterval(() => { if (!Amis.actif()) return; const n = this.n++; if (n % 3 === 1) Classements.pousser(); if (n % 3 === 2 && !enJeu) Compte.tirer().catch(() => {}); }, 10000); },
 };
-// 9.14 : série du mot du jour de chaque ami (🔥 à côté du pseudo dans le panneau du socle, retrouvé par son pseudo, unique)
+// 9.14 : série du mot du jour de chaque ami (🔥 après son nom dans le panneau Amis ; 11.9 : option amis.nom du socle 1.8)
 let seriesAmis = {}, lectureSeries = 0;
-function flammesAmis() {
-  const parNom = {}; for (const [u, p] of Object.entries(Amis.profils)) if (Amis.liste[u] && p && p.pseudo) parNom[capitaliser(p.pseudo)] = u;
-  document.querySelectorAll(".tiroir-profil .ti-ami .n").forEach(n => { if (n.querySelector(".flamme")) return; const u = parNom[n.textContent]; if (u && seriesAmis[u]) n.append(flamme(seriesAmis[u])); });
+function seriesAJour(ctx) {
+  if (Date.now() - lectureSeries < 7000) return; lectureSeries = Date.now();
+  Classements.lire("mdj").then(l => {
+    const n = Object.fromEntries(l.filter(e => e.actuelle > 0).map(e => [e.uid, e.actuelle]));
+    if (JSON.stringify(n) === JSON.stringify(seriesAmis)) return; seriesAmis = n; if (ctx && ctx.rafraichir) ctx.rafraichir();
+  }).catch(() => {});
 }
-// options de SMOUT pour le panneau Amis du socle (Socle.brancher({ amis }))
+// options de SMOUT pour le panneau Amis du socle (Socle.brancher({ amis })) ; le reste (salon de l'ami, invitations) vient du module Salons
 const OPTIONS_AMIS = {
-  statut(p) {  // ami en ligne dans SMOUT : « En ligne » ou « Dans un salon · CODE » ; sinon le statut du socle (autre jeu, hors ligne)
-    if (FB.maintenant() * 1000 - (p.vu || 0) >= 75000 || autreJeu(p)) return null;
+  statut(p) {  // ami en ligne dans SMOUT : « En ligne » ou « Dans un salon · CODE » (pas « Joue à SMOUT ») ; sinon le statut du socle (autre jeu, hors ligne)
+    if (FB.maintenant() * 1000 - (p.vu || 0) >= 75000 || (p.jeu && p.jeu !== "smout")) return null;
     return p.salon ? [`Dans un salon · ${p.salon}`, "jeu", true] : ["En ligne", "on", true];
   },
-  actions(u, p, ctx) {
-    const cls = Amis.statut(p)[1];
-    if (cls === "jeu") return bouton("Rejoindre", () => { ctx.fermer(); rejoindreSalonAmi(p.salon); }, { variante: "discret", largeur: 100 });
-    if (M.lobby && cls === "on" && !autreJeu(p)) return bouton("Inviter", () => Invitations.inviter(u), { largeur: 90 });
-    return null;
-  },
   ouvrir(u) { ficheJoueur(u); },
-  sections(ctx) {  // 9.14 : invitations à rejoindre une partie
-    setTimeout(flammesAmis, 0);
-    if (Date.now() - lectureSeries > 7000) { lectureSeries = Date.now(); Classements.lire("mdj").then(l => { seriesAmis = Object.fromEntries(l.map(e => [e.uid, e.actuelle])); flammesAmis(); }).catch(() => {}); }
-    const inv = invitationsRecues(); if (!inv.length) return [];
-    return [h("div.ti-sect", {}, `Invitations (${inv.length})`), ...inv.map(([c, x], i) => h("div.ti-ami", {}, avatar(x.pseudo || "?", 34, i + 4),
-      h("div", { style: { minWidth: 0 } }, h("div.n", {}, capitaliser(x.pseudo || "?")), h("div.st", {}, h("span.pt.jeu"), `t'invite · salon ${c}`)),
-      h("div.act", {}, bouton("Rejoindre", () => { ctx.fermer(); rejoindreInvitation(c); }, { largeur: 92 }),
-        bouton("Ignorer", () => { Invitations.ignorer(c); ctx.rafraichir(); }, { variante: "discret", largeur: 86 }))))];
-  },
-  notifications: () => invitationsRecues().length,
-  bandeau: () => Invitations.bandeau(),
-  profil: () => ({ salon: M.lobby || "" }),  // salon affiché aux amis (Rejoindre)
+  nom(u, p, ctx) { seriesAJour(ctx); return seriesAmis[u] ? flamme(seriesAmis[u]) : null; },
 };
 /* ------------------------------------------------------------------ classements et fiche joueur (9.4)
    classements/mdj/<uid> = { pseudo, meilleure, actuelle, maj } ; classements/marathon/<uid> = { pseudo, record, maj }.
@@ -2027,53 +1752,16 @@ const Notifs = {
   ouvrir(lien) {
     const q = new URLSearchParams(String(lien || "").replace(/^.*\?/, "")), salon = q.get("salon"), page = q.get("ouvrir");
     if (enJeu || !(salon || page)) return;
-    if (salon && /^[0-9A-Z]{3,10}$/.test(salon)) { if (Compte.email()) rejoindreInvitation(salon); }
+    if (salon && /^[0-9A-Z]{3,10}$/.test(salon)) { if (Compte.email()) M.entrerParCode(salon, true); }
     else if (page === "amis") panneauProfil("amis");
     else if (page === "mdj" && lireConfig().last_mdj !== aujourdhui()) solo("mdj");
   },
 };
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.smout === "ouvrir") Notifs.ouvrir(e.data.lien); });
 
-// 9.14 : notifications du profil = demandes d'amis + invitations à rejoindre une partie (sauf le salon où l'on est déjà)
-const invitationsRecues = () => Compte.email() ? Object.entries(Amis.invitations || {}).filter(([c]) => c !== M.lobby) : [];
 const notificationsAmis = () => Amis.nbNotifications();
 const majPastilleAmis = () => Amis.signaler();  // 11.8 : pastille, bandeau et panneau du socle
-async function demanderMotDePasse(code) {
-  return new Promise(fin => {
-    const ch = h("input.champ", { type: "password", style: { width: "100%" } }), err = h("div.gras", { style: { color: "var(--danger)", minHeight: "20px", marginTop: "6px", fontSize: "14px" } });
-    let fait = false; const finir = v => { if (fait) return; fait = true; o.remove(); fin(v); };
-    const o = superposition(h("div.col", {}, h("div.titre", { style: { fontSize: "25px" } }, "Salon protégé"), h("div.t2", { style: { margin: "4px 0 14px" } }, `Entre le mot de passe du salon ${code}.`), ch, err,
-      h("div.ligne", { style: { justifyContent: "flex-end", gap: "10px", marginTop: "12px" } }, (b => { b.classList.add("dlg-non"); return b; })(bouton("Annuler", () => finir(null), { variante: "discret", largeur: 130 })),
-        (b => { b.classList.add("dlg-oui"); return b; })(bouton("Rejoindre", () => finir(ch.value.trim()), { largeur: 150 })))), 440);
-    ch.addEventListener("keydown", e => e.key === "Enter" && finir(ch.value.trim()));
-    nettoyageEcran.push(() => finir(null)); o.montrer(); ch.focus();
-  });
-}
-// rejoindre depuis une invitation : sans taper le code ; mot de passe demandé si le salon en a un ; partie en cours → spectateur directement
-async function rejoindreInvitation(code) {
-  if (!(await FB.jeton())) return informer(PAS_DE_RESEAU, "Pas de connexion");
-  await FB.synchro();
-  const idx = await FB.get(`index/${code}`);
-  if (!idx || FB.maintenant() * 1000 - (idx.maj || 0) > 30000) { FB.ok("DELETE", `invitations/${FB.uid}/${code}`); return informer("Ce salon n'existe plus.", "Salon fermé"); }
-  if (idx.version !== VERSION_JEU) return informer(`Ce salon utilise une autre version du jeu (${idx.version || "?"}). Mets SMOUT à jour.`, "Autre version");
-  if (M.lobby) await M.quitter();
-  let mdp = "";
-  for (;;) {
-    if (idx.prive) { mdp = await demanderMotDePasse(code); if (mdp === null) return; }
-    const preuve = await preuveSalon(code, mdp);
-    const ok = idx.status === "playing" ? await entrerSpectateur(code, mdp, preuve, true) : await rejoindre(code, mdp, true);
-    if (ok) { FB.ok("DELETE", `invitations/${FB.uid}/${code}`); return; }
-    if (!idx.prive) return informer("Impossible de rejoindre ce salon.", "Salon");
-    await informer("Mot de passe incorrect.", "Salon protégé");
-  }
-}
-// écran Amis : mon code, ajouter par code, demandes reçues, liste avec statut
-async function rejoindreSalonAmi(code) {  // salon d'un ami : comme avec le code (demande à l'hôte si la partie a commencé)
-  if (!code) return; const idx = await FB.get(`index/${code}`) || {};
-  let mdp = ""; if (idx.prive) { mdp = await demanderMotDePasse(code); if (mdp === null) return; }
-  if (!(await rejoindre(code, mdp))) informer(idx.prive ? "Mot de passe incorrect." : "Impossible de rejoindre ce salon.", "Salon");
-}
-// panneau « Inviter des amis » (salon et partie) : amis en ligne d'abord
+// panneau « Inviter des amis » pendant la partie (celui du salon est celui du socle) : amis en ligne d'abord
 function panneauInviter() {
   const liste = h("div.liste-inv"), t = h("div.tiroir.tiroir-inviter.cache", {}, h("div.tete-tiroir", {}, h("span", {}, "Inviter des amis"), icone("fermer", () => t.classList.add("cache"), false, "Fermer")), liste,
     );  // 9.14 : plus de « Ils rejoignent sans taper le code… »
@@ -2084,259 +1772,113 @@ function panneauInviter() {
     liste.replaceChildren(...(ids.length ? ids.map((u, i) => { const p = Amis.profils[u] || {}, [st, cls, on] = Amis.statut(p);
       const zone = h("div.act");
       const maj = () => zone.replaceChildren(invites.has(u) ? h("span.t2.invite-ok", { style: { fontSize: "14px", color: "var(--succes)" } }, "Invité ✓")
-        : (b => { b.classList.add("btn-inviter"); return b; })(bouton("Inviter", async () => { if (await Invitations.inviter(u)) { invites.add(u); maj(); } }, { variante: on ? undefined : "discret", largeur: 92 })));
+        : (b => { b.classList.add("btn-inviter"); return b; })(bouton("Inviter", async () => { if (await M.inviter(u)) { invites.add(u); maj(); } }, { variante: on ? undefined : "discret", largeur: 92 })));
       maj(); return h("div.ami", {}, avatar(p.pseudo || "?", 32, i), h("div", {}, h("div.n", {}, capitaliser(p.pseudo || "?")), h("div.st", {}, h("span.pt." + cls), st)), zone); })
       : [h("div.t2", { style: { fontSize: "14px" } }, Compte.email() ? "Pas encore d'amis : ajoute-les depuis l'écran Amis." : "Crée un compte pour avoir des amis.")]));
   };
   document.body.append(t); nettoyageEcran.push(() => t.remove()); return t;
 }
 
-/* ---------- rejoindre un salon : code ou liste des salons publics */
-async function rejoindreSalon() {
-  M.gen++;
-  const code = h("input.champ.mono", { placeholder: "CODE", inputmode: "numeric", style: { flex: 1, minWidth: "0", height: "52px", fontSize: "22px" }, maxlength: 4 });
-  code.addEventListener("input", () => { code.value = code.value.replace(/\D/g, "").slice(0, 4); });
-  code.addEventListener("keydown", e => e.key === "Enter" && code.value && tenterRejoindre(code.value));
-  const liste = h("div", { style: { width: "100%" } });
-  // mot de passe
-  const mdp = h("input.champ", { type: "password", style: { width: "400px", maxWidth: "80vw" } });
-  const erreurMdp = h("div.gras", { style: { color: "var(--danger)", minHeight: "22px", marginTop: "8px", fontSize: "14px" } });
-  let codeCible = "";
-  const contenuMdp = (h("div.col", {}, h("div.titre", { style: { fontSize: "28px" } }, "Salon protégé"), h("div.t2", { style: { margin: "4px 0 14px" } }, "Entre le mot de passe donné par l'hôte."), mdp, erreurMdp,
-    h("div.ligne", { style: { justifyContent: "flex-end", gap: "10px", marginTop: "12px" } }, bouton("Annuler", () => vueMdp.cacher(), { variante: "discret", largeur: 130 }), bouton("Rejoindre", verifierMdp, { largeur: 150 }))));
-  let vueMdp = null;
-  mdp.addEventListener("keydown", e => e.key === "Enter" && verifierMdp());
-  async function verifierMdp() { if (!(await rejoindre(codeCible, mdp.value.trim(), true))) erreurMdp.textContent = "Mot de passe incorrect"; }
-  ecran(h("div.entete", {}, boutonRetour(multiAccueil, "Multijoueur")),
-    h("div.centre", {}, h("div", { style: { width: "min(748px, 94vw)" } },
-      h("div.titre", { style: { fontSize: "min(46px, 10vw)", margin: "6px 0 20px" } }, "Rejoindre un salon"),
-      h("div.ligne.rejoindre", { style: { marginTop: "0" } }, h("span.gras", {}, "Code du salon"), code,
-        bouton("Rejoindre", () => code.value && tenterRejoindre(code.value), { variante: "tuile-b", largeur: 130, hauteur: 52 })),
-      h("div.ligne", { style: { margin: "30px 0 10px" } }, h("div.caps", {}, "Salons publics"), h("div", { style: { marginLeft: "auto" } }, icone("rafraichir", charger, false, "Actualiser"))),
-      liste)));
-  vueMdp = superposition(contenuMdp, 460);  // après ecran()
-  async function charger() {
-    liste.innerHTML = ""; liste.append(h("div.t2", { style: { padding: "10px 0", fontSize: "15px" } }, "Chargement…"));
-    await MOTS.pret;
-    if (!(await FB.jeton())) { liste.innerHTML = ""; liste.append(h("div.t2", { style: { padding: "10px 0", fontSize: "16px" } }, "Pas de connexion au serveur : le multijoueur a besoin d'internet. Le solo, le marathon et le mot du jour restent jouables.")); return; }
-    await FB.synchro();
-    const data = await FB.get("index") || {};
-    liste.innerHTML = ""; let n = 0, autres = 0;
-    for (const [c, v] of Object.entries(data).sort()) {
-      if (!v || typeof v !== "object") continue;
-      const age = FB.maintenant() * 1000 - (v.maj || 0);
-      if (age > DELAI_ABANDON_MS + 10000) { M.supprimerSalon(c); continue; }  // salon abandonné : n'importe quel joueur le supprime
-      if (v.visible && v.status === "waiting" && v.version !== VERSION_JEU && age < 30000) autres++;
-      if (v.visible && v.status === "waiting" && v.version === VERSION_JEU && age < 30000) {
-        liste.append(h("button.carte-salon", { onclick: () => tenterRejoindre(c) }, h("div", {}, h("div.t", {}, salonDe(capitaliser(v.hote || "ANONYME"))), h("div.s", {}, `Code ${c}` + (v.prive ? "  ·  mot de passe" : ""))), h("div.d", {}, `${v.nb || 1}/4`)));
-        n++;
-      }
-    }
-    if (!n) liste.append(h("div.t2", { style: { padding: "10px 0", fontSize: "16px" } }, "Aucun salon public pour le moment. Crée le tien !"));
-    if (autres) liste.append(h("div.t2", { style: { padding: "6px 0", fontSize: "14px", color: "var(--danger)" } }, `${autres} salon${autres > 1 ? "s" : ""} d'une autre version du jeu (la tienne : ${VERSION_JEU}). Recharge la page (Ctrl+F5) ou mets SMOUT à jour.`));
-  }
-  async function tenterRejoindre(c) {
-    if (!(await FB.jeton())) return informer("Connexion au serveur impossible.", "Pas de connexion");
-    await FB.synchro();
-    const idx = await FB.get(`index/${c}`);
-    if (!idx || FB.maintenant() * 1000 - (idx.maj || 0) > 30000) return informer("Aucun salon actif avec ce code.", "Salon introuvable");
-    if (idx.version !== VERSION_JEU) return informer(`Ce salon utilise une autre version du jeu (${idx.version || "?"}). Mets SMOUT à jour.`, "Autre version");
-    codeCible = c;
-    if (idx.prive) { mdp.value = ""; erreurMdp.textContent = ""; vueMdp.montrer(); mdp.focus(); } else rejoindre(c, "");
-  }
-  FB.jeton().then(charger);
-}
-
-/* ---------- création */
-function creerSalon() {  // 10.0 : en liste, comme les Paramètres (visibilité en sélecteur, cadenas sur « Privé » ; mot de passe en interrupteur)
-  let pub = true;
-  const vis = segments(["Public", "Privé"], "Public", v => { pub = v === "Public"; });
-  vis.classList.add("rg-seg-texte"); vis.querySelectorAll("button")[1].insertAdjacentHTML("afterbegin", svg("cadenas", 16));
-  const champ = h("input.champ", { placeholder: "Mot de passe", style: { width: "100%" } });
-  const ligneMdp = h("div.rg-l.cache", {}, champ);
-  const caseMdp = interrupteur(false, v => { ligneMdp.classList.toggle("cache", !v); if (v) champ.focus(); else champ.value = ""; });
-  ecran(h("div.entete", {}, boutonRetour(multiAccueil, "Multijoueur")), h("div.rg.page-creer", {}, h("div.rg-titre", {}, "Créer un salon"),
-    h("div.rg-gt", {}, "Salon"), h("div.rg-carte", {}, ligneReglage("oeil", "Visibilité", vis), ligneReglage("cadenas", "Mot de passe", caseMdp), ligneMdp),
-    h("div", { style: { height: "22px" } }), (b => { b.style.width = "100%"; return b; })(bouton("Créer le salon", valider, { grand: true, largeur: 9999 }))));
-  async function valider() {
-    Object.assign(M.reglages, { password: caseMdp.valeur ? champ.value.trim() : "", visible: pub, game_mode: "CLASSIQUE", rounds: 3, essais: 8, min: 6, max: 7, timer: 180 });
-    if (!(await FB.jeton())) return informer("Connexion au serveur impossible.", "Pas de connexion");
-    const sc = M.reglages, uid = FB.uid;
-    for (let i = 0; i < 10; i++) {
-      const code = String(1000 + Math.floor(Math.random() * 9000));
-      const idx = await FB.get(`index/${code}`);
-      if (idx && FB.maintenant() * 1000 - (idx.maj || 0) < 30000) continue;
-      if (!(await FB.ok("DELETE", `lobbies/${code}`))) continue;  // refusé si le salon existe et est actif
-      const preuve = await preuveSalon(code, sc.password);
-      if (!(preuve ? await FB.ok("PUT", `secrets/${code}`, preuve) : await FB.ok("DELETE", `secrets/${code}`))) continue;
-      const hote = { name: pseudo(), score: 0, last_seen: SV, arrivee: SV, theme: palettePublique() }; if (preuve) hote.preuve = preuve;
-      if (await FB.ok("PUT", `lobbies/${code}`, { status: "waiting", maj: SV, settings: { game_mode: sc.game_mode, rounds: 3, essais: 8, min: 6, max: 7, timer: 180, host_id: uid, visible: sc.visible, version: VERSION_JEU }, players: { [uid]: hote } })) {
-        M.lobby = code; M.estHote = true; M.score = 0; M.vuOk = Date.now(); M.nbJoueurs = 1; M.statut = "waiting"; M.majIndex(); M.demarrerBattement(); salon(); return;
-      }
-    }
-    informer("Impossible de créer le salon. Vérifie ta connexion internet.", "Pas de connexion");
-  }
-}
-
-/* ---------- salon */
-function salon() {
-  const gen = ++M.gen; let modeActif = M.reglages.game_mode || "CLASSIQUE";
-  const barre = barreHaut(() => { M.quitter(); multiAccueil(); });
-  const titre = h("div.titre", { style: { fontSize: "34px" } }, "Salon"), statut = h("div.t2", { style: { fontSize: "15px", marginTop: "2px" } });
-  const lblCode = h("div.caps", {}, "Code du salon");
-  const boite = h("div.code-boite", {}, h("div", {}, lblCode, h("div.chiffres", { style: { fontSize: "40px", color: "var(--mal-t)" } }, M.lobby)),
-    icone("copier", () => { navigator.clipboard?.writeText(M.lobby); lblCode.textContent = "Code copié ✓"; setTimeout(() => lblCode.textContent = "Code du salon", 1500); }, true, "Copier le code"));
-  const slots = Array.from({ length: MAX_JOUEURS }, () => h("div.joueur"));
-  const nbSpect = h("div.nb-spect.t2.cache");  // 9.1 : « 👁 x spectateurs » (non listés)
-  let tInviter = null; const btnInviter = bouton("Inviter des amis", () => (tInviter = tInviter || panneauInviter()).ouvrir(), { variante: "secondaire", largeur: 190, hauteur: 44 });  // 9.2 (panneau créé au 1er clic, après ecran())
-  btnInviter.classList.add("btn-inviter-amis");
+/* ---------- salon (11.9 : écran du socle) : panneau « Réglages de la partie » de SMOUT (mode de jeu et tuiles) */
+const REGLAGES_SALON = { game_mode: "CLASSIQUE", rounds: 3, essais: 8, min: 6, max: 7, timer: 180, piege_cache: false };
+const DEFAUTS_MODE = { MYSTERE: [180, 3], RUSH: [120, 1], BLAST: [60, 3], PRECISION: [180, 3], CLASSIQUE: [180, 3], ELIMINATION: [90, 10], CHAINE: [150, 1], COOP: [180, 3], PIEGE: [180, 3] };
+function panneauSalon({ valeurs, changer }) {
+  const v0 = Object.assign({}, REGLAGES_SALON, valeurs);
+  let modeActif = v0.game_mode || "CLASSIQUE", hote = false, vu = false;
   const cartes = {};
   const gm = h("div.grille-modes", {}, MODES.map(([m, n, d]) => { const c = cartes[m] = choix(n, d, () => setMode(m)); c.classList.add("mode"); c.style.setProperty("--mc", COULEURS_MODES[m]); c.style.setProperty("--mc-t", teinteLisible(COULEURS_MODES[m])); c.style.setProperty("--mc-sur", surCouleur(COULEURS_MODES[m])); return c; }));
   // bandeau du mode choisi par l'hôte (vu par les autres joueurs)
   const bNom = h("div.n"), bRegle = h("div.r");
   const bandeau = h("div.bandeau-mode", {}, h("div.caps", {}, "Mode de jeu"), bNom, bRegle);
-  const R0 = M.reglages;  // réglages en cours (conservés après « Rejouer dans ce salon »)
   // réglages en tuiles « − valeur + » : l'hôte les modifie, les autres joueurs voient les mêmes tuiles sans boutons
-  const cRounds = tuileReglage("Manches", 1, 10, R0.rounds ?? 3, sync), sEssais = tuileReglage("Essais", 4, 10, R0.essais ?? 8, sync);
-  const sTemps = tuileReglage("Temps par manche", 15, 600, R0.timer ?? 180, sync, { fmt: mmss, valeurs: TEMPS_POSSIBLES });
-  const cLettres = tuileReglage("Lettres par mot", 6, 10, [R0.min ?? 6, R0.max ?? 7], sync, { plage: true });
+  const cRounds = tuileReglage("Manches", 1, 10, v0.rounds ?? 3, sync), sEssais = tuileReglage("Essais", 4, 10, v0.essais ?? 8, sync);
+  const sTemps = tuileReglage("Temps par manche", 15, 600, v0.timer ?? 180, sync, { fmt: mmss, valeurs: TEMPS_POSSIBLES });
+  const cLettres = tuileReglage("Lettres par mot", 6, 10, [v0.min ?? 6, v0.max ?? 7], sync, { plage: true });
   [["rounds", cRounds], ["timer", sTemps], ["essais", sEssais], ["lettres", cLettres]].forEach(([k, w]) => w.dataset.cle = k);
-  const lancer = bouton("Lancer la partie", lancerPartie, { grand: true, largeur: 9999 }); lancer.style.width = "100%"; lancer.disabled = true;
-  const regle = h("div.regle"), noteChoix = h("div.t2.note-choix"), cCache = caseACocher("Cible cachée : on choisit son mot sans savoir pour qui", !!R0.piege_cache, () => sync());
+  const regle = h("div.regle"), noteChoix = h("div.t2.note-choix"), cCache = caseACocher("Cible cachée : on choisit son mot sans savoir pour qui", !!v0.piege_cache, () => sync());
   const zoneHote = h("div", {}, h("div.caps.section", {}, "Mode de jeu"), gm, regle);
   const zoneReglages = h("div", {}, h("div.caps.section", {}, "Réglages de la partie"), h("div.grille-reglages", {}, cRounds, sTemps, sEssais, cLettres), h("div", { style: { marginTop: "10px" } }, cCache), noteChoix);
-  const noteInvite = h("div.t2", { style: { fontSize: "14px", marginTop: "14px" } }, "L'hôte choisit le mode et les réglages.");
-  const panneauPartie = h("div.panneau.salon-partie", { style: { flex: 1, minWidth: "min(300px, 100%)", padding: "22px" } }, bandeau, zoneHote, zoneReglages, noteInvite, h("div.barre-lancer", { style: { marginTop: "18px" } }, lancer));  // 10.0 : sur téléphone, « Lancer » reste en bas de l'écran
-  ecran(barre, h("div", { style: { padding: "18px 4vw 30px" } },
-    h("div.ligne.salon-tete", {}, h("div", { style: { minWidth: "0" } }, titre, statut), h("div.ligne", { style: { marginLeft: "auto", gap: "12px", flexWrap: "wrap", justifyContent: "flex-end" } }, btnInviter, boite)),
-    h("div.ligne", { style: { marginTop: "20px", gap: "20px", alignItems: "flex-start", flexWrap: "wrap" } },
-      h("div.panneau.salon-joueurs", { style: { width: "320px", maxWidth: "100%" } }, h("div.gras", { style: { fontSize: "18px", marginBottom: "4px" } }, "Joueurs"), slots, nbSpect),
-      panneauPartie)));
-  majModes();
+  const e = h("div.reglages-smout", {}, bandeau, zoneHote, zoneReglages);
   function majModes() {
     for (const [m, c] of Object.entries(cartes)) c.sel(m === modeActif);
-    const coul = COULEURS_MODES[modeActif] || COULEURS_MODES.CLASSIQUE;
-    panneauPartie.style.setProperty("--mc", coul); panneauPartie.style.setProperty("--mc-t", teinteLisible(coul));
+    const coul = COULEURS_MODES[modeActif] || COULEURS_MODES.CLASSIQUE, zone = e.closest(".salon-partie") || e;  // couleur du mode : réglages et bouton « Lancer »
+    zone.style.setProperty("--mc", coul); zone.style.setProperty("--mc-t", teinteLisible(coul));
     bNom.textContent = NOM_MODE[modeActif] || modeActif; bRegle.textContent = regle.textContent = REGLES_MODES[modeActif] || "";
     const rush = RUSHS.includes(modeActif);
-    cRounds.classList.toggle("cache", rush); panneauPartie.classList.toggle("rush", rush);
+    cRounds.classList.toggle("cache", rush); zone.classList.toggle("rush", rush);
     sTemps.libelle(rush ? "Temps de jeu" : modeActif === "PIEGE" ? "Temps pour deviner" : "Temps par manche");
     cRounds.libelle(modeActif === "ELIMINATION" ? "Manches max" : "Manches");
-    noteChoix.classList.toggle("cache", modeActif !== "PIEGE"); cCache.classList.toggle("cache", modeActif !== "PIEGE" || !M.estHote);
-    noteChoix.classList.toggle("cache", modeActif !== "PIEGE" || M.estHote);  // 9.14 : plus de « Choix du mot : sans limite de temps… »
-    noteChoix.textContent = M.estHote ? "" : cCache.valeur ? "La cible est cachée : tu ne sauras pas pour qui tu choisis." : "La cible est visible : tu sais pour qui tu choisis.";
-    if (M.estHote) lancer.textContent = M.nbJoueurs > 1 ? `Lancer · ${NOM_MODE[modeActif]}` : "En attente d'un 2e joueur…";
+    cCache.classList.toggle("cache", modeActif !== "PIEGE" || !hote);
+    noteChoix.classList.toggle("cache", modeActif !== "PIEGE" || hote);  // 9.14 : plus de « Choix du mot : sans limite de temps… »
+    noteChoix.textContent = hote ? "" : cCache.valeur ? "La cible est cachée : tu ne sauras pas pour qui tu choisis." : "La cible est visible : tu sais pour qui tu choisis.";
+    [cRounds, sEssais, cLettres, sTemps].forEach(w => w.activer(hote)); Object.values(cartes).forEach(c => c.disabled = !hote);
+    zoneHote.classList.toggle("cache", !hote); bandeau.classList.toggle("cache", hote);
   }
-  function valeurs() { return { rounds: cRounds.valeur, essais: sEssais.valeur, min: cLettres.vmin, max: cLettres.vmax, timer: sTemps.valeur, piege_cache: cCache.valeur && modeActif === "PIEGE" }; }
-  function sync() {
-    if (!M.estHote || gen !== M.gen) return;
-    FB.patch(`lobbies/${M.lobby}/settings`, Object.assign({ game_mode: modeActif, host_id: FB.uid, visible: M.reglages.visible, version: VERSION_JEU }, valeurs()));
-  }
+  function valeursPanneau() { return { game_mode: modeActif, rounds: cRounds.valeur, essais: sEssais.valeur, min: cLettres.vmin, max: cLettres.vmax, timer: sTemps.valeur, piege_cache: cCache.valeur && modeActif === "PIEGE" }; }
+  function sync() { if (hote) changer(valeursPanneau()); }
   function setMode(m) {
-    if (!M.estHote || modeActif === m) return;
-    modeActif = m; M.reglages.game_mode = m;
-    sEssais.set(8); cLettres.set(6, 7);
-    const [t, r] = { MYSTERE: [180, 3], RUSH: [120, 1], BLAST: [60, 3], PRECISION: [180, 3], CLASSIQUE: [180, 3], ELIMINATION: [90, 10], CHAINE: [150, 1], COOP: [180, 3], PIEGE: [180, 3] }[m];
-    sTemps.set(t); cRounds.set(r); majModes(); sync();
+    if (!hote || modeActif === m) return;
+    modeActif = m; sEssais.set(8); cLettres.set(6, 7);
+    const [t, r] = DEFAUTS_MODE[m]; sTemps.set(t); cRounds.set(r); majModes(); sync();
   }
   [cLettres, cRounds, sEssais, sTemps].forEach(w => { const s0 = w.set; w.set = (...a) => { s0(...a); majModes(); }; });  // le bandeau suit les réglages
-  // action (9.1) : [texte, fonction] → « Passer spectateur » sur sa propre ligne, « Prendre la place » sur une place libre (spectateur)
-  function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, couleur, libres) {  // donner : « Donner l'hôte » (affiché pour l'hôte sur la ligne des autres joueurs)
-    // 9.16 : couleur du thème du joueur (sa couleur principale publiée en entrant), autour de son nom et sur son avatar
-    const cj = nom && /^#[0-9a-fA-F]{6}$/.test(couleur || "") ? couleur : couleurAvatar(i);
-    slot.className = "joueur" + (nom ? " plein" : ""); slot.innerHTML = ""; slot.style.setProperty("--jc", cj); slot.style.boxShadow = nom ? `inset 0 0 0 2px ${cj}` : "";
-    const avatar = (n, t, k) => { const e = window.avatar(n, t, k); e.style.background = cj; e.style.color = contraste(cj); return e; };
-    const lienAction = action ? h("button.lien.action-place", { style: { color: "var(--mal-t)", fontWeight: 600, fontSize: "14px", marginLeft: "auto" }, onclick: action[1] }, action[0]) : null;
-    if (!nom) { slot.className = "joueur libre"; slot.append(h("span.n", { style: { color: "var(--texte-absent-t)" } }, libres > 1 ? `+ ${libres} places libres` : "+ 1 place libre"), lienAction || ""); return; }  // 10.0 : une seule ligne pour les places libres
-    if (lienAction && !hote && !donner && !deco) { slot.append(avatar(nom, 36, i), h("span.n", {}, capitaliser(nom) + (moi ? " (vous)" : "")), lienAction); return; }
-    slot.append(...[avatar(nom, 36, i), h("span.n", {}, capitaliser(nom) + (moi ? " (vous)" : "")),
-      donner ? h("button.lien.r.donner-hote", { style: { color: "var(--mal-t)", fontWeight: 600, fontSize: "14px" }, onclick: donner }, "Donner l'hôte") :
-      deco ? h("span.r", { style: { color: "var(--danger)", fontWeight: 400 } }, "Déconnecté") : hote ? h("span.r.ligne", { style: { color: "var(--mal-t)", gap: "6px" }, html: `<svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round">${SVG.couronne}</svg>Hôte` }) : null].filter(Boolean));
-  }
-  // l'hôte passe son rôle à un autre joueur du salon (après confirmation)
-  async function donnerHote(pid, nom) {
-    if (!M.estHote || !(await confirmer("Donner l'hôte ?", `${capitaliser(nom)} devient l'hôte : c'est lui qui choisira le mode et lancera la partie.`, "Donner l'hôte"))) return;
-    if (await FB.ok("PATCH", `lobbies/${M.lobby}/settings`, { host_id: pid })) { M.estHote = false; FB.patch(`index/${M.lobby}`, { owner: pid }); }
-  }
-  async function boucle() {
-    while (gen === M.gen && M.lobby) {
-      const d = await M.lireSalon();
-      if (gen !== M.gen) return;
-      if (d) {
-        const s = d.settings || {}, p = d.players || {};
-        const serverNow = Math.max(0, ...Object.values(p).map(x => x.last_seen || 0));
-        if (!Object.keys(p).length) { M.quitter(); multiAccueil(); return; }
-        // un joueur inactif reste dans le salon (affiché « Déconnecté ») : pas d'exclusion pour inactivité
-        let actifsL = Object.keys(p).filter(pid => !serverNow || serverNow - (p[pid].last_seen || 0) <= 25000); if (!actifsL.length) actifsL = Object.keys(p);
-        let hid = s.host_id;
-        if (!actifsL.includes(hid)) { hid = successeur(p, null, actifsL); if (hid === FB.uid) FB.patch(`lobbies/${M.lobby}/settings`, { host_id: hid }); }  // hôte parti ou inactif : relais
-        M.estHote = s.host_id === FB.uid; M.nbJoueurs = Object.keys(p).length; M.statut = d.status || "waiting";
-        const hn = (p[hid] || {}).name;
-        titre.textContent = hn ? salonDe(capitaliser(hn)) : "Salon";
-        btnInviter.classList.toggle("cache", M.spectateur);
-        barre.droite.textContent = M.spectateur ? "Tu es spectateur" : M.estHote ? "Vous êtes l'hôte" : "L'hôte règle la partie";
-        if (!M.estHote) {  // l'hôte garde ses propres réglages (la base peut avoir un temps de retard)
-          modeActif = s.game_mode || "CLASSIQUE"; M.reglages.game_mode = modeActif;
-          cRounds.set(s.rounds ?? 3); sEssais.set(s.essais ?? 8); cLettres.set(s.min ?? 6, s.max ?? 7); sTemps.set(s.timer ?? 180); cCache.valeur = !!s.piege_cache; cCache.classList.toggle("on", cCache.valeur);
-        }
-        majModes();
-        if (d.status === "playing") { adopterReglages(s); M.reglages.round_num = s.current_round || 1; partie(); return; }
-        const pids = Object.keys(p), n = pids.length;
-        const sp = Object.entries(d.spectateurs || {}).filter(([, v]) => !serverNow || serverNow - ((v || {}).last_seen || 0) <= 25000).length;
-        nbSpect.textContent = `👁  ${sp} spectateur${sp > 1 ? "s" : ""}`; nbSpect.classList.toggle("cache", !sp);
-        let libreVu = false; const nLibres = slots.length - pids.length;
-        slots.forEach((sl, i) => { const pid = pids[i]; if (pid) dessinerJoueur(sl, i, p[pid].name, pid === hid, serverNow > 0 && (serverNow - (p[pid].last_seen || 0)) / 1000 > 12, pid === FB.uid,
-          M.estHote && pid !== FB.uid && pid !== hid ? () => donnerHote(pid, p[pid].name) : null, pid === FB.uid && !M.estHote ? ["Passer spectateur", passerSpectateur] : null,
-          (p[pid].theme || {}).c || (pid === FB.uid ? P.accent : null));
-          else if (libreVu) { sl.className = "joueur cache"; sl.innerHTML = ""; }
-          else { dessinerJoueur(sl, i, null, false, false, false, null, M.spectateur ? ["Prendre la place", prendrePlace] : null, null, nLibres); libreVu = true; } });
-        statut.textContent = `En attente des joueurs · ${n} sur ${MAX_JOUEURS}` + (M.reglages.visible ? "" : "  ·  salon privé");
-        [cRounds, sEssais, cLettres, sTemps].forEach(w => w.activer(M.estHote)); Object.values(cartes).forEach(c => c.disabled = !M.estHote);
-        zoneHote.classList.toggle("cache", !M.estHote); noteInvite.classList.toggle("cache", M.estHote); bandeau.classList.toggle("cache", M.estHote);
-        if (M.estHote) { lancer.className = n < 2 ? "btn grand discret" : "btn grand lancer"; lancer.disabled = n < 2; majModes(); }
-        else { lancer.className = "btn grand discret"; lancer.textContent = M.spectateur ? "Tu regarderas la partie en spectateur" : "En attente du lancement par l'hôte…"; lancer.disabled = true; }
-      }
-      await M.attendre(800);
+  // relecture du salon : les autres joueurs suivent les réglages de l'hôte ; l'hôte garde les siens (la base peut avoir un temps de retard),
+  // sauf à la première lecture (réglages du salon, ex. après « Rejouer dans ce salon »)
+  e.maj = (v, estHote) => {
+    if (!estHote || !vu) {
+      modeActif = v.game_mode || "CLASSIQUE";
+      cRounds.set(v.rounds ?? 3); sEssais.set(v.essais ?? 8); cLettres.set(v.min ?? 6, v.max ?? 7); sTemps.set(v.timer ?? 180); cCache.valeur = !!v.piege_cache; cCache.classList.toggle("on", cCache.valeur);
     }
-  }
-  // 9.1 : un joueur (pas l'hôte) laisse sa place et regarde ; un spectateur prend une place libre
-  async function passerSpectateur() {
-    if (M.estHote || M.spectateur) return;
-    const preuve = await preuveSalon(M.lobby, M.reglages.password || ""), fiche = { name: pseudo(), last_seen: SV, arrivee: SV }; if (preuve) fiche.preuve = preuve;
-    if (!(await FB.ok("PUT", `lobbies/${M.lobby}/spectateurs/${FB.uid}`, fiche))) return informer("Impossible de passer spectateur pour le moment.", "Spectateur");
-    M.dernierRetour = Date.now();  // pas de réinscription automatique comme joueur pendant le changement
-    await FB.ok("DELETE", `lobbies/${M.lobby}/players/${FB.uid}`); M.spectateur = true; M.oublier();
-  }
-  async function prendrePlace() {
-    if (!M.spectateur) return;
-    const d = await FB.get(`lobbies/${M.lobby}`) || {};
-    if (d.status !== "waiting" || Object.keys(d.players || {}).length >= MAX_JOUEURS) return informer("Plus de place libre pour le moment.", "Salon complet");
-    const preuve = await preuveSalon(M.lobby, M.reglages.password || ""), j = { name: pseudo(), score: 0, last_seen: SV, arrivee: SV }; if (preuve) j.preuve = preuve;
-    M.spectateur = false;
-    if (!(await FB.ok("PUT", `lobbies/${M.lobby}/players/${FB.uid}`, j))) { M.spectateur = true; return informer("Impossible de prendre la place.", "Salon"); }
-    await FB.ok("DELETE", `lobbies/${M.lobby}/spectateurs/${FB.uid}`); M.score = 0;
-  }
-  async function lancerPartie() {
-    const v = valeurs(), sc = M.reglages;
-    let joueurs = [FB.uid];
-    if (modeActif === "PIEGE") { const dd = await M.lireSalon(); if (gen !== M.gen) return; if (dd && Object.keys(dd.players || {}).length) { const pl = dd.players, mx = Math.max(0, ...Object.values(pl).map(v => v.last_seen || 0)); joueurs = Object.keys(pl).filter(pid => mx - (pl[pid].last_seen || 0) <= 25000); if (!joueurs.length) joueurs = [FB.uid]; } }
-    const ns = { game_mode: modeActif, rush_seed: 1000 + Math.floor(Math.random() * 999000), version: VERSION_JEU, rounds: v.rounds, current_round: 1, essais: v.essais, min: v.min, max: v.max,
-      timer: v.timer, host_id: FB.uid, visible: sc.visible !== false, piege_cache: !!v.piege_cache, start_time: FB.maintenant() };
-    if (modeActif === "PIEGE") {  // ordre circulaire tiré au hasard, puis paires « qui choisit pour qui » de la 1re manche
-      const ordre = [...joueurs]; for (let i = ordre.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ordre[i], ordre[j]] = [ordre[j], ordre[i]]; }
-      Object.assign(ns, piegeReglages(ordre, joueurs, 1, ns.rush_seed, ns.start_time));
-    }
-    adopterReglages(ns); M.statut = "playing"; M.majIndex();
-    FB.patch(`lobbies/${M.lobby}`, { status: "playing", settings: ns, match_data: null, fini_states: null, round_wins: null, rush_recap: null, recap_manches: null, piege_pret: null, piege_essais: null, piege_verdicts: null, piege_recap: null });
-  }
-  boucle();
+    vu = true; hote = estHote; majModes();
+  };
+  majModes(); return e;
 }
+// lancement (hôte) : ce qui s'ajoute aux réglages ; les valeurs d'une partie précédente (éliminés, paires du Mot piégé…) sont effacées
+function lancerSalon(v, joueurs) {
+  const ns = {}; for (const k of Object.keys(v)) if (!(k in REGLAGES_SALON)) ns[k] = null;
+  Object.assign(ns, { rush_seed: 1000 + Math.floor(Math.random() * 999000), current_round: 1, start_time: FB.maintenant(), piege_cache: !!v.piege_cache && v.game_mode === "PIEGE" });
+  if (v.game_mode === "PIEGE") {  // ordre circulaire tiré au hasard, puis paires « qui choisit pour qui » de la 1re manche
+    const ordre = [...joueurs]; for (let i = ordre.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ordre[i], ordre[j]] = [ordre[j], ordre[i]]; }
+    Object.assign(ns, piegeReglages(ordre, joueurs, 1, ns.rush_seed, ns.start_time));
+  }
+  const raz = {}; for (const u of joueurs) raz[`players/${u}/rush_index`] = null;  // Rush / Chaîne : chacun repart du premier mot
+  if (M.lobby) FB.patch(`lobbies/${M.lobby}`, raz);
+  return ns;
+}
+// salon : couleur du thème de chaque joueur autour de son nom et sur son avatar (9.16) ; publie le mien s'il manque
+function couleursSalon() {
+  const e = h("span.couleurs-joueurs", { style: { display: "none" } });
+  let publie = "";
+  e.maj = ctx => {
+    if (e.parentNode && [...e.parentNode.children].every(x => x.style.display === "none")) e.parentNode.style.display = "none";
+    const p = ctx.joueurs || {}, moi = p[FB.uid];
+    if (moi && !ctx.spectateur && !moi.theme && publie !== ctx.code) { publie = ctx.code; FB.patch(`lobbies/${ctx.code}/players/${FB.uid}`, { theme: palettePublique() }); }
+    const pids = Object.keys(p).sort((a, b) => ((p[a].arrivee || 9e15) - (p[b].arrivee || 9e15)) || (a < b ? -1 : 1));
+    const slots = [...document.querySelectorAll(".salon-joueurs .joueur")];
+    pids.forEach((pid, i) => {
+      const sl = slots[i], c = (p[pid].theme || {}).c || (pid === FB.uid ? P.accent : null);
+      if (!sl || !sl.classList.contains("plein") || !/^#[0-9a-fA-F]{6}$/.test(c || "")) return;
+      sl.style.setProperty("--jc", c); sl.style.boxShadow = `inset 0 0 0 2px ${c}`;
+      const av = sl.firstElementChild; if (av && !av.classList.contains("n")) { av.style.background = c; av.style.color = contraste(c); }
+    });
+  };
+  return e;
+}
+const MULTI = {
+  reglages: REGLAGES_SALON,
+  panneau: panneauSalon,
+  lancer: lancerSalon,
+  salon: { actions: () => [couleursSalon()] },
+  partie: () => { adopterReglages(M.reglages); M.reglages.round_num = Number(M.reglages.current_round || 1); partie(); },
+  reprise: () => M.G && M.G.rush && M.lobby ? { rush: M.G.rush, graine: M.reglages.rush_seed } : undefined,  // Rush / Chaîne : mot en cours
+  apresInvitation: (ami, code) => Notifs.envoyer("invitation", ami, code),  // vraie notification sur le téléphone de l'ami
+};
 
 /* ---------- partie */
 async function partie() {
   const gen = ++M.gen;
   await MOTS.pret;
-  const dm = await M.lireSalon();
+  const dm = await lirePartie();
   if (gen !== M.gen) return;
   if (dm && dm.settings) adopterReglages(dm.settings);
   const conf = M.reglages, mode = conf.game_mode || "CLASSIQUE", piege = mode === "PIEGE";
@@ -2355,7 +1897,7 @@ async function partie() {
   // 9.20 : en reprenant une partie quittée, on retrouve où on en était (mot en cours, essais, manche finie) : plus de mot remis à zéro ni de point regagné
   const dejaMoi = (((dm || {}).players || {})[FB.uid]) || {}, dejaFini = !!(((dm || {}).fini_states || {})[FB.uid]);
   if (RUSHS.includes(mode)) {
-    const pc = lireConfig().partie_en_cours || {}, memo = pc.code === M.lobby && pc.graine === conf.rush_seed ? Number(pc.rush) || 0 : 0;  // la page a pu se fermer (fiche du joueur effacée)
+    const px = M.repriseExtra || {}, memo = px.graine === conf.rush_seed ? Number(px.rush) || 0 : 0;  // 11.9 : mémorisé par le socle (multi.reprise)  // la page a pu se fermer (fiche du joueur effacée)
     const ri0 = reprise ? Math.max(memo, Number.isInteger(dejaMoi.rush_index) ? dejaMoi.rush_index : 0) : 0, ri = ri0 > 0 && ri0 < motsRush.length ? ri0 : 0;
     if (ri) { G.rush = ri; G.mot = M.dernierMot = motsRush[ri]; G.tape = [G.mot[0]]; }
     else FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { rush_index: 0 });
@@ -2495,7 +2037,7 @@ async function partie() {
   }
   const tDem = setInterval(majDemandes, 2000); nettoyageEcran.push(() => clearInterval(tDem)); majDemandes();
   if (spect) sS.classList.add("cache");
-  enJeu = true; Amis.signaler();  // pas de bandeau d'invitation en pleine partie
+  enJeu = true; nettoyageEcran.push(() => { enJeu = false; }); Amis.signaler();  // pas de bandeau d'invitation en pleine partie
   info.textContent = "";  // 9.0 : plus de « mode · n lettres » (doublon avec le salon et la grille)
   document.onkeydown = e => {
     if (spect || G.fini || e.ctrlKey || e.metaKey || e.altKey) return;  // le spectateur ne joue pas
@@ -2569,7 +2111,7 @@ async function partie() {
       majStatuts(G.statut, G.tape, res); for (const ch of ALPHABET) kb.setCouleur(ch, G.statut[ch]);
       res.forEach((e, i) => gMoi.cases[G.ligne][i + 1].maj(G.tape[i], e, false));
       gMoi.cases[G.ligne].forEach(t => t.classList.remove("curseur"));
-      FB.put(`lobbies/${M.lobby}/match_data/${FB.uid}/${G.ligne}`, { c: enCodes(["absent", ...res]), l: ["?", ...G.tape] });
+      FB.put(`lobbies/${M.lobby}/partie/match_data/${FB.uid}/${G.ligne}`, { c: enCodes(["absent", ...res]), l: ["?", ...G.tape] });
       if (res.every(e => e === "bien")) { gMoi.cases[G.ligne][0].maj(G.mot[0], "bien"); finirRound(true); }
       else if (G.ligne >= essais - 1) finirRound(false);
       else { G.ligne++; G.tape = []; maj(); }
@@ -2583,7 +2125,7 @@ async function partie() {
     gMoi.cases[G.ligne].forEach((c, i) => c.maj(G.tape[i], res[i], false));
     const payload = { c: enCodes(res), l: G.tape };
     if (RUSHS.includes(mode)) payload.w_idx = G.rush;
-    if (!(RUSHS.includes(mode) && t === G.mot)) FB.put(`lobbies/${M.lobby}/match_data/${FB.uid}/${G.ligne}`, payload);
+    if (!(RUSHS.includes(mode) && t === G.mot)) FB.put(`lobbies/${M.lobby}/partie/match_data/${FB.uid}/${G.ligne}`, payload);
     if (t === G.mot) {
       if (RUSHS.includes(mode)) { M.score++; FB.patch(pj, { score: M.score, rush_index: G.rush + 1 }); sS.set(nombre(M.score)); motSuivantRush(); messageTemp("+1 point · mot suivant !", "var(--succes)"); }
       else finirRound(true);
@@ -2613,7 +2155,7 @@ async function partie() {
     if (mode !== "COOP" && lignes.length) { G.ligne = Math.min(lignes[lignes.length - 1][0] + 1, essais - 1); G.tape = mode === "MYSTERE" ? [] : [G.mot[0]]; }
     if (dejaFini || (!RUSHS.includes(mode) && mode !== "COOP" && (trouve || lignes.length >= essais))) {
       G.fini = true; G.agrandi = false; (gMoi.cases[Math.min(G.ligne, gMoi.cases.length - 1)] || []).forEach(t => t.classList.remove("curseur"));
-      if (!dejaFini) FB.put(`lobbies/${M.lobby}/fini_states/${FB.uid}`, true);
+      if (!dejaFini) FB.put(`lobbies/${M.lobby}/partie/fini_states/${FB.uid}`, true);
       msg.textContent = trouve ? "Bien joué !" : "Manche terminée"; msg.style.color = trouve ? "var(--succes)" : "var(--texte2)";
       lienDef.classList.remove("cache");
     }
@@ -2622,7 +2164,7 @@ async function partie() {
   function validerCoop() {
     const k = G.coopN++, res = evaluer(G.tape, G.mot);
     const v = { c: enCodes(res), l: [...G.tape], t: SV };
-    FB.put(`lobbies/${M.lobby}/match_data/${FB.uid}/${k}`, v);
+    FB.put(`lobbies/${M.lobby}/partie/match_data/${FB.uid}/${k}`, v);
     G.coopAttente.push([FB.uid, k, Object.assign({}, v, { t: null })]);  // affiché tout de suite, en attendant le serveur
     G.tape = [G.mot[0]]; rendreCoop();
   }
@@ -2657,7 +2199,7 @@ async function partie() {
   function piegeDemarrer(d) {
     d = d || {}; piegeNoms(d);
     if (G.phase === "spectateur") {
-      piegeVider(); G.fini = true; kb.remove(); FB.put(`lobbies/${M.lobby}/fini_states/${FB.uid}`, true);
+      piegeVider(); G.fini = true; kb.remove(); FB.put(`lobbies/${M.lobby}/partie/fini_states/${FB.uid}`, true);
       msg.textContent = "Tu regardes cette manche"; msg.style.color = "var(--texte2)"; return;
     }
     const pret = d.piege_pret || {};
@@ -2734,7 +2276,7 @@ async function partie() {
     const moiChoix = cible === G.piegeCible && de === FB.uid;
     if (moiChoix) { G.choixEnvoi = true; piegeRendreChoix(); }
     const ok = await FB.ok("PUT", `pieges/${M.lobby}/${G.piegeId}/${cible}`, { mot, de, auto });
-    if (ok) await FB.ok("PUT", `lobbies/${M.lobby}/piege_pret/${cible}`, { n: mot.length, p: mot[0] });
+    if (ok) await FB.ok("PUT", `lobbies/${M.lobby}/partie/piege_pret/${cible}`, { n: mot.length, p: mot[0] });
     if (gen !== M.gen) return;
     if (ok) G.mots[cible] = { mot, de, auto };
     else if (!moiChoix) G.secours.delete(cible);  // mot de secours refusé (horloge) : on réessaiera
@@ -2765,7 +2307,7 @@ async function partie() {
     const t = G.tape.join("");
     if (!MOTS.multiBanque.has(t)) return messageTemp("Mot inconnu", "var(--danger)");
     const k = G.ligne; G.essaisTxt[k] = t; G.attenteVerdict = k;
-    FB.put(`lobbies/${M.lobby}/piege_essais/${FB.uid}/e${k}`, t);
+    FB.put(`lobbies/${M.lobby}/partie/piege_essais/${FB.uid}/e${k}`, t);
     gMoi.cases[k].forEach(c => c.classList.remove("curseur"));
     msg.textContent = "Vérification…"; msg.style.color = "var(--texte2)";
   }
@@ -2779,7 +2321,7 @@ async function partie() {
     majStatuts(G.statut, t, res); for (const ch of ALPHABET) kb.setCouleur(ch, G.statut[ch]);
     res.forEach((e, i) => gMoi.cases[k][i].maj(t[i], e, false));
     gMoi.cases[k].forEach(c => c.classList.remove("curseur"));
-    FB.put(`lobbies/${M.lobby}/match_data/${FB.uid}/${k}`, { c: [...v], l: t });
+    FB.put(`lobbies/${M.lobby}/partie/match_data/${FB.uid}/${k}`, { c: [...v], l: t });
     if (msg.textContent === "Vérification…") msg.textContent = "";
     if (res.every(e => e === "bien")) { G.motReel = G.mot = M.dernierMot = t.join(""); finirRound(true); }
     else if (k >= (conf.essais || 6) - 1) finirRound(false);
@@ -2836,7 +2378,7 @@ async function partie() {
       const sec = piegeMot(t); if (!sec) continue;
       const mot = sec.mot;
       if (!(t in pret) && Date.now() / 1000 - (G.pretEnvoye[t] || 0) > 3) {  // annonce perdue : on la renvoie
-        G.pretEnvoye[t] = Date.now() / 1000; FB.put(`lobbies/${M.lobby}/piege_pret/${t}`, { n: mot.length, p: mot[0] });
+        G.pretEnvoye[t] = Date.now() / 1000; FB.put(`lobbies/${M.lobby}/partie/piege_pret/${t}`, { n: mot.length, p: mot[0] });
       }
       const et = tousEssais[t] && typeof tousEssais[t] === "object" ? tousEssais[t] : {};
       const vt = tousVerdicts[t] && typeof tousVerdicts[t] === "object" ? Object.assign({}, tousVerdicts[t]) : {};
@@ -2844,13 +2386,13 @@ async function partie() {
         const g = et[k];
         if (k in vt || G.envoyes.has(`${t}|${k}`) || typeof g !== "string" || g.length !== mot.length) continue;
         const v = enCodes(evaluer([...g], mot)).join("");
-        FB.put(`lobbies/${M.lobby}/piege_verdicts/${t}/${k}`, v); G.envoyes.add(`${t}|${k}`); vt[k] = v;
+        FB.put(`lobbies/${M.lobby}/partie/piege_verdicts/${t}/${k}`, v); G.envoyes.add(`${t}|${k}`); vt[k] = v;
       }
       const cle = Object.keys(vt).sort((a, b) => num(a) - num(b)).find(k => vt[k].length && [...vt[k]].every(x => x === "B"));
       const gagne = cle === undefined ? 0 : num(cle) + 1;
       if (gagne || Object.keys(vt).length >= essaisMax || fs[t] || G.reste <= 0) {
         G.recaps.add(t);
-        FB.put(`lobbies/${M.lobby}/piege_recap/r${G.round}/${t}`, { de: c, mot, essais: gagne, auto: !!sec.auto });
+        FB.put(`lobbies/${M.lobby}/partie/piege_recap/r${G.round}/${t}`, { de: c, mot, essais: gagne, auto: !!sec.auto });
       }
     }
     // 6. notre mot révélé et notre score (recalculé à partir du récapitulatif de toutes les manches)
@@ -2879,7 +2421,7 @@ async function partie() {
   function motSuivantRush() {
     G.rush++; G.mot = motsRush[G.rush] || fList[Math.floor(Math.random() * fList.length)]; M.dernierMot = G.mot;
     G.ligne = 0; G.tape = [G.mot[0]]; G.statut = {};
-    FB.del(`lobbies/${M.lobby}/match_data/${FB.uid}`); FB.put(`lobbies/${M.lobby}/match_data/${FB.uid}`, {});
+    FB.del(`lobbies/${M.lobby}/partie/match_data/${FB.uid}`); FB.put(`lobbies/${M.lobby}/partie/match_data/${FB.uid}`, {});
     FB.patch(pj, { rush_index: G.rush, score: M.score });
     const ng = grille(conf.essais || 6, G.mot.length, tailleMoi()); gMoi.replaceWith(ng); gMoi = ng;
     for (const ch of ALPHABET) kb.setCouleur(ch, null);
@@ -2890,23 +2432,23 @@ async function partie() {
     if (vic) {
       if (mode === "CLASSIQUE" || mode === "MYSTERE" || mode === "COOP") { M.score++; FB.patch(pj, { score: M.score }); }
       else if (mode === "PRECISION") { const base = Math.max(1, (conf.essais || 6) - G.ligne); M.score += G.ligne === 0 ? base * 2 : base; FB.patch(pj, { score: M.score }); }
-      else if (mode === "BLAST" || mode === "ELIMINATION") FB.put(`lobbies/${M.lobby}/round_wins/r${G.round}/${FB.uid}`, SV);
+      else if (mode === "BLAST" || mode === "ELIMINATION") FB.put(`lobbies/${M.lobby}/partie/round_wins/r${G.round}/${FB.uid}`, SV);
     }
     sS.set(nombre(M.score));
-    FB.put(`lobbies/${M.lobby}/fini_states/${FB.uid}`, true);
+    FB.put(`lobbies/${M.lobby}/partie/fini_states/${FB.uid}`, true);
     msg.textContent = vic ? "Bien joué !" : "Manche terminée"; msg.style.color = vic ? "var(--succes)" : "var(--texte2)";
     lienDef.classList.remove("cache");
   }
   async function clicSuivant() {
     suivant.classList.add("cache");
-    const d = await M.lireSalon(); if (!d) return;
+    const d = await lirePartie(); if (!d) return;
     const s = d.settings;
     if (RUSHS.includes(mode)) {
       const maxIdx = Math.max(0, G.rush, ...Object.values(d.players || {}).map(p => p.rush_index || 0));
-      FB.patch(`lobbies/${M.lobby}/rush_recap`, { [`r${G.round}`]: motsRush.slice(0, maxIdx + 1) });
+      FB.patch(`lobbies/${M.lobby}/partie/rush_recap`, { [`r${G.round}`]: motsRush.slice(0, maxIdx + 1) });
     }
     const fin = { status: "finished" };
-    if (!RUSHS.includes(mode) && !piege) fin[`recap_manches/r${G.round}`] = recapMancheCalc(d, mode, G.mot);  // 9.0 : récapitulatif de la manche
+    if (!RUSHS.includes(mode) && !piege) fin[`partie/recap_manches/r${G.round}`] = recapMancheCalc(d, mode, G.mot);  // 9.0 : récapitulatif de la manche
     if (mode === "ELIMINATION") {
       const [elim, vivants] = calculElimination(d, Number(s.current_round));
       s.elimines = [...(s.elimines || []), ...elim];
@@ -2922,9 +2464,9 @@ async function partie() {
     }
     if (Number(s.current_round) < Number(s.rounds)) {
       Object.assign(s, { rush_seed: 1000 + Math.floor(Math.random() * 999000), current_round: Number(s.current_round) + 1, start_time: FB.maintenant() });
-      const maj = { settings: s, status: "playing", match_data: null, fini_states: null };
-      if (fin[`recap_manches/r${G.round}`]) maj[`recap_manches/r${G.round}`] = fin[`recap_manches/r${G.round}`];
-      if (piege) { Object.assign(s, piegeReglages(s.piege_ordre || [], actifsP, s.current_round, s.rush_seed, s.start_time, s.piege_de)); Object.assign(maj, { piege_pret: null, piege_essais: null, piege_verdicts: null }); }
+      const maj = { settings: s, status: "playing", "partie/match_data": null, "partie/fini_states": null };
+      if (fin[`partie/recap_manches/r${G.round}`]) maj[`partie/recap_manches/r${G.round}`] = fin[`partie/recap_manches/r${G.round}`];
+      if (piege) { Object.assign(s, piegeReglages(s.piege_ordre || [], actifsP, s.current_round, s.rush_seed, s.start_time, s.piege_de)); Object.assign(maj, { "partie/piege_pret": null, "partie/piege_essais": null, "partie/piege_verdicts": null }); }
       adopterReglages(s);
       FB.patch(`lobbies/${M.lobby}`, maj);
     } else { M.statut = "finished"; FB.patch(`lobbies/${M.lobby}`, fin); }
@@ -2935,7 +2477,7 @@ async function partie() {
     return Object.entries(r).sort((a, b) => (typeof a[1] === "number" ? a[1] : 0) - (typeof b[1] === "number" ? b[1] : 0));
   }
   function traiter(d) {
-    if (d.status === "waiting") { G.minuteur = false; salon(); return false; }
+    if (d.status === "waiting") { G.minuteur = false; M.salon(); return false; }
     if (d.status === "finished") {
       const sf = d.settings || {};
       if (sf.game_mode === "ELIMINATION" && !(sf.elimines || []).includes(FB.uid)) { M.score = Number(sf.current_round || 1); FB.patch(pj, { score: M.score }); }  // a survécu jusqu'au bout
@@ -3033,7 +2575,7 @@ async function partie() {
   if (piege) piegeDemarrer(dm);
   (async () => {
     while (gen === M.gen) {
-      const d = await M.lireSalon();
+      const d = await lirePartie();
       if (gen !== M.gen) return;
       if (d && !traiter(d)) return;
       await M.attendre(piege ? 350 : 800);  // 11.1 : réveillé dès qu'un changement arrive par le flux ; Mot piégé : le verdict d'un essai passe par un autre joueur, on rafraîchit plus vite
@@ -3053,17 +2595,15 @@ async function partie() {
   maj();
   if (G.elimine) {  // spectateur jusqu'à la fin de la partie
     G.fini = true; kb.remove(); gMoi.cases[0].forEach(t => t.classList.remove("curseur"));
-    FB.put(`lobbies/${M.lobby}/fini_states/${FB.uid}`, true);
+    FB.put(`lobbies/${M.lobby}/partie/fini_states/${FB.uid}`, true);
     msg.textContent = "Tu es éliminé : tu regardes la fin de la partie"; msg.style.color = "var(--texte2)";
   }
 }
 
 /* ---------- résultats */
-// 10.0 : « Salon d'Alice », « Salon de Bob » (élision devant une voyelle ou un h, comme salon_de de design.py)
-const salonDe = nom => (/^[aeiouyhàâäéèêëîïôöùûü]/i.test(nom) ? "Salon d'" : "Salon de ") + nom;
 async function resultats() {
   const gen = ++M.gen;
-  const d = await M.lireSalon();
+  const d = await lirePartie();
   if (!d || gen !== M.gen) return;
   const p = d.players || {}; if (!Object.keys(p).length) return;
   const s = d.settings || {}, mode = s.game_mode || "CLASSIQUE";
@@ -3108,9 +2648,9 @@ async function resultats() {
   while (gen === M.gen) {
     await M.attendre(1000);
     if (gen !== M.gen) return;
-    const dd = await M.lireSalon();
+    const dd = await lirePartie();
     if (gen !== M.gen) return;
-    if (dd && dd.status === "waiting") { M.score = 0; salon(); return; }
+    if (dd && dd.status === "waiting") { M.score = 0; M.salon(); return; }
     if (dd && dd.settings) {  // l'hôte a pu changer
       M.estHote = dd.settings.host_id === FB.uid; btnSalonFin.classList.toggle("cache", !M.estHote);
       document.querySelectorAll(".ico-hote").forEach(e => { e.textContent = e.dataset.pid === dd.settings.host_id ? "(hôte)" : ""; });
@@ -3191,8 +2731,8 @@ chargerTheme();
   Socle.accueil = accueil; Socle.chargerTheme = chargerTheme;
   Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte,
     reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
-    apresSynchro: () => { chargerTheme(); if (enAccueil) accueil(); }, amis: OPTIONS_AMIS });
-  Invitations.demarrer();  // 9.2 : invitations reçues, classements, corrections de l'administrateur (comptes seulement)
+    apresSynchro: () => { chargerTheme(); if (enAccueil) accueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
+  Taches.demarrer();  // classements et corrections de l'administrateur (comptes seulement)
   setTimeout(() => Notifs.reparer(), 2500);  // 10.10 : abonnement aux notifications perdu → refait
   if (/[?&](ouvrir|salon)=/.test(location.search)) { const l = location.search; setTimeout(() => Notifs.ouvrir(l), 600); }  // 10.0 : ouvert depuis une notification
   if (/[?&](maj|ouvrir|salon)=/.test(location.search)) { const q = new URLSearchParams(location.search), fb = q.get("test") === "1" && q.get("fb"); history.replaceState(null, "", location.pathname + (fb ? "?test=1&fb=" + encodeURIComponent(fb) : "")); }  // (11.8 : tests : faux serveur gardé)  // adresse propre après une mise à jour
