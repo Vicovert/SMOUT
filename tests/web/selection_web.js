@@ -66,7 +66,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
   const ECRANS = [
     ["accueil", () => accueil()], ["menu Solo", () => menuSolo()], ["statistiques", () => statistiques()], ["réglages", () => reglages()],
     ["thèmes", () => themes()], ["paramètres du solo", () => parametres()], ["configuration solo", () => configSolo()], ["amis", () => ecranAmis(() => accueil())],
-    ["aide", () => fenetreAide()], ["multijoueur", () => multiAccueil()], ["création de salon", () => { multiAccueil().then(() => document.querySelector("button.a-creer").click()); }],
+    ["aide", () => fenetreAide()], ["multijoueur", () => multiAccueil()], ["création de salon", () => Socle.Salons.ecranCreer()],
     ["compte", () => ouvrirCompte()], ["mot du jour", () => solo("mdj")], ["partie libre", () => solo("libre")], ["marathon", () => solo("marathon")],
   ];
   for (const [nomVue, l, h, mobile] of [["ordinateur", 1280, 860, false], ["téléphone", 390, 800, true]]) {
