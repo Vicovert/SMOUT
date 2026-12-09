@@ -2,7 +2,7 @@
 // Adversaires (mini-grilles) en haut, ma grille au milieu, clavier du jeu en bas ; « Agrandir » grossit grille et clavier.
 const puppeteer = require("puppeteer-core");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/";
+const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
 const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i && !c ? "  — " + i : "")); };
 const NOMS = ["BOB", "CHLOE", "DAVID", "EMMA", "FELIX", "GABY", "HUGO"];
 async function faux(code, n) {

@@ -20,7 +20,7 @@ const B = "http://127.0.0.1:9000/";
       if (r.method() === "OPTIONS") return r.respond({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Allow-Headers": "*" } });
       const x = await fetch(c, { method: r.method(), body: r.postData(), headers: { "Content-Type": "application/json" } }); r.respond({ status: x.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: await x.text() }); });
     await put("4242", VJ); await put("4343", "8.0");   // le serveur horodate lui-même (maj)
-    await p.goto(process.env.SMOUT_SITE || "http://127.0.0.1:8000/", { waitUntil: "networkidle0" });
+    await p.goto(process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/", { waitUntil: "networkidle0" });
     await p.evaluate(() => { VERSION_JEU_TEST = 1; }).catch(() => {});
     await p.evaluate(() => rejoindreSalon()); await sleep(2500);
     const t = await p.evaluate(() => document.body.innerText);

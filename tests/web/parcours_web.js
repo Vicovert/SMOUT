@@ -3,7 +3,7 @@
 // Usage : node parcours_web.js [MODE ...]   (sans argument : tous les modes sauf Mot piégé, couvert par les parties croisées)
 const puppeteer = require("puppeteer-core");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/";
+const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
 const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i && !c ? "  — " + i : "")); };
 const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {};
 (async () => {
@@ -67,7 +67,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   };
   const recharger = async p => {  // la page se ferme (le jeu retient la partie), puis on revient avec « Reprendre »
     await ev(p, () => { M.memoriser(); }); const cfg = await ev(p, () => localStorage.getItem("smout_config")), tok = await ev(p, () => sessionStorage.getItem("i"));
-    await p.reload({ waitUntil: "networkidle0" }); await ev(p, () => FB.jeton()); await ev(p, () => multiAccueil()); await sleep(800);
+    await p.reload({ waitUntil: "networkidle2" }); await ev(p, () => FB.jeton()); await ev(p, () => multiAccueil()); await sleep(800);
     await attendre(p, () => /Reprendre/.test(document.body.innerText), 5000); await clic(p, "Reprendre");
     return attendre(p, () => !!document.querySelector(".clavier") && M.G && M.lobby, 15000);
   };

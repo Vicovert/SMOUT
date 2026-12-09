@@ -2,7 +2,7 @@
 // jamais deux mots du jour le même jour, jamais compté deux fois dans les statistiques ni le classement.
 const puppeteer = require("puppeteer-core");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/";
+const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
 const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i && !c ? "  — " + i : "")); };
 const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {};
 (async () => {
@@ -54,7 +54,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(A, () => { document.querySelector(".voile-resume")?.remove(); accueil(); });
   await sleep(3000);  // envoi au compte (regroupé toutes les 2 s) avant de recharger
   // --- 2. A recharge la page
-  await A.reload({ waitUntil: "networkidle0" }); await ev(A, () => FB.jeton());
+  await A.reload({ waitUntil: "networkidle2" }); await ev(A, () => FB.jeton());
   ok("A rechargé : toujours « Déjà joué »", await dejaJoue(A));
   s = await stats(A); ok("A rechargé : toujours une seule partie comptée", s.parties === 1 && s.vic === 1, JSON.stringify(s));
   const uA = await ev(A, () => FB.uid); await ev(A, () => accueil()); await sleep(2500);
@@ -67,13 +67,13 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("B : le résumé de la partie a suivi le compte", await ev(B, () => Array.isArray(lireStats().historique.find(x => x.g === "mdj")?.l)));
   s = await stats(B); ok("B : statistiques du compte retrouvées (1 partie)", s.parties === 1 && s.vic === 1, JSON.stringify(s));
   // --- 4. déblocage par l'outil d'administration (debloquer_mdj.py) : le compte repasse à « pas joué » avec mdj_deblocage = le jour bloqué
-  const cpt = (await db()).smout.comptes[uA]; const dd = JSON.parse(cpt.donnees), jourA = dd.last_mdj;
+  const cpt = (await db()).socle.comptes[uA].smout; const dd = JSON.parse(cpt.donnees).smout_config, jourA = dd.last_mdj;  // 11.8 : compte du socle
   Object.assign(dd, { last_mdj: "", mdj_deblocage: jourA }); delete dd.mdj_en_cours; delete dd.mdj_resultat;
-  await fetch(`${BASE}/smout/comptes/${uA}.json?auth=tok-${uA}`, { method: "PUT", body: JSON.stringify({ donnees: JSON.stringify(dd), maj: { ".sv": "timestamp" } }) });
-  await A.reload({ waitUntil: "networkidle0" }); await ev(A, () => FB.jeton()); await sleep(1500);
+  await fetch(`${BASE}/socle/comptes/${uA}/smout.json?auth=tok-${uA}`, { method: "PUT", body: JSON.stringify({ donnees: JSON.stringify({ smout_config: dd }), maj: { ".sv": "timestamp" } }) });
+  await A.reload({ waitUntil: "networkidle2" }); await ev(A, () => FB.jeton()); await sleep(1500);
   await ev(A, () => { solo("mdj"); }); 
   ok("10.1 : mot du jour débloqué par l'administrateur : A peut le rejouer (grille vierge)", await attendre(A, () => !!document.querySelector(".clavier") && !document.querySelector(".page-mdj-fini"), 8000));
-  await ev(A, () => accueil()); await A.reload({ waitUntil: "networkidle0" }); await sleep(1500);
+  await ev(A, () => accueil()); await A.reload({ waitUntil: "networkidle2" }); await sleep(1500);
   ok("10.1 : déblocage appliqué une seule fois (noté sur l'appareil), toujours jouable après rechargement", await ev(A, j => lireConfig().mdj_debloque_vu === j && lireConfig().last_mdj !== aujourdhui(), jourA));
   // --- 4b. appareil D (neuf, déconnecté) : quitter le mot du jour puis revenir ne remet pas le chrono à zéro (même sans essai validé, même après un rechargement)
   const D = await joueur("DAVID"); await ev(D, async m => { await Compte.creer(m, "secret1"); }, "d" + mel); await sleep(1200);
@@ -83,7 +83,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(D, () => accueil()); await sleep(1500); await ev(D, () => { solo("mdj"); }); await attendre(D, () => !!document.querySelector(".clavier"), 10000); await sleep(600);
   const c2 = await chrono(D); ok("D : quitté sans essai puis revenu : le chrono reprend (pas 00:00)", c2 >= c1, JSON.stringify([c1, c2]));
   const fx = await motValide(D, 7); await taper(D, fx.slice(1)); await sleep(2200); const c3 = await chrono(D);
-  await D.reload({ waitUntil: "networkidle0" }); await ev(D, () => FB.jeton()); await ev(D, () => { solo("mdj"); }); await attendre(D, () => !!document.querySelector(".clavier"), 10000); await sleep(600);
+  await D.reload({ waitUntil: "networkidle2" }); await ev(D, () => FB.jeton()); await ev(D, () => { solo("mdj"); }); await attendre(D, () => !!document.querySelector(".clavier"), 10000); await sleep(600);
   const c4 = await chrono(D); ok("D : page rechargée en cours de mot du jour : le chrono reprend (pas 00:00)", c4 >= c3 && c4 > 0, JSON.stringify([c3, c4]));
   // --- 4c. appareil E : mot du jour avec 2 essais, puis sortie / retour / rechargement : TOUT ce qui se voit est identique (essai en cours, grille, clavier, chiffres)
   const E = await joueur("EVA"); await ev(E, async m => { await Compte.creer(m, "secret1"); }, "e" + mel); await sleep(1200);
@@ -102,7 +102,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("E : 2 essais joués (essai 3 en cours)", iE.stats.Essai === "3" || /3/.test(JSON.stringify(iE.stats)), JSON.stringify(iE.stats));
   await ev(E, () => accueil()); await sleep(1200); await ev(E, () => { solo("mdj"); }); await attendre(E, () => !!document.querySelector(".clavier"), 10000); await sleep(800);
   { const d = diff(iE, await instantane(E)); ok("E : mot du jour quitté puis revenu : tout ce qui se voit est identique (chiffres, grille, clavier)", !d.length, d.join(" ; ")); }
-  await E.reload({ waitUntil: "networkidle0" }); await ev(E, () => FB.jeton()); await ev(E, () => { solo("mdj"); }); await attendre(E, () => !!document.querySelector(".clavier"), 10000); await sleep(800);
+  await E.reload({ waitUntil: "networkidle2" }); await ev(E, () => FB.jeton()); await ev(E, () => { solo("mdj"); }); await attendre(E, () => !!document.querySelector(".clavier"), 10000); await sleep(800);
   { const d = diff(iE, await instantane(E)); ok("E : mot du jour : page rechargée : tout ce qui se voit est identique", !d.length, d.join(" ; ")); }
   // --- 5. marathon : une partie, une seule entrée dans les statistiques et le classement
   await ev(A, () => { solo("marathon"); }); await attendre(A, () => !!document.querySelector(".clavier"), 10000); await sleep(400);

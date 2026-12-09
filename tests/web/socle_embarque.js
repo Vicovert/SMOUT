@@ -2,7 +2,7 @@
 // version du socle = celle de socle.lock, aucun écouteur ni écran posé par le socle, couleurs des 40 thèmes identiques à celles de SMOUT.
 const puppeteer = require("puppeteer-core"), fs = require("fs"), path = require("path");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/";
+const SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
 const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i && !c ? "  — " + i : "")); };
 const verrou = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "socle.lock"), "utf8"));
 (async () => {
@@ -16,10 +16,12 @@ const verrou = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "socl
   await p.goto(SITE, { waitUntil: "networkidle0" }); await sleep(800);
 
   ok("socle.lock : commit complet et version", /^[0-9a-f]{40}$/.test(verrou.commit) && /^\d+\.\d+$/.test(verrou.version));
-  const v = await p.evaluate(() => ({ ver: Socle.version, jeu: Socle.jeu || null, th: Object.keys(Socle.THEMES).length, dom: typeof Socle.dom.h, brancher: typeof Socle.brancher, demarrer: typeof Socle.demarrer }));
+  const v = await p.evaluate(() => ({ ver: Socle.version, jeu: Socle.jeu ? { id: Socle.jeu.id } : null, th: Object.keys(Socle.THEMES).length, dom: typeof Socle.dom.h, brancher: typeof Socle.brancher, demarrer: typeof Socle.demarrer }));
   ok(`socle.js chargé : version ${verrou.version} (celle de socle.lock)`, v.ver === verrou.version, JSON.stringify(v));
   ok("le socle expose ses briques (dom, brancher, demarrer) et 40 thèmes", v.dom === "function" && v.brancher === "function" && v.demarrer === "function" && v.th === 40, JSON.stringify(v));
-  ok("aucun jeu enregistré dans le socle (SMOUT garde ses écrans)", v.jeu === null);
+  ok("11.8 : SMOUT branché au socle (Socle.jeu = smout)", v.jeu && v.jeu.id === "smout", JSON.stringify(v.jeu && v.jeu.id));
+  const ses = await p.evaluate(() => ({ s: JSON.parse(localStorage.getItem("socle_session") || "{}"), c: JSON.parse(localStorage.getItem("smout_config") || "{}") }));
+  ok("11.8 : pseudo de smout_config importé dans la session du socle, puis retiré de smout_config", ses.s.pseudo === "EMBARQUE" && !("pseudo" in ses.c) && ses.c.theme === "CLASSIQUE TV", JSON.stringify(ses));
   ok("le jeu s'affiche toujours (accueil de SMOUT)", await p.evaluate(() => /SMOUT/.test(document.getElementById("app").textContent) && !!document.querySelector(".page")));
   // le socle ne pose ni écouteur de retour ni entrée d'historique : un seul retour du téléphone, celui de SMOUT
   const h = await p.evaluate(() => ({ n: history.length, etat: history.state }));
@@ -39,7 +41,7 @@ const verrou = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "socl
   });
   ok("palettes des 40 thèmes identiques (SMOUT et socle)", diff.length === 0, diff.join(" ; "));
   // le thème enregistré n'a pas bougé
-  ok("réglages : smout_config intact (pseudo, thème)", await p.evaluate(() => { const c = JSON.parse(localStorage.smout_config); return c.pseudo === "EMBARQUE" && c.theme === "CLASSIQUE TV"; }));
+  ok("réglages : thème de smout_config intact, pseudo dans la session du socle", await p.evaluate(() => { const c = JSON.parse(localStorage.smout_config); return c.theme === "CLASSIQUE TV" && Socle.pseudo() === "EMBARQUE"; }));
   // hors ligne : socle.js est dans le cache du service worker
   await p.evaluate(async () => { const r = await navigator.serviceWorker.ready; return r.active && r.active.state; });
   await sleep(1500);

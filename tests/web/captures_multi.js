@@ -15,7 +15,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       if (r.method() === "OPTIONS") return r.respond({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Allow-Headers": "*" } });
       const x = await fetch(c, { method: r.method(), body: r.postData(), headers: { "Content-Type": "application/json" } }); r.respond({ status: x.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: await x.text() }); });
     await p.evaluateOnNewDocument(() => { if (!sessionStorage.getItem("i")) { localStorage.setItem("smout_config", JSON.stringify({ pseudo: "ALICE", partie_en_cours: { code: "4821", mdp: "", t: Date.now() / 1000, score: 2 } })); sessionStorage.setItem("i", "1"); } });
-    await p.goto(process.env.SMOUT_SITE || "http://127.0.0.1:8000/", { waitUntil: "networkidle0" });
+    await p.goto(process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/", { waitUntil: "networkidle0" });
     await p.evaluate(() => multiAccueil()); await sleep(1500);
     const deb = () => p.evaluate(() => { const w = document.documentElement.clientWidth; return [...document.querySelectorAll("body *")].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > w + 1 || r.left < -1); }).slice(0, 3).map(e => e.className); });
     ok(`${l}px accueil multi : reprise + créer / rejoindre`, await p.evaluate(() => document.body.innerText.includes("Partie interrompue · salon 4821") && document.body.innerText.includes("Créer un salon") && document.body.innerText.includes("Rejoindre un salon") && !document.body.innerText.includes("Partie rapide")));

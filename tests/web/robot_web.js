@@ -50,7 +50,7 @@ async function jeuPiege(manche) {
   if (S.forcer_apres != null && S.role === "host") {  // l'hôte force le démarrage (mot au hasard pour ceux qui n'ont pas choisi)
     await sleep(S.forcer_apres * 1000); log("démarrage forcé par l'hôte"); await clicTexte("button", "Forcer le démarrage");
   }
-  if (S.planter_apres_choix === manche) { log("PLANTAGE simulé après le choix"); R.config = await ev(() => localStorage.getItem("smout_config")); fs.writeFileSync(S.sortie, JSON.stringify(Object.assign(R, { ok: true, plante: true }))); b.process().kill("SIGKILL"); process.exit(0); }
+  if (S.planter_apres_choix === manche) { log("PLANTAGE simulé après le choix"); R.config = await ev(() => JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("smout_config") || "{}"), JSON.parse(localStorage.getItem("socle_session") || "{}"))));  // 11.8 : session (même joueur) dans socle_session fs.writeFileSync(S.sortie, JSON.stringify(Object.assign(R, { ok: true, plante: true }))); b.process().kill("SIGKILL"); process.exit(0); }
   if (!(await attendre(() => (M.G && M.G.phase === "devine") || /Manche terminée|Bien joué|Tu regardes/.test(document.body.innerText), 90000))) { log("ÉCHEC pas de mot à deviner"); return fin(false); }
   if (!(await enDevine())) return;
   const uid = await ev(() => FB.uid), pid = await ev(() => M.reglages.piege_id), code = R.code;
@@ -110,7 +110,7 @@ async function jeuPiege(manche) {
     confInit = JSON.parse(prec.config); await sleep((S.attente_reprise || 0) * 1000);
   }
   await p.evaluateOnNewDocument(c => { if (!sessionStorage.getItem("i")) { localStorage.setItem("smout_config", c); sessionStorage.setItem("i", "1"); } }, JSON.stringify(confInit));
-  await p.goto((process.env.SMOUT_SITE || "http://127.0.0.1:8000/"), { waitUntil: "networkidle0" });
+  await p.goto((process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/"), { waitUntil: "networkidle0" });
   await clicTexte(".carte-menu", "Multijoueur"); await sleep(1200);
   if (S.role === "reprise") {
     if (!(await attendre(() => [...document.querySelectorAll("button")].some(b => b.textContent === "Reprendre"), 15000))) { log("ÉCHEC pas de proposition de reprise"); return fin(false); }
@@ -189,7 +189,7 @@ async function jeuPiege(manche) {
         if (!(await attendre(() => document.querySelector(".joueur"), 90000))) { log("ÉCHEC pas de retour au salon"); return fin(false); }
         log("retour au salon (demandé par l'hôte)"); R.retour_salon = true; await sleep(2000); return fin(true);
       }
-      if (S.planter_manche === manche) { log("PLANTAGE simulé"); R.config = await ev(() => localStorage.getItem("smout_config")); fs.writeFileSync(S.sortie, JSON.stringify(Object.assign(R, { ok: true, plante: true }))); b.process().kill("SIGKILL"); process.exit(0); }
+      if (S.planter_manche === manche) { log("PLANTAGE simulé"); R.config = await ev(() => JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("smout_config") || "{}"), JSON.parse(localStorage.getItem("socle_session") || "{}"))));  // 11.8 : session (même joueur) dans socle_session fs.writeFileSync(S.sortie, JSON.stringify(Object.assign(R, { ok: true, plante: true }))); b.process().kill("SIGKILL"); process.exit(0); }
       const jeu = S.jeu || "gagne";
       if (S.mode === "PIEGE") await jeuPiege(manche);
       else if (jeu === "gagne") { await p.keyboard.type(mot.slice(1).toLowerCase(), { delay: 15 }); await p.keyboard.press("Enter"); }

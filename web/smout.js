@@ -2,14 +2,22 @@
 "use strict";
 const D = window.SMOUT_DONNEES;
 const VERSION_APP = D.version;
-const FIREBASE_URL = "https://smout-multi-default-rtdb.europe-west1.firebasedatabase.app/";
-const FIREBASE_API_KEY = "AIzaSyCUliQiMhKmHZzxrMK6k35Gt0z7zBfZP3g";
 const RACINE = "smout";  // 11.6 : dossier de SMOUT (avant : /v7, gardé en lecture seule)
 // 11.5 : compte public commun aux jeux de la plateforme (pseudo, code ami, profil, amis, demandes) : dossier /socle (dépôt SOCLE_JEUX).
 // Un chemin qui commence par « / » est absolu (/socle/…, /v7/…) ; sinon il est sous /smout. On n'écrit hors de /smout que sous /socle.
 // 11.6 : /v7 (ancien dossier de SMOUT, copié dans /smout) est en lecture seule : ses anciens comptes publics servent à la reprise (V7).
 const SOCLE = "/socle/", V7 = "/v7/";
-const FLUX_URL = window.SMOUT_FLUX_URL || FIREBASE_URL;  // 11.1 : flux temps réel (les tests le dirigent vers le faux serveur)
+// 11.8 : adresses du projet Firebase, jeton et session : ceux du socle (Socle.FB ; les tests visent le faux serveur avec ?test=1&fb=…)
+// Session de SMOUT d'avant la 11.8 (connexion et pseudo dans smout_config) : importée une fois dans la session du socle, puis retirée.
+{
+  const CHAMPS = ["auth_refresh", "compte_email", "pseudo", "pseudo_reserve", "compte_sync", "compte_expire"];
+  let c = {}; try { c = JSON.parse(localStorage.getItem("smout_config")) || {}; } catch (e) {}
+  if (CHAMPS.some(k => k in c)) {
+    const autre = Socle.session.lireAutre("smout_config");
+    Socle.session.importer(autre, { ecraserAnonyme: !!autre.compte_email });  // une session déjà là (autre jeu) est gardée
+    for (const k of CHAMPS) delete c[k]; try { localStorage.setItem("smout_config", JSON.stringify(c)); } catch (e) {}
+  }
+}
 const NOTIFS_URL = "https://smout-notifs.vicdosreis.workers.dev";  // 10.0 : serveur des vraies notifications (serveur/notifs, Cloudflare)
 const VERSION_JEU = "9.1";  // 9.1 : spectateurs et demandes pour regarder une partie en cours (les clients plus anciens entraient en joueur)
 const DELAI_ABANDON_MS = 1800000;  // salon sans signe de vie depuis 30 min : supprimable par n'importe qui (pas de déconnexion pour simple inactivité)
@@ -133,7 +141,7 @@ const surCouleur = c => { const v = { "var(--succes)": P.succes, "var(--mal)": P
 const PALETTE_DALTONIEN = ["#F5793A", "#85C0F9"];  // orange = bien placée, bleu = mal placée (identique à design.py)
 function appliquerTheme(nom) {
   let t = THEMES[nom];  // 9.14 : plus de mode daltonien
-  P = calculerPalette(t);
+  P = calculerPalette(t); Socle.P = P;  // 11.8 : avatars du panneau du socle
   const r = document.documentElement.style;
   for (const [k, v] of Object.entries(P)) if (typeof v === "string") r.setProperty("--" + k.replace(/_/g, "-"), v);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", P.fond);
@@ -413,6 +421,7 @@ const APP = () => document.getElementById("app");
 let nettoyageEcran = [];
 let enAccueil = false, enJeu = false;  // enAccueil : le retour du téléphone y quitte la page ; enJeu : partie en cours (le retour demande confirmation)
 function ecran(...enfants) {
+  Socle.dom.ecran();  // 11.8 : ferme aussi les fenêtres du socle (panneau Profil / Amis, Mon compte)
   enAccueil = false; enJeu = false;
   nettoyageEcran.forEach(f => { try { f(); } catch (e) {} }); nettoyageEcran = [];
   document.onkeydown = null;
@@ -650,35 +659,12 @@ function chargerTheme() {
   appliquerTheme(themeActuel);
 }
 function changerTheme(nom, sauver = true) { themeActuel = nom; appliquerTheme(nom); if (sauver) majConfig({ theme: nom }); }
-// 9.0 : pseudo en lettres (accents compris), chiffres et espaces uniquement, en majuscules, 10 caractères au plus (9.10 ; comme nettoyer_pseudo de design.py)
-const nettoyerPseudo = p => String(p || "").toUpperCase().normalize("NFC").replace(/[^\p{L}0-9 ]/gu, "").replace(/ {2,}/g, " ").replace(/^ +/, "").slice(0, 10);
-const pseudo = () => nettoyerPseudo(lireConfig().pseudo).trim() || "ANONYME";
-
-// 10.8 : compte sans pseudo (« Anonyme ») : on demande d'en choisir un, libre, avant de continuer
-const pseudoAnonyme = () => { const p = nettoyerPseudo(lireConfig().pseudo || "").trim(); return !p || p === "ANONYME"; };
-function exigerPseudo() {
-  if (!Compte.email() || !pseudoAnonyme() || document.querySelector(".voile:not(.cache) .pseudo-oblig")) return;
-  const ch = h("input.champ.mono", { maxlength: 10, autocomplete: "nickname", style: { width: "100%", fontSize: "18px", height: "48px" } });
-  const msg = h("div.gras", { style: { fontSize: "14px", minHeight: "20px", color: "var(--danger)" } });
-  ch.addEventListener("input", () => { const x = nettoyerPseudo(ch.value); if (x !== ch.value) ch.value = x; msg.textContent = ""; });
-  let o;
-  const valider = async () => {
-    const t = nettoyerPseudo(ch.value).trim();
-    if (!t || t === "ANONYME") { msg.textContent = "Choisis un pseudo."; return; }
-    b.disabled = true; msg.style.color = "var(--texte2)"; msg.textContent = "Vérification…";
-    const err = await Pseudos.reserver(t); b.disabled = false;
-    if (err) { msg.style.color = "var(--danger)"; msg.textContent = err; return; }
-    o.remove(); Amis.assurerProfil?.(); Classements.envoye = {}; if (enAccueil) accueil();
-  };
-  ch.addEventListener("keydown", e => e.key === "Enter" && valider());
-  const b = bouton("Valider", valider, { largeur: 160 });
-  o = superposition(h("div.col.pseudo-oblig", { style: { gap: "10px" } }, h("div.titre", { style: { fontSize: "26px" } }, "Choisis ton pseudo"),
-    h("div.t2", {}, "Il apparaît dans les classements et auprès de tes amis. Deux joueurs ne peuvent pas avoir le même."), ch, msg,
-    h("div.ligne", { style: { justifyContent: "flex-end" } }, b)), 420);
-  o.montrer(); ch.focus();
-}
+// 11.8 : pseudo du joueur : dans la session du socle (socle_session, commune aux jeux), plus dans smout_config
+const nettoyerPseudo = p => Socle.nettoyerPseudo(p);
+const pseudo = () => Socle.pseudo();
+const pseudoAnonyme = () => Socle.pseudoAnonyme();
 function accueil() {
-  setTimeout(exigerPseudo, 400);
+  setTimeout(() => Socle.exigerPseudo(), 400);  // 10.8 : compte sans pseudo : on en choisit un (fenêtre du socle)
   const [serie, joue] = serieMotDuJour();
   const badge = (serie || joue) ? [serie ? `Série ${serie}` : "", joue ? "Joué ✓" : ""].filter(Boolean).join(" · ") : null;
   const carte = (t, s, f, b, cls = "") => h("button.carte-menu" + cls, { onclick: f }, h("div", {}, h("div.t", {}, t), h("div.s", {}, s)), b ? h("div.d", {}, b) : h("span.chevron", { html: svg("chevron", 22) }));
@@ -722,137 +708,11 @@ function placerClassement(b, cote, surLeCote = false) {
   if (surLeCote && window.innerWidth >= 1180 && page) { b.classList.add("cl-cote", "cl-" + cote); page.classList.add("avec-cl", "cl-a-" + cote); page.append(b); }
   else if (place) { b.classList.add("cl-dessous"); place.replaceWith(b); }
 }
-// 9.13 : panneau sur le côté qui réunit le profil (pseudo, compte) et les amis, ouvert par l'avatar (plus d'écran Amis ni de fenêtre « Ton pseudo »)
-function changerPseudo(apres) { panneauProfil("profil", typeof apres === "function" ? apres : null); }  // (appelée aussi comme gestionnaire de clic)
-function ecranAmis(retour) { panneauProfil("amis", typeof retour === "function" ? retour : null); }
-function panneauProfil(onglet = null, apres = null) {
-  document.querySelector(".tiroir-profil")?.remove();
-  if (!onglet) onglet = "amis";  // 9.14 : le panneau s'ouvre sur les amis
-  let ouvert = true;
-  const fermer = () => { if (!ouvert) return; ouvert = false; v.remove(); clearInterval(minuteur); if (apres) apres(); else if (enAccueil) accueil(); };
-  const corps = h("div.ti-corps");
-  const nomTete = h("div.nom"), sousTete = h("div.s");
-  const tete = h("div.ti-tete", {}, avatar(pseudo(), 52, 0), h("div", { style: { minWidth: 0 } }, nomTete, sousTete), h("span.ti-x", {}, icone("fermer", fermer, false, "Fermer")));
-  const majTete = () => { nomTete.textContent = capitaliser(pseudo()); tete.firstChild.replaceWith(avatar(pseudo(), 52, 0)); };
-  const bProfil = h("button.ti-onglet", { onclick: () => montrer("profil") }, "Profil"), badge = h("span.bd.cache");
-  const bAmis = h("button.ti-onglet", { onclick: () => montrer("amis") }, "Amis", badge);
-  const v = h("div.voile.tiroir-profil", { onclick: e => { if (e.target === v) fermer(); } }, h("div.ti", {}, tete, h("div.ti-onglets", {}, bAmis, bProfil), corps));
-  document.body.append(v); nettoyageEcran.push(() => { ouvert = false; v.remove(); clearInterval(minuteur); });
-  nomTete.textContent = capitaliser(pseudo());
-  if (Compte.email() && FB.uid) FB.get(`${SOCLE}profils/${FB.uid}`).then(pr => { const c = pr && pr.cree; if (c && ouvert) sousTete.textContent = "Joueur depuis " + new Date(c).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); }).catch(() => {});
-  const majBadge = () => { const n = notificationsAmis(); badge.textContent = String(n); badge.classList.toggle("cache", !n); };
-  let dessinerAmis = null;
-  function montrer(o) {
-    onglet = o; bProfil.classList.toggle("on", o === "profil"); bAmis.classList.toggle("on", o === "amis"); majBadge(); dessinerAmis = null;
-    corps.replaceChildren(...(o === "profil" ? contenuProfil() : contenuAmis()).filter(Boolean));
-  }
-  function contenuProfil() {
-    // 9.14 : petit bouton pour enregistrer le pseudo (plus d'enregistrement automatique) ; deux joueurs ne peuvent pas avoir le même pseudo
-    const ch = h("input.champ.mono", { maxlength: 10, style: { flex: 1, minWidth: 0, height: "48px" }, value: nettoyerPseudo(lireConfig().pseudo) });
-    const bulle = h("div.bulle-pseudo.cache");
-    const dire = (t, ok) => { bulle.textContent = t; bulle.classList.toggle("ok", !!ok); bulle.classList.remove("cache"); clearTimeout(dire.t); dire.t = setTimeout(() => bulle.classList.add("cache"), ok ? 1600 : 3500); };
-    const enregistrer = async () => {
-      const t = nettoyerPseudo(ch.value).trim(); if (!t) return dire("Choisis un pseudo.");
-      if (t === pseudo() && lireConfig().pseudo_reserve === t) return dire("Enregistré ✓", true);
-      bEnr.disabled = true; const err = await Pseudos.reserver(t); bEnr.disabled = false;
-      if (err) return dire(err);
-      majTete(); dire("Enregistré ✓", true);
-    };
-    ch.addEventListener("input", () => { const x = nettoyerPseudo(ch.value); if (x !== ch.value) ch.value = x; bulle.classList.add("cache"); });
-    ch.addEventListener("keydown", e => e.key === "Enter" && enregistrer());
-    const bEnr = h("button.btn-enr-pseudo", { onclick: enregistrer, title: "Enregistrer le pseudo", "aria-label": "Enregistrer le pseudo", html: svg("check", 22) });
-    const cfg = lireConfig(), em = cfg.compte_email;
-    const compte = em
-      ? [h("div.ligne", { style: { gap: "10px", alignItems: "center" } }, h("div", { style: { fontSize: "14px", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" } }, `Connecté : ${em}`),
-          h("button.btn-deconnexion", { title: "Se déconnecter", "aria-label": "Se déconnecter", html: svg("deconnexion", 22),
-            onclick: async () => { if (await confirmer("Se déconnecter ?", "Tu quittes le compte sur cet appareil. Ton avancement reste enregistré sur le compte.", "Se déconnecter")) { Compte.deconnecter(); montrer("profil"); } } }))]
-      : [cfg.compte_expire ? h("div.gras", { style: { color: "var(--danger)", fontSize: "14px" } }, "Ta session a expiré : reconnecte-toi.") : null,
-         h("div.t2", { style: { fontSize: "12.5px" } }, "Crée un compte pour retrouver ton avancement (statistiques, série, thèmes, partie en cours) sur tous tes appareils, et pour avoir des amis."),
-         bouton("Se connecter ou créer un compte", () => { fermer(); ouvrirCompte(apres || accueil); }, { variante: "secondaire", largeur: 290, hauteur: 42 })];
-    return [h("div.ti-sect", {}, "Pseudo"), h("div.zone-pseudo", {}, h("div.ligne", { style: { gap: "8px" } }, ch, bEnr), bulle), h("div.ti-sect", {}, "Compte"), ...compte];
-  }
-  function contenuAmis() {
-    if (!Compte.email()) return [h("div.titre", { style: { fontSize: "20px", marginTop: "6px" } }, "Crée un compte pour avoir des amis"),
-      h("div.t2", { style: { fontSize: "13px" } }, "Les amis suivent ton compte : tu les retrouves sur tous tes appareils."),
-      bouton("Se connecter ou créer un compte", () => { fermer(); ouvrirCompte(apres || accueil); }, { largeur: 290, hauteur: 42 })];
-    const lblCode = h("div.c", {}, Amis.code || "······"), champ = h("input.champ.mono", { placeholder: "CODE AMI", maxlength: 6, style: { flex: 1, minWidth: 0, height: "44px" } });
-    const msg = h("div.gras", { style: { minHeight: "18px", fontSize: "13px" } }), zoneInv = h("div.col", { style: { gap: "4px" } }), zoneDem = h("div.col", { style: { gap: "4px" } }), zoneAmis = h("div.col", { style: { gap: "4px" } });
-    champ.addEventListener("input", () => { champ.value = champ.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6); });
-    const ajouter = async () => { if (!champ.value) return; msg.style.color = "var(--danger)"; const e = await Amis.ajouter(champ.value);
-      if (e && !e.startsWith("✓")) msg.textContent = e; else { msg.style.color = "var(--succes)"; msg.textContent = e ? e.slice(2) + " ✓" : "Demande envoyée ✓"; champ.value = ""; dessiner(); } };
-    champ.addEventListener("keydown", e => e.key === "Enter" && ajouter());
-    let series = {};  // 9.14 : série du mot du jour de chaque ami (🔥 à côté du pseudo)
-    const ligne = (n, i, st, cls, act, u) => h("div.ti-ami", {}, avatar(n, 34, i), h("div", { style: { minWidth: 0 } }, h("div.n", {}, capitaliser(n), u && series[u] ? flamme(series[u]) : null), h("div.st", {}, h("span.pt." + cls), st)), h("div.act", {}, act));
-    async function dessiner() {
-      if (!Amis.code) await Amis.assurerProfil(); lblCode.textContent = Amis.code || "······";
-      await Amis.charger(); Amis.demandes = await FB.get(`${SOCLE}amis_demandes/${FB.uid}`) || {};
-      { const iv = await FB.get(`invitations/${FB.uid}`) || {}, now = FB.maintenant() * 1000; Amis.invitations = Object.fromEntries(Object.entries(iv).filter(([, x]) => x && now - (x.t || 0) < 10 * 60000)); }
-      majPastilleAmis(); majBadge();
-      try { series = Object.fromEntries((await Classements.lire("mdj")).map(e => [e.uid, e.actuelle])); } catch (e) {}
-      if (!ouvert || dessinerAmis !== dessiner) return;
-      const inv = invitationsRecues();  // 9.14 : invitations à rejoindre une partie
-      zoneInv.replaceChildren(...(inv.length ? [h("div.ti-sect", {}, `Invitations (${inv.length})`), ...inv.map(([c, x], i) => ligne(x.pseudo || "?", i + 4, `t'invite · salon ${c}`, "jeu",
-        [bouton("Rejoindre", () => { fermer(); rejoindreInvitation(c); }, { largeur: 92 }), bouton("Ignorer", () => { Amis.vues.add("i" + c); delete Amis.invitations[c]; FB.ok("DELETE", `invitations/${FB.uid}/${c}`); majPastilleAmis(); dessiner(); }, { variante: "discret", largeur: 86 })]))] : []));
-      const dem = Object.entries(Amis.demandes);
-      zoneDem.replaceChildren(...(dem.length ? [h("div.ti-sect", {}, `Demandes reçues (${dem.length})`), ...dem.map(([u, x], i) => ligne(x.pseudo || "?", i + 2, "veut être ton ami", "off",
-        [bouton("Accepter", async () => { await Amis.accepter(u); dessiner(); }, { largeur: 92 }), bouton("Refuser", async () => { await Amis.refuser(u); dessiner(); }, { variante: "discret", largeur: 86 })]))] : []));
-      const ids = Object.keys(Amis.liste).sort((a, b) => Number(Amis.statut(Amis.profils[b])[2]) - Number(Amis.statut(Amis.profils[a])[2]));
-      zoneAmis.replaceChildren(h("div.ti-sect", {}, `Mes amis (${ids.length})`), ...(ids.length ? ids.map((u, i) => { const p = Amis.profils[u] || {}, [st, cls] = Amis.statut(p);
-        const act = cls === "jeu" ? bouton("Rejoindre", () => { fermer(); rejoindreSalonAmi(p.salon); }, { variante: "discret", largeur: 100 })
-          : M.lobby && cls === "on" && !autreJeu(p) ? bouton("Inviter", () => Amis.inviter(u), { largeur: 90 })
-          : h("button.lien.retirer-ami", { style: { color: "var(--texte2)", fontSize: "13px" }, onclick: async () => { if (await confirmer("Retirer cet ami ?", `${capitaliser(p.pseudo || "?")} ne sera plus dans ta liste (et toi plus dans la sienne).`, "Retirer")) { await Amis.retirer(u); dessiner(); } } }, "Retirer");
-        const l = ligne(p.pseudo || "?", i, st, cls, act, u); l.style.cursor = "pointer"; l.addEventListener("click", e => { if (!e.target.closest("button")) ficheJoueur(u); }); return l; }) : [h("div.t2", { style: { fontSize: "13px" } }, "Pas encore d'amis : donne ton code ou entre le leur.")]));
-    }
-    dessinerAmis = dessiner; dessiner();
-    return [h("div.ti-code.code-ami", {}, h("div", { style: { flex: 1 } }, h("div.ti-sect", { style: { margin: 0 } }, "Mon code ami"), lblCode),
-        icone("copier", () => { navigator.clipboard?.writeText(Amis.code); msg.style.color = "var(--succes)"; msg.textContent = "Code copié ✓"; }, true, "Copier")),
-      h("div.ligne.ecran-amis", { style: { gap: "8px" } }, champ, bouton("Ajouter", ajouter, { largeur: 96, hauteur: 44 })), msg, zoneInv, zoneDem, zoneAmis];
-  }
-  const minuteur = setInterval(() => { if (ouvert && dessinerAmis) dessinerAmis(); }, 8000);
-  montrer(onglet);
-}
-// connexion à un compte existant, création d'un compte (le joueur de cet appareil y est rattaché) ou mot de passe oublié
-function ouvrirCompte(apres) {
-  if (typeof apres !== "function") apres = accueil;
-  const champ = (type, auto) => h("input.champ", { type, autocomplete: auto, style: { width: "420px", maxWidth: "80vw", fontSize: "16px" } });
-  const mail = champ("email", "email"), mdp = champ("password", "current-password");
-  // 10.8 : pseudo choisi à la création du compte (unique) ; demandé seulement si le joueur n'en a pas encore
-  const chPseudo = h("input.champ.mono", { maxlength: 10, autocomplete: "nickname", style: { width: "420px", maxWidth: "80vw", fontSize: "16px" } });
-  chPseudo.addEventListener("input", () => { const x = nettoyerPseudo(chPseudo.value); if (x !== chPseudo.value) chPseudo.value = x; });
-  const blocPseudo = h("div.col.cache", {}, h("div.t2.gras", { style: { fontSize: "14px", margin: "10px 0 2px" } }, "Pseudo (visible dans les classements)"), chPseudo);
-  const montrerPseudo = v => { blocPseudo.classList.remove("cache"); if (v !== undefined) chPseudo.value = nettoyerPseudo(v); chPseudo.focus(); };
-  async function creer() {
-    const p = nettoyerPseudo(blocPseudo.classList.contains("cache") ? pseudo() : chPseudo.value).trim();
-    if (!p || p === "ANONYME") { montrerPseudo(""); return dire("Choisis ton pseudo : deux joueurs ne peuvent pas avoir le même."); }
-    dire("Vérification du pseudo…", "var(--texte2)");
-    const e = await Pseudos.reserver(p); if (e) { montrerPseudo(p); return dire(e); }
-    agir(Compte.creer);
-  }
-  const msg = h("div.gras", { style: { fontSize: "14px", minHeight: "20px", marginTop: "6px", color: "var(--danger)" } });
-  const dire = (t, c = "var(--danger)") => { msg.textContent = t; msg.style.color = c; };
-  async function agir(action) {
-    dire("Connexion…", "var(--texte2)");
-    const err = await action.call(Compte, mail.value, mdp.value);
-    if (err) return dire(err);
-    o.cacher(); chargerTheme(); apres();
-  }
-  async function oublie() {
-    if (!mail.value.includes("@")) return dire("Entre d'abord ton adresse e-mail.");
-    const err = await Compte.reinitialiser(mail.value);
-    dire(err || `Un e-mail pour choisir un nouveau mot de passe a été envoyé à ${mail.value.trim()}.`, err ? "var(--danger)" : "var(--succes)");
-  }
-  mdp.addEventListener("keydown", e => e.key === "Enter" && agir(Compte.connecter));
-  const lab = t => h("div.t2.gras", { style: { fontSize: "14px", margin: "10px 0 2px" } }, t);
-  const o = superposition(h("div.col", {}, h("div.titre", { style: { fontSize: "28px" } }, "Mon compte"),
-    h("div.t2", { style: { margin: "4px 0 6px" } }, "Le même compte sur ton téléphone, ta tablette et ton ordinateur : tu retrouves partout ton avancement."),
-    blocPseudo, lab("E-mail"), mail, lab("Mot de passe (6 caractères minimum)"), mdp, msg,
-    h("button.lien", { style: { alignSelf: "flex-start", marginTop: "6px" }, onclick: oublie }, "Mot de passe oublié ?"),
-    h("div.ligne", { style: { justifyContent: "flex-end", gap: "8px", marginTop: "18px", flexWrap: "wrap" } },
-      bouton("Annuler", () => o.cacher(), { variante: "discret", largeur: 110 }),
-      bouton("Créer le compte", creer, { variante: "secondaire", largeur: 160 }),
-      bouton("Se connecter", () => agir(Compte.connecter), { largeur: 150 }))), 480);
-  o.montrer(); mail.focus();
-}
+// 11.8 : panneau Profil / Amis, fenêtre « Mon compte » et pseudo obligatoire : ceux du socle (SOCLE_JEUX), avec les options de SMOUT (voir Amis)
+function changerPseudo(apres) { Socle.panneauProfil("profil", typeof apres === "function" ? apres : null); }  // (appelée aussi comme gestionnaire de clic)
+function ecranAmis(retour) { Socle.panneauProfil("amis", typeof retour === "function" ? retour : null); }
+function panneauProfil(onglet = null, apres = null) { Socle.panneauProfil(onglet || "amis", typeof apres === "function" ? apres : null); }
+function ouvrirCompte(apres) { Socle.ouvrirCompte(typeof apres === "function" ? apres : accueil); }
 
 /* ------------------------------------------------------------------ solo (modes : libre, mdj, marathon) */
 const TITRES = { libre: "Solo", mdj: "Mot du jour", marathon: "Marathon" };
@@ -1458,28 +1318,13 @@ document.addEventListener("visibilitychange", () => {
   for (const e of [...enVol]) if (e.t <= cacheeDepuis + 500) e.ac.abort();
 });
 window.addEventListener("pageshow", ev => { if (ev.persisted) for (const e of [...enVol]) e.ac.abort(); });
+// 11.8 : jeton, identifiant et heure du serveur : ceux du socle (Socle.FB, session socle_session commune aux jeux).
+// SMOUT garde ses requêtes : chemins sous /smout (ou absolus : /socle/…, /v7/… en lecture), garde du spectateur, keepalive.
 const FB = {
-  uid: "", jetonId: null, refresh: lireConfig().auth_refresh || null, expire: 0, offset: 0, enCours: null,  // même joueur d'une visite à l'autre (reprise de partie)
-  async jeton() {
-    const rt = lireConfig().auth_refresh || null;
-    if (rt !== this.refresh) { this.refresh = rt; this.jetonId = null; this.expire = 0; }  // connexion / déconnexion faite sur la page Compte
-    if (this.jetonId && Date.now() / 1000 < this.expire - 120) return this.jetonId;
-    if (this.enCours) return this.enCours;
-    this.enCours = (async () => {
-      try {
-        if (this.refresh) {
-          const r = await fetchLimite(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(this.refresh)}` });
-          if (r.ok) { const d = await r.json(); this.appliquer(d.id_token, d.refresh_token, d.user_id, d.expires_in); return this.jetonId; }
-          if (lireConfig().compte_email) majConfig({ compte_email: null, compte_sync: null, compte_expire: true });  // session du compte refusée (mot de passe changé…) : déconnecté
-        }
-        const r = await fetchLimite(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
-        if (r.ok) { const d = await r.json(); this.appliquer(d.idToken, d.refreshToken, d.localId, d.expiresIn); }
-      } catch (e) { console.error(e); }
-      return this.jetonId;
-    })();
-    try { return await this.enCours; } finally { this.enCours = null; }
-  },
-  appliquer(t, r, uid, exp) { if (r && r !== this.refresh) majConfig({ auth_refresh: r }); this.jetonId = t; this.refresh = r; this.uid = uid; this.expire = Date.now() / 1000 + Number(exp); },
+  get uid() { return Socle.FB.uid; }, get jetonId() { return Socle.FB.jetonId; },
+  get offset() { return Socle.FB.offset; }, set offset(v) { Socle.FB.offset = v; },
+  base() { return Socle.FB.urls.base; },  // vrai projet, ou faux serveur des tests (?test=1&fb=…)
+  jeton() { return Socle.FB.jeton(); },
   async req(method, path, data, keepalive = false) {
     if (!path || path.endsWith("/") || path.includes("//")) return { ok: false };  // salon déjà quitté : rien à lire
     if (method !== "GET" && path.startsWith("/") && !path.startsWith(SOCLE)) return { ok: false };  // 11.6 : /v7 en lecture seule
@@ -1488,7 +1333,7 @@ const FB = {
       // 9.1 : un spectateur n'écrit rien dans la partie (seulement sa fiche de spectateur, ses demandes, son horloge, son compte)
       if (method !== "GET" && typeof M !== "undefined" && M.spectateur && !/^(horloge|comptes|demandes|profils|amis|amis_demandes|invitations|codes_amis|pseudos)\/|^\/socle\/|\/spectateurs\//.test(path)) return { ok: false };
       const avant = Date.now();
-      const r = await (keepalive ? fetch : fetchLimite)(`${FIREBASE_URL}${path.startsWith("/") ? path.slice(1) : RACINE + "/" + path}.json?auth=${t}`, { method, keepalive, headers: { "Content-Type": "application/json" }, body: data === undefined ? undefined : JSON.stringify(data) });
+      const r = await (keepalive ? fetch : fetchLimite)(`${this.base()}${path.startsWith("/") ? path.slice(1) : RACINE + "/" + path}.json?auth=${t}`, { method, keepalive, headers: { "Content-Type": "application/json" }, body: data === undefined ? undefined : JSON.stringify(data) });
       let j = null; try { j = await r.json(); } catch (e) {}
       if (method !== "GET" && typeof M !== "undefined" && M.lobby && path.startsWith(`lobbies/${M.lobby}`)) M.ecrit = Date.now();  // 11.1 : le flux doit d'abord montrer cette écriture
       return { ok: r.ok, data: j, rtt: Date.now() - avant, avant };
@@ -1502,7 +1347,7 @@ const FB = {
   async get(path) { const r = await this.req("GET", path); return r.ok ? r.data : null; },
   async ok(method, path, data) { return (await this.req(method, path, data)).ok; },
   patch(path, data) { this.req("PATCH", path, data); }, put(path, data) { this.req("PUT", path, data); }, del(path) { this.req("DELETE", path); },
-  maintenant() { return Date.now() / 1000 + this.offset; },
+  maintenant() { return Socle.FB.maintenant(); },
 };
 const SV = { ".sv": "timestamp" };
 // 11.1 : applique un événement du flux Firebase (« put » sur un chemin) à la copie locale ; renvoie la nouvelle racine
@@ -1516,89 +1361,34 @@ function appliquerFlux(racine, chemin, val) {
   return racine;
 }
 
-/* ------------------------------------------------------------------ compte (identique à compte.py)
+/* ------------------------------------------------------------------ compte (11.8 : celui du socle)
    Sans compte : un joueur anonyme par appareil. « Créer un compte » rattache ce joueur à l'e-mail (même identifiant) ;
    « Se connecter » ailleurs reprend ce joueur et son avancement (le compte remplace les données de l'appareil).
-   L'avancement est copié sous /smout/comptes/<uid> (lisible par son seul propriétaire), envoyé après chaque changement, relu au chargement. */
-const CLES_SYNCHRO = ["pseudo", "theme", "custom_themes", "daltonien", "user_zoom", "nb_essais", "nb_lettres_min", "nb_lettres_max", "difficile",
-  "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat"];
-const ERREURS_COMPTE = {
-  EMAIL_EXISTS: "Cette adresse a déjà un compte : utilise « Se connecter ».", INVALID_EMAIL: "Adresse e-mail invalide.", MISSING_PASSWORD: "Entre un mot de passe.",
-  WEAK_PASSWORD: "Mot de passe trop court (6 caractères minimum).", INVALID_LOGIN_CREDENTIALS: "E-mail ou mot de passe incorrect.",
-  INVALID_PASSWORD: "E-mail ou mot de passe incorrect.", EMAIL_NOT_FOUND: "E-mail ou mot de passe incorrect.", USER_DISABLED: "Ce compte est désactivé.",
-  TOO_MANY_ATTEMPTS_TRY_LATER: "Trop d'essais : réessaie dans quelques minutes.", OPERATION_NOT_ALLOWED: "Les comptes ne sont pas encore activés sur le serveur.",
-  CREDENTIAL_TOO_OLD_LOGIN_AGAIN: "Reconnecte-toi puis réessaie." };
-const PAS_DE_RESEAU = "Connexion au serveur impossible. Vérifie ta connexion internet.";
-const Compte = {
-  minuteur: null, bloque: false,
-  email() { return lireConfig().compte_email || null; },
-  async identite(op, corps) {
-    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${op}?key=${FIREBASE_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
-    let d = null; try { d = await r.json(); } catch (e) {} return { ok: r.ok, d };
-  },
-  erreur(d) { const c = String((((d || {}).error) || {}).message || "").split(" ")[0]; return ERREURS_COMPTE[c] || (c ? "Erreur du serveur : " + c : PAS_DE_RESEAU); },
-  // crée le compte en y rattachant le joueur de cet appareil (même identifiant, avancement conservé) ; renvoie null ou un message d'erreur
-  async creer(mail, mdp) {
-    mail = (mail || "").trim().toLowerCase();
-    try {
-      const t = await FB.jeton(); if (!t) return PAS_DE_RESEAU;
-      // signUp + idToken = rattachement (même identifiant) ; « update » est refusé quand la protection contre l'énumération des e-mails est active
-      const { ok, d } = await this.identite("signUp", { idToken: t, email: mail, password: mdp || "", returnSecureToken: true });
-      if (!ok) return this.erreur(d);
-      if (d.idToken) FB.appliquer(d.idToken, d.refreshToken, d.localId, d.expiresIn || 3600);
-      majConfig({ compte_email: mail, compte_expire: null }); await this.pousser(); return null;
-    } catch (e) { return PAS_DE_RESEAU; }
-  },
-  // connexion : l'avancement du compte remplace celui de l'appareil (s'il n'en a pas, celui de l'appareil est envoyé)
-  async connecter(mail, mdp) {
-    mail = (mail || "").trim().toLowerCase();
-    try {
-      const { ok, d } = await this.identite("signInWithPassword", { email: mail, password: mdp || "", returnSecureToken: true });
-      if (!ok) return this.erreur(d);
-      FB.appliquer(d.idToken, d.refreshToken, d.localId, d.expiresIn || 3600);
-      majConfig({ compte_email: mail, compte_sync: null, compte_expire: null });
-      if (!(await this.tirer())) await this.pousser(); return null;
-    } catch (e) { return PAS_DE_RESEAU; }
-  },
-  async reinitialiser(mail) {
-    try { const { ok, d } = await this.identite("sendOobCode", { requestType: "PASSWORD_RESET", email: (mail || "").trim().toLowerCase() }); return ok ? null : this.erreur(d); }
-    catch (e) { return PAS_DE_RESEAU; }
-  },
-  // quitte le compte sur cet appareil : l'avancement local reste, un nouveau joueur anonyme sera créé au besoin
-  deconnecter() { majConfig({ compte_email: null, compte_sync: null, auth_refresh: null }); FB.jetonId = null; FB.refresh = null; FB.uid = ""; FB.expire = 0; },
-  async pousser() {
-    if (!this.email() || !(await FB.jeton())) return false;
-    const c = lireConfig(), donnees = Object.fromEntries(CLES_SYNCHRO.filter(k => k in c).map(k => [k, c[k]]));
-    if (!(await FB.ok("PUT", `comptes/${FB.uid}`, { maj: SV, donnees: JSON.stringify(donnees) }))) return false;
-    const m = await FB.get(`comptes/${FB.uid}/maj`); if (typeof m === "number") majConfig({ compte_sync: m }); return true;
-  },
-  // relit le compte : s'il est plus récent que la dernière synchronisation, il remplace l'avancement de l'appareil (true si appliqué)
-  async tirer() {
-    if (!this.email() || !(await FB.jeton())) return false;
-    const d = await FB.get(`comptes/${FB.uid}`);
-    if (!d || typeof d.maj !== "number" || d.maj <= (lireConfig().compte_sync || 0)) return false;
-    let donnees = {}; try { donnees = JSON.parse(d.donnees || "{}"); } catch (e) {}
-    const maj = Object.fromEntries(CLES_SYNCHRO.map(k => [k, k in donnees ? donnees[k] : null])); maj.compte_sync = d.maj;
-    // 9.17 : un mot du jour déjà joué sur cet appareil (même avant de se connecter) reste joué : pas de 2e partie le même jour
-    const local = lireConfig().last_mdj || "";
-    // 10.1 : mot du jour débloqué par l'outil d'administration (debloquer-mdj.yml) : la partie de ce jour-là sur cet appareil ne bloque plus
-    const debloque = !!donnees.mdj_deblocage && donnees.mdj_deblocage === local && lireConfig().mdj_debloque_vu !== donnees.mdj_deblocage;
-    const plusRecent = !debloque && local > (maj.last_mdj || "");
-    const rl = lireConfig().mdj_resultat;  // 10.7 : grille du jour gardée si le compte n'en a pas (synchro d'une ancienne version) et qu'elle est du jour joué
-    if (!maj.mdj_resultat && rl && rl.d && rl.d === (maj.last_mdj || local)) maj.mdj_resultat = rl;
-    if (debloque) { maj.mdj_debloque_vu = donnees.mdj_deblocage; maj.mdj_resultat = null; maj.mdj_en_cours = null; maj.mdj_temps = null; }
-    if (plusRecent) { maj.last_mdj = local; maj.mdj_en_cours = null; }
-    this.bloque = true; try { majConfig(maj); } finally { this.bloque = false; }
-    if (plusRecent) this.pousser();
-    return true;
-  },
-  apresMaj(cles) {  // envoi automatique, regroupé (au plus un envoi toutes les 2 s)
-    if (this.bloque || !this.email() || !cles.some(k => CLES_SYNCHRO.includes(k)) || this.minuteur) return;
-    this.minuteur = setTimeout(() => { this.minuteur = null; this.pousser(); }, 2000);
-  },
-  async demarrer() { if (this.email() && (await this.tirer())) { chargerTheme(); if (enAccueil) accueil(); } },
-};
-APRES_MAJ_CONFIG.push(cles => Compte.apresMaj(cles));
+   L'avancement (champs CLES_SYNCHRO de smout_config) est copié sous /socle/comptes/<uid>/smout par le socle, envoyé après chaque
+   changement, relu au chargement ; l'ancien emplacement /smout/comptes/<uid> est repris par le socle (lu, jamais modifié). */
+const CLES_SYNCHRO = ["theme", "custom_themes", "daltonien", "user_zoom", "nb_essais", "nb_lettres_min", "nb_lettres_max", "difficile",
+  "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat"];  // (11.8 : le pseudo est dans la session du socle)
+const PAS_DE_RESEAU = Socle.Compte.PAS_DE_RESEAU;
+const Compte = Socle.Compte;
+// avancement du compte relu (socle : jeu.fusionner) : champs à écrire dans smout_config ; le mot du jour de l'appareil est protégé
+function fusionnerCompte(local, donnees) {
+  const maj = Object.fromEntries(CLES_SYNCHRO.map(k => [k, k in donnees ? donnees[k] : null]));
+  // 9.17 : un mot du jour déjà joué sur cet appareil (même avant de se connecter) reste joué : pas de 2e partie le même jour
+  const jour = local.last_mdj || "";
+  // 10.1 : mot du jour débloqué par l'outil d'administration (debloquer-mdj.yml) : la partie de ce jour-là sur cet appareil ne bloque plus
+  const debloque = !!donnees.mdj_deblocage && donnees.mdj_deblocage === jour && local.mdj_debloque_vu !== donnees.mdj_deblocage;
+  const plusRecent = !debloque && jour > (maj.last_mdj || "");
+  const rl = local.mdj_resultat;  // 10.7 : grille du jour gardée si le compte n'en a pas et qu'elle est du jour joué
+  if (!maj.mdj_resultat && rl && rl.d && rl.d === (maj.last_mdj || jour)) maj.mdj_resultat = rl;
+  if (debloque) { maj.mdj_debloque_vu = donnees.mdj_deblocage; maj.mdj_resultat = null; maj.mdj_en_cours = null; maj.mdj_temps = null; }
+  if (plusRecent) { maj.last_mdj = jour; maj.mdj_en_cours = null; }
+  return maj;  // (le socle renvoie ensuite le résultat au compte)
+}
+let envoiCompte = null;
+APRES_MAJ_CONFIG.push(cles => {  // envoi automatique, regroupé (au plus un envoi toutes les 2 s ; le socle renvoie aussi toutes les 10 s hors partie)
+  if (Compte.bloque || !Compte.email() || !cles.some(k => CLES_SYNCHRO.includes(k)) || envoiCompte) return;
+  envoiCompte = setTimeout(() => { envoiCompte = null; Compte.pousser(); }, 2000);
+});
 
 /* ------------------------------------------------------------------ multijoueur : état commun (équivalent de PageMulti) */
 const M = {
@@ -1650,7 +1440,7 @@ const M = {
     if (!window.EventSource || this.flux || Date.now() - (this.fluxEchec || 0) < 3000) return;
     const f = this.flux = { code, pret: false, vu: 0, data: null, es: null };
     const t = await FB.jeton(); if (!t || this.flux !== f || this.lobby !== code) { if (this.flux === f) this.flux = null; return; }
-    const es = f.es = new EventSource(`${FLUX_URL}${RACINE}/lobbies/${code}.json?auth=${t}`);
+    const es = f.es = new EventSource(`${FB.base()}${RACINE}/lobbies/${code}.json?auth=${t}`);
     const recevoir = (ev, patch) => {
       if (this.flux !== f) return;
       if (this.lobby !== f.code) return this.fermerFlux();  // salon quitté
@@ -1724,7 +1514,7 @@ const M = {
     if (!Object.keys(joueurs).length) await this.supprimerSalon(code);
   },
 };
-window.addEventListener("pagehide", () => { if (M.lobby && FB.jetonId) fetch(`${FIREBASE_URL}${RACINE}/lobbies/${M.lobby}/${M.spectateur ? "spectateurs" : "players"}/${FB.uid}.json?auth=${FB.jetonId}`, { method: "DELETE", keepalive: true }); });
+window.addEventListener("pagehide", () => { if (M.lobby && FB.jetonId) fetch(`${FB.base()}${RACINE}/lobbies/${M.lobby}/${M.spectateur ? "spectateurs" : "players"}/${FB.uid}.json?auth=${FB.jetonId}`, { method: "DELETE", keepalive: true }); });
 const preuveSalon = async (code, mdp) => mdp ? (await sha256hex(`${code}:${mdp}`)).slice(0, 32) : null;
 const enCodes = res => res.map(e => e === "bien" ? "B" : e === "mal" ? "M" : "A");
 const deCode = c => c === "B" ? "bien" : c === "M" ? "mal" : "absent";
@@ -1832,150 +1622,95 @@ async function demanderARegarder(c, motDePasse, preuve) {
   return true;
 }
 
-/* ------------------------------------------------------------------ amis (9.2)
-   Réservé aux comptes e-mail (même joueur sur tous les appareils). Code ami (codes_amis/<CODE> → uid), profil public
-   (profils/<uid> : pseudo, code, vu, salon), liste (amis/<uid>/<ami>), demandes (amis_demandes/<cible>/<de>),
-   invitations (invitations/<cible>/<code du salon>) : on rejoint sans taper le code, le mot de passe reste demandé.
-   Même logique que amis.py côté PC. */
-const ALPHA_AMI = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-// 11.5 : nom de l'autre jeu de la plateforme auquel joue un ami (profil /socle : jeu = "remomy"…), sinon null
-const NOMS_JEUX = { remomy: "RÉMOMY" };
-const autreJeu = p => p && p.jeu && p.jeu !== "smout" ? NOMS_JEUX[p.jeu] || String(p.jeu).toUpperCase() : null;
-const Amis = {
-  code: "", liste: {}, profils: {}, demandes: {}, invitations: {}, vues: new Set(), minuteur: null, n: 0,
-  actif() { return !!Compte.email() && !!FB.uid; },
-  assurerProfil() {  // 11.5 : un seul à la fois (minuteur et écran Amis en même temps : la reprise ne se fait qu'une fois)
-    if (!this.profilEnCours) this.profilEnCours = this.assurerProfil1().finally(() => { this.profilEnCours = null; });
-    return this.profilEnCours;
-  },
-  async assurerProfil1() {
-    // 11.5 : une lecture qui échoue (pas encore connecté, hors ligne) n'est jamais prise pour « pas de profil » : rien n'est écrit
-    // (avant, un nouveau code ami était tiré et la date d'arrivée écrasée)
-    if (!(await FB.jeton()) || !FB.uid) return;
-    const lu = await FB.req("GET", `${SOCLE}profils/${FB.uid}`); if (!lu.ok) return;
-    const existant = lu.data;
-    let pr = existant;
-    if (!pr) { pr = await this.reprendreV7(); if (pr === undefined) return; }  // 11.5 : première ouverture depuis le passage au socle : reprise de /v7
-    pr = pr || {};
-    if (existant && existant.pseudo && pseudoAnonyme()) majConfig({ pseudo: nettoyerPseudo(existant.pseudo), pseudo_reserve: nettoyerPseudo(existant.pseudo) });  // pseudo choisi dans un autre jeu de la plateforme
-    let code = pr.code || "";
-    if (code) { const c = await FB.req("GET", `${SOCLE}codes_amis/${code}`); if (!c.ok) return; if (c.data !== FB.uid) code = ""; }
-    if (!code) {
-      code = "";
-      for (let i = 0; i < 8 && !code; i++) { const c = Array.from({ length: 6 }, () => ALPHA_AMI[Math.floor(Math.random() * ALPHA_AMI.length)]).join(""); if (!(await FB.get(`${V7}codes_amis/${c}`)) && await FB.ok("PUT", `${SOCLE}codes_amis/${c}`, FB.uid)) code = c; }  // libre sous /socle et sous /v7
-    }
-    this.code = code;
-    await FB.ok("PATCH", `${SOCLE}profils/${FB.uid}`, Object.assign({ pseudo: pseudo(), code, vu: SV, salon: M.lobby || "", jeu: "smout" }, existant && existant.cree ? {} : { cree: pr.cree || SV }));
-  },
-  // 11.5 : compte de SMOUT d'avant le socle (données seulement sous /v7) : pseudo (s'il est à lui ou réservé par personne), code ami, date d'arrivée,
-  // amis et demandes reçues recopiés sous /socle (les règles de /socle vérifient ces copies contre /v7). /v7 n'est ni modifié ni supprimé.
-  async reprendreV7() {  // undefined si la lecture de /v7 échoue (on réessaiera), null s'il n'y a rien à reprendre
-    const l7 = await FB.req("GET", `${V7}profils/${FB.uid}`); if (!l7.ok) return undefined;
-    const p7 = l7.data;
-    if (!p7) return null;
-    const pr = {}, ps = pseudoAnonyme() ? nettoyerPseudo(p7.pseudo || "").trim() : pseudo(), k = encodeURIComponent(ps);
-    if (ps && ps !== "ANONYME") {
-      const [v7, sc] = await Promise.all([FB.get(`${V7}pseudos/${k}`), FB.get(`${SOCLE}pseudos/${k}`)]);
-      if ((!v7 || v7 === FB.uid) && (sc === FB.uid || (!sc && await FB.ok("PUT", `${SOCLE}pseudos/${k}`, FB.uid)))) { pr.pseudo = ps; majConfig({ pseudo: ps, pseudo_reserve: ps }); }
-    }
-    if (p7.code) { const sc = await FB.get(`${SOCLE}codes_amis/${p7.code}`); if (sc === FB.uid || (!sc && await FB.ok("PUT", `${SOCLE}codes_amis/${p7.code}`, FB.uid))) pr.code = p7.code; }
-    if (typeof p7.cree === "number") pr.cree = p7.cree;
-    const [amis, dem] = await Promise.all([FB.get(`${V7}amis/${FB.uid}`), FB.get(`${V7}amis_demandes/${FB.uid}`)]);
-    await Promise.all(Object.keys(amis || {}).map(u => FB.ok("PUT", `${SOCLE}amis/${FB.uid}/${u}`, true)));
-    await Promise.all(Object.entries(dem || {}).filter(([, x]) => x && x.pseudo && typeof x.t === "number").map(([u, x]) => FB.ok("PUT", `${SOCLE}amis_demandes/${FB.uid}/${u}`, { pseudo: String(x.pseudo).slice(0, 30), t: x.t })));
-    return pr;
-  },
-  async tic() {  // signe de vie (toutes les 30 s) et relève des demandes et invitations (toutes les 10 s)
-    if (!Compte.email()) { this.code = ""; this.couper(); this.majBandeau(); return; }  // sans compte : rien (pas de connexion ouverte pour rien)
-    if (!FB.uid && !(await FB.jeton())) return;
-    if (!this.code || this.uidCode !== FB.uid) { this.uidCode = FB.uid; await this.assurerProfil(); }  // (autre compte : autre code)
-    else if (this.n++ % 3 === 0) FB.patch(`${SOCLE}profils/${FB.uid}`, { pseudo: pseudo(), vu: SV, salon: M.lobby || "", jeu: "smout" });
-    if (this.n % 3 === 1) Classements.pousser();  // 9.4 : classements (seulement si les valeurs ont changé)
-    if (this.n % 3 === 2 && !enJeu) Compte.tirer().then(neuf => { if (neuf) { chargerTheme(); if (enAccueil) accueil(); } }).catch(() => {});  // 10.2 : correction faite par l'administrateur appliquée sans relancer
-    await this.relever(); this.ecouter();
-  },
-  async relever() {  // demandes d'amis et invitations reçues
-    this.demandes = await FB.get(`${SOCLE}amis_demandes/${FB.uid}`) || {};
+/* ------------------------------------------------------------------ amis (9.2 ; 11.8 : ceux du socle)
+   Réservé aux comptes e-mail. Code ami, profil public, liste, demandes : module Amis du socle (sous /socle, panneau Profil / Amis).
+   SMOUT y ajoute ses options : salon de l'ami (Rejoindre), Inviter dans son salon, fiche joueur, invitations reçues
+   (smout/invitations/<cible>/<code du salon> : on rejoint sans taper le code, le mot de passe reste demandé), série 🔥, notifications. */
+const autreJeu = p => p && p.jeu && p.jeu !== "smout" ? Socle.NOMS_JEUX[p.jeu] || String(p.jeu).toUpperCase() : null;  // 11.5 : ami dans un autre jeu
+const Amis = Socle.Amis;
+{  // 10.0 : vraie notification à l'ami (demande d'ami, demande acceptée)
+  const demander = Amis.demander, accepter = Amis.accepter;
+  Amis.demander = async function (uid) { const r = await demander.call(this, uid); if (r === null) Notifs.envoyer("ami", uid); return r; };
+  Amis.accepter = async function (de) { await accepter.call(this, de); Notifs.envoyer("accepte", de); };
+}
+const Invitations = {
+  minuteur: null, n: 0, flux: null, uidFlux: "",
+  async relever() {  // invitations reçues (de moins de 10 min)
     const inv = await FB.get(`invitations/${FB.uid}`) || {}, now = FB.maintenant() * 1000;
-    this.invitations = Object.fromEntries(Object.entries(inv).filter(([, v]) => v && now - (v.t || 0) < 10 * 60000));
-    this.majBandeau(); majPastilleAmis();
+    Amis.invitations = Object.fromEntries(Object.entries(inv).filter(([, v]) => v && now - (v.t || 0) < 10 * 60000));
+    Amis.signaler();  // pastille, bandeau, panneau
   },
-  // 10.0 : flux Firebase (connexion ouverte) : une demande ou une invitation s'affiche aussitôt ; le relevé toutes les 10 s reste en secours
+  // 10.0 : flux Firebase : une invitation s'affiche aussitôt ; le relevé toutes les 10 s reste en secours (demandes d'amis : flux du socle)
   async ecouter() {
     if (this.flux && this.uidFlux === FB.uid) return;
     this.couper(); if (!window.EventSource || !Compte.email()) return;
     const t = await FB.jeton(); if (!t || this.flux) return;
     const vite = () => { clearTimeout(this.attente); this.attente = setTimeout(() => this.relever(), 150); };
     this.uidFlux = FB.uid;
-    this.flux = ["socle/amis_demandes", `${RACINE}/invitations`].map(c => {  // 11.5 : demandes d'amis sous /socle
-      const es = new EventSource(`${FIREBASE_URL}${c}/${FB.uid}.json?auth=${t}`);
-      es.addEventListener("put", vite); es.addEventListener("patch", vite);
-      es.addEventListener("auth_revoked", () => this.couper()); es.addEventListener("cancel", () => this.couper());
-      es.onerror = () => this.couper();  // coupé (jeton expiré, réseau…) : rouvert au prochain relevé
-      return es;
-    });
+    const es = this.flux = new EventSource(`${FB.base()}${RACINE}/invitations/${FB.uid}.json?auth=${t}`);
+    es.addEventListener("put", vite); es.addEventListener("patch", vite);
+    es.addEventListener("auth_revoked", () => this.couper()); es.addEventListener("cancel", () => this.couper());
+    es.onerror = () => this.couper();  // coupé (jeton expiré, réseau…) : rouvert au prochain relevé
   },
-  couper() { (this.flux || []).forEach(e => e.close()); this.flux = null; },
-  demarrer() { if (!this.minuteur) { this.minuteur = setInterval(() => this.tic(), 10000); this.tic(); } },
-  async ajouter(codeBrut) {
-    const code = String(codeBrut || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (code.length !== 6) return "Un code ami fait 6 caractères.";
-    const uid = await FB.get(`${SOCLE}codes_amis/${code}`) || await FB.get(`${V7}codes_amis/${code}`);  // 11.5 : ou ancien code (joueur pas encore passé au socle)
-    if (!uid) return "Aucun joueur avec ce code.";
-    if (uid === FB.uid) return "C'est ton propre code.";
-    return this.demander(uid);
+  couper() { if (this.flux) this.flux.close(); this.flux = null; },
+  async tic() {  // toutes les 10 s (comptes seulement) : invitations, classements, corrections de l'administrateur
+    if (!Amis.actif()) { this.couper(); if (Object.keys(Amis.invitations || {}).length) { Amis.invitations = {}; Amis.signaler(); } return; }
+    const n = this.n++;
+    if (n % 3 === 1) Classements.pousser();  // 9.4 : classements (seulement si les valeurs ont changé)
+    if (n % 3 === 2 && !enJeu) Compte.tirer().catch(() => {});  // 10.2 : correction faite par l'administrateur appliquée sans relancer (voir apresSynchro)
+    await this.relever(); this.ecouter();
   },
-  // 9.15 : demande d'ami vérifiée dans la base (et plus dans des listes locales parfois pas encore chargées) :
-  // déjà amis → refusé ; il m'avait déjà demandé → on devient amis ; demande déjà envoyée → pas de doublon.
-  // Renvoie null (demande envoyée), un message commençant par « ✓ » (réussite) ou un message d'erreur.
-  async demander(uid) {
-    if (!uid || uid === FB.uid) return "C'est toi.";
-    const [deja, recue, envoyee] = await Promise.all([FB.get(`${SOCLE}amis/${FB.uid}/${uid}`), FB.get(`${SOCLE}amis_demandes/${FB.uid}/${uid}`), FB.get(`${SOCLE}amis_demandes/${uid}/${FB.uid}`)]);
-    if (deja) { this.liste[uid] = true; return "Vous êtes déjà amis."; }
-    if (recue) { await this.accepter(uid); return "✓ Vous êtes maintenant amis"; }
-    if (envoyee) return "Demande déjà envoyée : elle attend sa réponse.";
-    if (!(await FB.ok("PUT", `${SOCLE}amis_demandes/${uid}/${FB.uid}`, { pseudo: pseudo(), t: SV }))) return PAS_DE_RESEAU;
-    Notifs.envoyer("ami", uid); return null;
-  },
-  async accepter(de) {
-    await FB.ok("PUT", `${SOCLE}amis/${FB.uid}/${de}`, true); await FB.ok("PUT", `${SOCLE}amis/${de}/${FB.uid}`, true);
-    await FB.ok("DELETE", `${SOCLE}amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; this.liste[de] = true; majPastilleAmis(); Notifs.envoyer("accepte", de);
-  },
-  async refuser(de) { await FB.ok("DELETE", `${SOCLE}amis_demandes/${FB.uid}/${de}`); delete this.demandes[de]; majPastilleAmis(); },
-  async retirer(ami) {
-    await FB.ok("DELETE", `${SOCLE}amis/${FB.uid}/${ami}`); await FB.ok("DELETE", `${SOCLE}amis/${ami}/${FB.uid}`); delete this.liste[ami];  // 11.6 : les règles /smout ne regardent plus que /socle
-  },
-  async charger() {
-    this.liste = await FB.get(`${SOCLE}amis/${FB.uid}`) || {};
-    const ids = Object.keys(this.liste); const pr = await Promise.all(ids.map(u => FB.get(`${SOCLE}profils/${u}`)));
-    // 11.5 : ami qui n'a pas encore ouvert un jeu à jour (pas de profil sous /socle) : son profil de SMOUT (/v7)
-    const v7 = await Promise.all(ids.map((u, i) => pr[i] ? null : FB.get(`${V7}profils/${u}`)));
-    ids.forEach((u, i) => this.profils[u] = pr[i] || (v7[i] ? { pseudo: v7[i].pseudo, vu: v7[i].vu, salon: v7[i].salon || "" } : {}));
-  },
-  statut(p) {  // [texte, classe de la pastille, en ligne ?]
-    const age = FB.maintenant() * 1000 - ((p || {}).vu || 0);
-    if (age < 75000) return autreJeu(p) ? [`Joue à ${autreJeu(p)}`, "on", true] : p.salon ? [`Dans un salon · ${p.salon}`, "jeu", true] : ["En ligne", "on", true];  // 11.5 : ami dans un autre jeu de la plateforme
-    const j = Math.floor(age / 86400000), hh = Math.floor(age / 3600000), mn = Math.max(1, Math.floor(age / 60000));
-    return [(p && p.vu) ? `Hors ligne · il y a ${j ? j + " j" : hh ? hh + " h" : mn + " min"}` : "Hors ligne", "off", false];
-  },
+  demarrer() { if (!this.minuteur) { this.minuteur = setInterval(() => this.tic(), 10000); setTimeout(() => this.tic(), 1500); } },
   async inviter(ami) {
     const code = M.lobby, ok = code && await FB.ok("PUT", `invitations/${ami}/${code}`, { de: FB.uid, pseudo: pseudo(), t: SV });
     if (ok) Notifs.envoyer("invitation", ami, code); return ok;
   },
-  // bandeau en haut de tous les écrans (sauf en pleine partie) : invitation ou demande d'ami
-  majBandeau() {
-    let b = document.querySelector(".bandeau-inv"); const fermer = () => { if (b) b.remove(); };
-    if (enJeu || !this.actif()) return fermer();
-    const inv = Object.entries(this.invitations).find(([c]) => !this.vues.has("i" + c) && c !== M.lobby);
-    const dem = !inv && Object.entries(this.demandes).find(([u]) => !this.vues.has("d" + u));
-    if (!inv && !dem) return fermer();
-    const cle = inv ? "i" + inv[0] : "d" + dem[0]; if (b && b.dataset.cle === cle) return; fermer();
-    const nom = capitaliser((inv ? inv[1] : dem[1]).pseudo || "?");
-    b = h("div.bandeau-inv", { "data-cle": cle }, avatar(nom, 34, 1), h("div.txt", {}, h("b", {}, nom), inv ? " t'invite dans son salon" : " veut être ton ami"),
-      bouton(inv ? "Rejoindre" : "Voir", () => { this.vues.add(cle); b.remove(); if (inv) rejoindreInvitation(inv[0]); else ecranAmis(); }, { largeur: 110 }),
-      bouton("Ignorer", () => { this.vues.add(cle); b.remove(); if (inv) FB.ok("DELETE", `invitations/${FB.uid}/${inv[0]}`); this.majBandeau(); }, { variante: "discret", largeur: 96 }));
+  ignorer(c) { Amis.vues.add("i" + c); delete Amis.invitations[c]; FB.ok("DELETE", `invitations/${FB.uid}/${c}`); Amis.signaler(); },
+  // bandeau en haut des écrans (le socle l'enlève en pleine partie et panneau ouvert) : invitation reçue ; vrai s'il est affiché
+  bandeau() {
+    let b = document.querySelector(".bandeau-jeu");
+    const inv = invitationsRecues().find(([c]) => !Amis.vues.has("i" + c));
+    if (!inv) { if (b) b.remove(); return false; }
+    const cle = "i" + inv[0]; if (b && b.dataset.cle === cle) return true; if (b) b.remove();
+    const nom = capitaliser(inv[1].pseudo || "?");
+    b = h("div.bandeau-inv.bandeau-jeu", { "data-cle": cle }, avatar(nom, 34, 1), h("div.txt", {}, h("b", {}, nom), " t'invite dans son salon"),
+      bouton("Rejoindre", () => { Amis.vues.add(cle); b.remove(); rejoindreInvitation(inv[0]); }, { largeur: 110 }),
+      bouton("Ignorer", () => { b.remove(); this.ignorer(inv[0]); }, { variante: "discret", largeur: 96 }));
     b.querySelector(".btn").classList.add("inv-oui"); document.body.append(b);
+    return true;
   },
+};
+// 9.14 : série du mot du jour de chaque ami (🔥 à côté du pseudo dans le panneau du socle, retrouvé par son pseudo, unique)
+let seriesAmis = {}, lectureSeries = 0;
+function flammesAmis() {
+  const parNom = {}; for (const [u, p] of Object.entries(Amis.profils)) if (Amis.liste[u] && p && p.pseudo) parNom[capitaliser(p.pseudo)] = u;
+  document.querySelectorAll(".tiroir-profil .ti-ami .n").forEach(n => { if (n.querySelector(".flamme")) return; const u = parNom[n.textContent]; if (u && seriesAmis[u]) n.append(flamme(seriesAmis[u])); });
+}
+// options de SMOUT pour le panneau Amis du socle (Socle.brancher({ amis }))
+const OPTIONS_AMIS = {
+  statut(p) {  // ami en ligne dans SMOUT : « En ligne » ou « Dans un salon · CODE » ; sinon le statut du socle (autre jeu, hors ligne)
+    if (FB.maintenant() * 1000 - (p.vu || 0) >= 75000 || autreJeu(p)) return null;
+    return p.salon ? [`Dans un salon · ${p.salon}`, "jeu", true] : ["En ligne", "on", true];
+  },
+  actions(u, p, ctx) {
+    const cls = Amis.statut(p)[1];
+    if (cls === "jeu") return bouton("Rejoindre", () => { ctx.fermer(); rejoindreSalonAmi(p.salon); }, { variante: "discret", largeur: 100 });
+    if (M.lobby && cls === "on" && !autreJeu(p)) return bouton("Inviter", () => Invitations.inviter(u), { largeur: 90 });
+    return null;
+  },
+  ouvrir(u) { ficheJoueur(u); },
+  sections(ctx) {  // 9.14 : invitations à rejoindre une partie
+    setTimeout(flammesAmis, 0);
+    if (Date.now() - lectureSeries > 7000) { lectureSeries = Date.now(); Classements.lire("mdj").then(l => { seriesAmis = Object.fromEntries(l.map(e => [e.uid, e.actuelle])); flammesAmis(); }).catch(() => {}); }
+    const inv = invitationsRecues(); if (!inv.length) return [];
+    return [h("div.ti-sect", {}, `Invitations (${inv.length})`), ...inv.map(([c, x], i) => h("div.ti-ami", {}, avatar(x.pseudo || "?", 34, i + 4),
+      h("div", { style: { minWidth: 0 } }, h("div.n", {}, capitaliser(x.pseudo || "?")), h("div.st", {}, h("span.pt.jeu"), `t'invite · salon ${c}`)),
+      h("div.act", {}, bouton("Rejoindre", () => { ctx.fermer(); rejoindreInvitation(c); }, { largeur: 92 }),
+        bouton("Ignorer", () => { Invitations.ignorer(c); ctx.rafraichir(); }, { variante: "discret", largeur: 86 }))))];
+  },
+  notifications: () => invitationsRecues().length,
+  bandeau: () => Invitations.bandeau(),
+  profil: () => ({ salon: M.lobby || "" }),  // salon affiché aux amis (Rejoindre)
 };
 /* ------------------------------------------------------------------ classements et fiche joueur (9.4)
    classements/mdj/<uid> = { pseudo, meilleure, actuelle, maj } ; classements/marathon/<uid> = { pseudo, record, maj }.
@@ -2006,6 +1741,7 @@ const texteReglages = d => !d ? "" : `${d.essais} essais · ${d.lmin === d.lmax 
 const flamme = (n, cls = "") => h("span.flamme" + cls + (n ? "" : ".zero"), {}, n ? "🔥 " + n : "0");
 /* 9.14 : pseudos uniques. pseudos/<PSEUDO> = uid de celui qui l'a réservé (en l'enregistrant dans le profil) ;
    au multijoueur, un pseudo réservé par quelqu'un d'autre est refusé (identique à reserver_pseudo / pseudo_libre de amis.py) */
+// 11.8 : réservation par le socle (pseudos/<PSEUDO> sous /socle, en tenant compte de /v7) ; « libre » reste pour le multijoueur (sans compte aussi)
 const Pseudos = {
   async libre(p) {
     const k = nettoyerPseudo(p).trim(); if (!k || k === "ANONYME") return true;
@@ -2013,16 +1749,7 @@ const Pseudos = {
     const [v, s] = await Promise.all([FB.get(`${SOCLE}pseudos/${encodeURIComponent(k)}`), FB.get(`${V7}pseudos/${encodeURIComponent(k)}`)]);  // 11.5 : /socle et /v7
     return (!v || v === FB.uid) && (!s || s === FB.uid);
   },
-  async reserver(p) {
-    const k = nettoyerPseudo(p).trim(); if (!k) return "Choisis un pseudo.";
-    if (!(await FB.jeton())) return PAS_DE_RESEAU;
-    const [v, v7] = await Promise.all([FB.get(`${SOCLE}pseudos/${encodeURIComponent(k)}`), FB.get(`${V7}pseudos/${encodeURIComponent(k)}`)]);  // 11.5 : pris sous /socle ou sous /v7
-    if ((v && v !== FB.uid) || (v7 && v7 !== FB.uid)) return "Ce pseudo est déjà pris.";
-    if (v !== FB.uid && !(await FB.ok("PUT", `${SOCLE}pseudos/${encodeURIComponent(k)}`, FB.uid))) return "Ce pseudo est déjà pris.";
-    const ancien = lireConfig().pseudo_reserve;
-    if (ancien && ancien !== k) FB.ok("DELETE", `${SOCLE}pseudos/${encodeURIComponent(ancien)}`);  // 11.6 : /v7 en lecture seule
-    majConfig({ pseudo: k, pseudo_reserve: k }); return null;
-  },
+  reserver: p => Socle.Pseudos.reserver(p),
 };
 const Classements = {
   envoye: {},
@@ -2309,11 +2036,8 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("mess
 
 // 9.14 : notifications du profil = demandes d'amis + invitations à rejoindre une partie (sauf le salon où l'on est déjà)
 const invitationsRecues = () => Compte.email() ? Object.entries(Amis.invitations || {}).filter(([c]) => c !== M.lobby) : [];
-const notificationsAmis = () => Compte.email() ? Object.keys(Amis.demandes || {}).length + invitationsRecues().length : 0;
-function majPastilleAmis() {
-  const n = notificationsAmis();
-  document.querySelectorAll(".bouton-amis .badge").forEach(e => { e.textContent = String(n); e.classList.toggle("cache", !n); });
-}
+const notificationsAmis = () => Amis.nbNotifications();
+const majPastilleAmis = () => Amis.signaler();  // 11.8 : pastille, bandeau et panneau du socle
 async function demanderMotDePasse(code) {
   return new Promise(fin => {
     const ch = h("input.champ", { type: "password", style: { width: "100%" } }), err = h("div.gras", { style: { color: "var(--danger)", minHeight: "20px", marginTop: "6px", fontSize: "14px" } });
@@ -2360,7 +2084,7 @@ function panneauInviter() {
     liste.replaceChildren(...(ids.length ? ids.map((u, i) => { const p = Amis.profils[u] || {}, [st, cls, on] = Amis.statut(p);
       const zone = h("div.act");
       const maj = () => zone.replaceChildren(invites.has(u) ? h("span.t2.invite-ok", { style: { fontSize: "14px", color: "var(--succes)" } }, "Invité ✓")
-        : (b => { b.classList.add("btn-inviter"); return b; })(bouton("Inviter", async () => { if (await Amis.inviter(u)) { invites.add(u); maj(); } }, { variante: on ? undefined : "discret", largeur: 92 })));
+        : (b => { b.classList.add("btn-inviter"); return b; })(bouton("Inviter", async () => { if (await Invitations.inviter(u)) { invites.add(u); maj(); } }, { variante: on ? undefined : "discret", largeur: 92 })));
       maj(); return h("div.ami", {}, avatar(p.pseudo || "?", 32, i), h("div", {}, h("div.n", {}, capitaliser(p.pseudo || "?")), h("div.st", {}, h("span.pt." + cls), st)), zone); })
       : [h("div.t2", { style: { fontSize: "14px" } }, Compte.email() ? "Pas encore d'amis : ajoute-les depuis l'écran Amis." : "Crée un compte pour avoir des amis.")]));
   };
@@ -2771,7 +2495,7 @@ async function partie() {
   }
   const tDem = setInterval(majDemandes, 2000); nettoyageEcran.push(() => clearInterval(tDem)); majDemandes();
   if (spect) sS.classList.add("cache");
-  enJeu = true; Amis.majBandeau();  // pas de bandeau d'invitation en pleine partie
+  enJeu = true; Amis.signaler();  // pas de bandeau d'invitation en pleine partie
   info.textContent = "";  // 9.0 : plus de « mode · n lettres » (doublon avec le salon et la grille)
   document.onkeydown = e => {
     if (spect || G.fini || e.ctrlKey || e.metaKey || e.altKey) return;  // le spectateur ne joue pas
@@ -3461,10 +3185,16 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) Mise
 chargerTheme();
 {
   accueil();
-  Compte.demarrer();  // compte : relit l'avancement plus récent enregistré depuis un autre appareil
-  Amis.demarrer();  // 9.2 : amis (comptes seulement) : signe de vie, demandes, invitations
+  // 11.8 : socle branché (compte, pseudo, amis, synchronisation) ; SMOUT garde ses écrans, son thème, son accueil et le retour du téléphone
+  Object.defineProperty(Socle, "enAccueil", { get: () => enAccueil, set() {}, configurable: true });
+  Object.defineProperty(Socle, "enJeu", { get: () => enJeu, set() {}, configurable: true });
+  Socle.accueil = accueil; Socle.chargerTheme = chargerTheme;
+  Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte,
+    reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
+    apresSynchro: () => { chargerTheme(); if (enAccueil) accueil(); }, amis: OPTIONS_AMIS });
+  Invitations.demarrer();  // 9.2 : invitations reçues, classements, corrections de l'administrateur (comptes seulement)
   setTimeout(() => Notifs.reparer(), 2500);  // 10.10 : abonnement aux notifications perdu → refait
   if (/[?&](ouvrir|salon)=/.test(location.search)) { const l = location.search; setTimeout(() => Notifs.ouvrir(l), 600); }  // 10.0 : ouvert depuis une notification
-  if (/[?&](maj|ouvrir|salon)=/.test(location.search)) history.replaceState(null, "", location.pathname);  // adresse propre après une mise à jour
+  if (/[?&](maj|ouvrir|salon)=/.test(location.search)) { const q = new URLSearchParams(location.search), fb = q.get("test") === "1" && q.get("fb"); history.replaceState(null, "", location.pathname + (fb ? "?test=1&fb=" + encodeURIComponent(fb) : "")); }  // (11.8 : tests : faux serveur gardé)  // adresse propre après une mise à jour
   MiseAJour.verifier();  // 9.5 : version obsolète → proposer de charger la nouvelle
 }

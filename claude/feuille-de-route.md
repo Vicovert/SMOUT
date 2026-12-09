@@ -2,6 +2,14 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.8
+- **Plateforme commune, étape « compte »** : SMOUT branche le socle (`Socle.brancher`) : compte (créer, se connecter, mot de passe oublié, déconnexion), pseudo unique, code ami, amis et demandes, panneau Profil / Amis, fenêtre « Mon compte », pseudo obligatoire et bandeau « veut être ton ami » sont ceux du socle (SOCLE_JEUX 1.6). SMOUT garde ses écrans, son thème, son accueil et le retour du téléphone.
+- Session (connexion, pseudo) dans `socle_session`, commune aux jeux ; celle de `smout_config` est importée une fois au premier chargement (sans écraser une session déjà là), puis retirée.
+- Avancement synchronisé par le socle sous `/socle/comptes/<uid>/smout` (mêmes champs qu'avant, sans le pseudo) ; l'ancien `/smout/comptes/<uid>` est repris par le socle (lu, jamais modifié). Le mot du jour joué sur l'appareil reste protégé (`fusionner`), déblocage par l'administrateur compris.
+- Options de SMOUT dans le panneau du socle : « Dans un salon · CODE » et Rejoindre, Inviter (dans son salon), fiche joueur au clic, invitations reçues (section et bandeau), série 🔥 des amis, vraies notifications (demande, acceptation, invitation). Changements visibles : « Retirer » toujours affiché à côté de Rejoindre / Inviter ; la déconnexion oublie aussi le pseudo ; quelques textes du socle (« C'est le même compte dans tous les jeux »…).
+- Outils d'administration (`debloquer_mdj`, `corriger_jour_mdj`, `inspecter_compte`) : avancement sous `/socle/comptes/<uid>/smout` (ou l'ancien emplacement pour un joueur pas encore passé à la 11.8), module `outils/avancement.py`.
+- Tests : site de test ouvert avec `?test=1&fb=http://127.0.0.1:9000/` (le socle ne fait aucune requête en local sans faux serveur) ; `compte_web` (20) : compte du socle, import de l'ancienne session et reprise de `/smout/comptes`.
+
 ## 11.7
 - **Plateforme commune, étape « branchement »** : le site embarque une copie du socle (Vicovert/SOCLE_JEUX 1.6, commit dans `socle.lock`, comme RÉMOMY) : `outils/export_web.py` récupère le socle à ce commit (ou `$SOCLE_DIR`), le construit et copie `socle/socle.js` dans le site ; `index.html` le charge avant `smout.js` ; mis en cache par le service worker (appli installable).
 - Rien ne change pour le joueur : le socle n'est pas encore utilisé (pas de `Socle.brancher`, pas de `socle.css`, aucune entrée d'historique, un seul bouton retour : celui de SMOUT). Les réglages restent dans `smout_config` (clé que le socle utilise aussi pour `smout` : aucune migration).

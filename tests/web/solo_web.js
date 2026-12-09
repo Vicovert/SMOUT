@@ -11,7 +11,7 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
     p.on("dialog", d => d.dismiss());
     await p.evaluateOnNewDocument(() => { window.MDJ_SANS_COMPTE = !sessionStorage.getItem("avec_compte_requis"); });  // 10.1 : le mot du jour demande un compte (vérifié à part)
     await p.evaluateOnNewDocument(c => { if (!sessionStorage.getItem("init")) { localStorage.setItem("smout_config", JSON.stringify(c)); sessionStorage.setItem("init", "1"); } }, conf);
-    await p.goto((process.env.SMOUT_SITE || "http://127.0.0.1:8000/"), { waitUntil: "networkidle0" }); await p.evaluate(() => MOTS.pret); return p;
+    await p.goto((process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/"), { waitUntil: "networkidle0" }); await p.evaluate(() => MOTS.pret); return p;
   }
   const texte = p => p.evaluate(() => document.body.innerText);
   const deborde = p => p.evaluate(() => { const w = document.documentElement.clientWidth; return [...document.querySelectorAll("body *")].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > w + 1 || r.left < -1) && getComputedStyle(e).position !== "fixed"; }).slice(0, 3).map(e => e.className + ":" + Math.round(e.getBoundingClientRect().right)); });
@@ -59,7 +59,7 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   await p.evaluate(() => { for (let k = 0; k < 2; k++) document.querySelector('.entete [aria-label="Agrandir"]').click(); });
   ok("taille de la grille réglée en jeu (120 %)", await p.evaluate(() => lireConfig().user_zoom === 1.2));
   ok("le solo applique les paramètres", await p.evaluate(() => document.body.innerText.includes("10 lettres") && document.querySelector(".grille").cases.length === 4));
-  ok("paramètres conservés après rechargement", await (async () => { await p.reload({ waitUntil: "networkidle0" }); return (await p.evaluate(() => configSolo().nb_essais)) === 4; })());
+  ok("paramètres conservés après rechargement", await (async () => { await p.reload({ waitUntil: "networkidle2" }); return (await p.evaluate(() => configSolo().nb_essais)) === 4; })());
   // mot du jour
   const hierStr = await p.evaluate(() => hier());
   await p.evaluate(h => { majConfig({ mdj_serie: 4, mdj_dernier_gagne: h, last_mdj: h }); accueil(); }, hierStr);
@@ -102,7 +102,7 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   ok(`${noms.length} thèmes s'appliquent`, tousOk && noms.length >= 10);
   await p.evaluate(() => { changerTheme("CONTRASTE ÉLEVÉ"); themes(); }); await sleep(200);
   ok("écran des thèmes", (await texte(p)).includes("Thème actuel ✓"));
-  await p.reload({ waitUntil: "networkidle0" });
+  await p.reload({ waitUntil: "networkidle2" });
   ok("thème conservé après rechargement", await p.evaluate(() => themeActuel === "CONTRASTE ÉLEVÉ"));
   // créateur de thème : nom identique à un thème existant
   await p.evaluate(() => createurTheme()); await sleep(200);
@@ -113,14 +113,14 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   await p.evaluate(() => { const ch = [...document.querySelectorAll("input.champ")].find(x => x.value === "MON THÈME"); ch.value = "Mon bleu"; [...document.querySelectorAll("input.champ.mono")][0].value = "#123456"; [...document.querySelectorAll("input.champ.mono")][0].dispatchEvent(new Event("input")); [...document.querySelectorAll("button")].find(x => x.textContent === "Enregistrer").click(); });
   await sleep(200);
   ok("thème perso créé et appliqué", await p.evaluate(() => themeActuel === "MON BLEU" && THEMES["MON BLEU"].bg === "#123456"));
-  await p.reload({ waitUntil: "networkidle0" });
+  await p.reload({ waitUntil: "networkidle2" });
   ok("thème perso conservé après rechargement", await p.evaluate(() => themeActuel === "MON BLEU" && !!THEMES["MON BLEU"]));
   await p.evaluate(() => supprimerTheme("MON BLEU")); ok("suppression du thème perso → thème par défaut", await p.evaluate(() => !THEMES["MON BLEU"] && themeActuel === D.theme_defaut));
   // pseudo
   // (9.14 : le pseudo s'enregistre par le bouton ou Entrée et se réserve en ligne ; ici sans serveur, on simule la réservation)
-  await p.evaluate(() => { Pseudos.reserver = async x => { majConfig({ pseudo: nettoyerPseudo(x).trim() }); return null; }; accueil(); }); await p.evaluate(() => changerPseudo()); await sleep(100);
+  await p.evaluate(() => { Socle.Pseudos.reserver = async x => { Socle.session.maj({ pseudo: nettoyerPseudo(x).trim() }); return null; }; accueil(); }); await p.evaluate(() => changerPseudo());  // 11.8 : panneau et pseudo du socle await sleep(100);
   await p.evaluate(() => { const c = document.querySelector(".voile:not(.cache) input"); c.value = ""; }); await p.type(".voile:not(.cache) input", "  léa-marie  2! "); await p.keyboard.press("Enter"); await sleep(100);
-  ok("pseudo nettoyé (lettres avec accents, chiffres, espaces simples, en majuscules)", (await p.evaluate(() => lireConfig().pseudo)) === "LÉAMARIE 2", await p.evaluate(() => lireConfig().pseudo));
+  ok("pseudo nettoyé (lettres avec accents, chiffres, espaces simples, en majuscules)", (await p.evaluate(() => pseudo())) === "LÉAMARIE 2", await p.evaluate(() => pseudo()));
   await p.close();
 
   // ---------- mise en page téléphone

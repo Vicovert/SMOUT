@@ -9,7 +9,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
   for (const [nom, l, hh, mobile] of [["téléphone", 375, 740, true], ["ordinateur", 1280, 860, false]]) {
     const p = await b.newPage(); await p.setViewport({ width: l, height: hh, isMobile: mobile, hasTouch: mobile });
     p.on("pageerror", e => err.push(e.message));
-    await p.goto(process.env.SMOUT_SITE || "http://127.0.0.1:8000/", { waitUntil: "networkidle0" }); await sleep(500);
+    await p.goto(process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/", { waitUntil: "networkidle0" }); await sleep(500);
     const r = await p.evaluate(() => { const c = s => document.querySelector(s).getBoundingClientRect(), so = c(".carte-menu.solo"), mu = c(".carte-menu.multi"), md = c(".carte-menu.mdj");
       const fond = s => getComputedStyle(document.querySelector(s)).backgroundColor;
       return { cote: Math.abs(so.top - mu.top) < 2 && so.right <= mu.left + 1, dessous: md.top > so.bottom, couleurs: new Set([fond(".carte-menu.solo"), fond(".carte-menu.multi"), fond(".carte-menu.mdj")]).size === 3 }; });
