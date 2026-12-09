@@ -2,6 +2,13 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.9
+- **Plateforme commune, étape « salons »** : créer, rejoindre (code, liste des salons publics), salon, mot de passe, spectateurs, demandes pour regarder, « Donner l'hôte », relais de l'hôte, pause et « Reprendre », invitations (tiroir « Inviter des amis », bandeau, section du panneau Amis, « Rejoindre » / « Inviter » à la place de « Retirer ») : module Salons du socle (SOCLE_JEUX 1.8, `socle.lock` 25c8712). SMOUT fournit `multi` : panneau des réglages (modes de jeu et tuiles), lancement (graine, manche 1, paires du Mot piégé), partie, résultats, reprise du Rush (`multi.reprise`), vraie notification d'invitation (`multi.apresInvitation`), couleur du thème de chaque joueur dans le salon.
+- Données : les salons restent sous `/smout` ; les données de la partie passent sous `lobbies/<code>/partie` (grilles, manches finies, gains Blast, Mot piégé, récapitulatifs). Les salons portent la version de l'appli (11.9) au lieu de `VERSION_JEU`.
+- Règles Firebase générées par `outils/regles.py` : modèle des salons du socle (`regles_jeu.py smout --partie regles/partie.json`) + dossiers propres à SMOUT (`regles/smout.json`) + anciens dossiers racine (`regles/racine.json`) ; le CI vérifie que `database.rules.json` est à jour. Perdu avec le modèle commun : contrôle de la longueur de la frappe et des couleurs du thème, et de `piege_de` (demandé à l'agent RÉMOMY).
+- Panneau Amis : série 🔥 des amis par l'option `amis.nom` du socle 1.8 (plus de retouche du panneau).
+- Changements visibles : bouton « Lancer la partie » (avant « Lancer · mode ») ; accueil Multijoueur, Créer / Rejoindre un salon et bandeau d'invitation du socle.
+
 ## 11.8
 - **Plateforme commune, étape « compte »** : SMOUT branche le socle (`Socle.brancher`) : compte (créer, se connecter, mot de passe oublié, déconnexion), pseudo unique, code ami, amis et demandes, panneau Profil / Amis, fenêtre « Mon compte », pseudo obligatoire et bandeau « veut être ton ami » sont ceux du socle (SOCLE_JEUX 1.6). SMOUT garde ses écrans, son thème, son accueil et le retour du téléphone.
 - Session (connexion, pseudo) dans `socle_session`, commune aux jeux ; celle de `smout_config` est importée une fois au premier chargement (sans écraser une session déjà là), puis retirée.

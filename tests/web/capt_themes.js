@@ -30,7 +30,7 @@ const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://1
   const A = await joueur("ALICE", false), T = await joueur("ALICE", true);
   for (const p of [A, T]) await ev(p, async m => { await Compte.creer(m, "secret1"); }, `alice${t0}${Math.random().toString(36).slice(2, 6)}@test.fr`);
   await sleep(800);
-  const pages = [["accueil", () => accueil()], ["solo", () => menuSolo()], ["creer", () => creerSalon()], ["stats", () => statistiques()]];
+  const pages = [["accueil", () => accueil()], ["solo", () => menuSolo()], ["creer", () => Socle.Salons.ecranCreer()], ["stats", () => statistiques()]];
   for (const n of process.argv.slice(2)) {
     for (const [nom, prep] of pages) for (const [p, tag] of [[A, "pc"], [T, "tel"]]) {
       if (tag === "tel" && nom !== "accueil" && nom !== "creer") continue;

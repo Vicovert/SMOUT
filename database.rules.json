@@ -644,10 +644,10 @@
             ".validate": "newData.isBoolean()"
           },
           "status": {
-            ".validate": "newData.isString()"
+            ".validate": "newData.isString() && newData.val().length <= 20"
           },
           "version": {
-            ".validate": "newData.isString()"
+            ".validate": "newData.isString() && newData.val().length <= 20"
           },
           "maj": {
             ".validate": "newData.isNumber() && newData.val() <= now"
@@ -661,6 +661,161 @@
         "$code": {
           ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && (!root.child('smout/lobbies/' + $code).exists() || root.child('smout/lobbies/' + $code + '/settings/host_id').val() === auth.uid)",
           ".validate": "newData.isString() && newData.val().length <= 64"
+        }
+      },
+      "lobbies": {
+        "$code": {
+          ".read": "auth != null && (data.child('players/' + auth.uid).exists() || data.child('spectateurs/' + auth.uid).exists())",
+          ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && ((!data.exists() && newData.child('settings/host_id').val() === auth.uid && newData.child('players/' + auth.uid).exists()) || data.child('settings/host_id').val() === auth.uid || (!newData.exists() && (!data.child('players').exists() || data.child('maj').val() < now - 1800000)))",
+          "maj": {
+            ".write": "auth != null && data.parent().child('players/' + auth.uid).exists()",
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          "status": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "settings": {
+            ".validate": "newData.hasChildren(['host_id', 'version'])",
+            "host_id": {
+              ".write": "auth != null && newData.val() === auth.uid && data.parent().parent().child('players/' + auth.uid).exists() && (!data.parent().parent().child('players/' + data.val()).exists() || data.parent().parent().child('players/' + data.val() + '/last_seen').val() < now - 15000)",
+              ".validate": "newData.isString()"
+            },
+            "version": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            }
+          },
+          "players": {
+            "$uid": {
+              ".write": "auth != null && ((auth.uid === $uid && (data.exists() || !newData.exists() || (data.parent().parent().child('settings').exists() && (!root.child('smout/secrets/' + $code).exists() || newData.child('preuve').val() === root.child('smout/secrets/' + $code).val())))) || (!newData.exists() && data.child('last_seen').val() < now - 25000))",
+              ".validate": "newData.hasChildren(['name'])",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length <= 30"
+              },
+              "score": {
+                ".validate": "newData.isNumber()"
+              },
+              "last_seen": {
+                ".validate": "newData.isNumber() && newData.val() <= now"
+              },
+              "arrivee": {
+                ".validate": "newData.isNumber() && newData.val() <= now"
+              },
+              "preuve": {
+                ".validate": "newData.isString() && newData.val().length <= 64"
+              }
+            }
+          },
+          "spectateurs": {
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid",
+              ".write": "auth != null && ((auth.uid === $uid && (data.exists() || !newData.exists() || ((data.parent().parent().child('status').val() === 'waiting' || root.child('smout/invitations/' + $uid + '/' + $code).exists()) && (!root.child('smout/secrets/' + $code).exists() || newData.child('preuve').val() === root.child('smout/secrets/' + $code).val())))) || (!newData.exists() && data.child('last_seen').val() < now - 25000))",
+              ".validate": "newData.hasChildren(['name'])",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length <= 30"
+              },
+              "preuve": {
+                ".validate": "newData.isString() && newData.val().length <= 64"
+              }
+            }
+          },
+          "donnees": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && data.parent().parent().child('players/' + auth.uid).exists()"
+            }
+          },
+          "partie": {
+            "match_data": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && root.child('smout/lobbies/' + $code + '/players/' + auth.uid).exists()"
+              }
+            },
+            "fini_states": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && root.child('smout/lobbies/' + $code + '/players/' + auth.uid).exists()",
+                ".validate": "newData.isBoolean()"
+              }
+            },
+            "round_wins": {
+              "$round": {
+                "$uid": {
+                  ".write": "auth != null && auth.uid === $uid && root.child('smout/lobbies/' + $code + '/players/' + auth.uid).exists()"
+                }
+              }
+            },
+            "piege_pret": {
+              "$cible": {
+                ".write": "auth != null && auth.uid !== $cible && root.child('smout/lobbies/' + $code + '/settings/piege_de/' + auth.uid).exists()",
+                ".validate": "newData.hasChildren(['n', 'p'])"
+              }
+            },
+            "piege_essais": {
+              "$cible": {
+                "$k": {
+                  ".write": "auth != null && auth.uid === $cible && !data.exists()",
+                  ".validate": "newData.isString() && newData.val().matches(/^[A-Z]+$/)"
+                }
+              }
+            },
+            "piege_verdicts": {
+              "$cible": {
+                "$k": {
+                  ".write": "auth != null && auth.uid !== $cible && !data.exists() && root.child('smout/lobbies/' + $code + '/settings/piege_de/' + auth.uid).exists()",
+                  ".validate": "newData.isString() && newData.val().matches(/^[BMA]+$/)"
+                }
+              }
+            },
+            "piege_recap": {
+              "$r": {
+                "$cible": {
+                  ".write": "auth != null && auth.uid !== $cible && !data.exists() && root.child('smout/lobbies/' + $code + '/settings/piege_de/' + auth.uid).exists()",
+                  ".validate": "newData.hasChildren(['de', 'mot'])"
+                }
+              }
+            }
+          }
+        }
+      },
+      "invitations": {
+        "$cible": {
+          ".read": "auth != null && auth.uid === $cible",
+          "$code": {
+            ".write": "auth != null && ((auth.uid === $cible && !newData.exists()) || (newData.child('de').val() === auth.uid && root.child('smout/lobbies/' + $code + '/players/' + auth.uid).exists() && root.child('socle/amis/' + $cible + '/' + auth.uid).exists()) || (!newData.exists() && data.child('de').val() === auth.uid))",
+            ".validate": "$code.matches(/^[0-9]{4}$/) && newData.hasChildren(['de', 'pseudo', 't'])",
+            "de": {
+              ".validate": "newData.isString()"
+            },
+            "pseudo": {
+              ".validate": "newData.isString() && newData.val().length <= 30"
+            },
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+            },
+            "$autre": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "demandes": {
+        "$code": {
+          ".read": "auth != null && root.child('smout/lobbies/' + $code + '/settings/host_id').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || (root.child('smout/lobbies/' + $code + '/settings').exists() && (data.exists() || (!root.child('smout/secrets/' + $code).exists() || newData.child('preuve').val() === root.child('smout/secrets/' + $code).val()))))) || (!newData.exists() && root.child('smout/lobbies/' + $code + '/settings/host_id').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['name', 't'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 30"
+            },
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+            },
+            "preuve": {
+              ".validate": "newData.isString() && newData.val().length <= 64"
+            },
+            "$autre": {
+              ".validate": false
+            }
+          }
         }
       },
       "comptes": {
@@ -702,158 +857,6 @@
               "$autre": {
                 ".validate": false
               }
-            }
-          }
-        }
-      },
-      "lobbies": {
-        "$code": {
-          ".read": "auth != null && (data.child('players/' + auth.uid).exists() || data.child('spectateurs/' + auth.uid).exists())",
-          ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && ((!data.exists() && newData.child('settings/host_id').val() === auth.uid && newData.child('players/' + auth.uid).exists()) || data.child('settings/host_id').val() === auth.uid || (!newData.exists() && (!data.child('players').exists() || data.child('maj').val() < now - 1800000)))",
-          "maj": {
-            ".write": "auth != null && data.parent().child('players/' + auth.uid).exists()",
-            ".validate": "newData.isNumber() && newData.val() <= now"
-          },
-          "settings": {
-            ".validate": "newData.hasChildren(['essais', 'min', 'max', 'rounds', 'host_id', 'timer', 'version'])",
-            "host_id": {
-              ".write": "auth != null && newData.val() === auth.uid && data.parent().parent().child('players/' + auth.uid).exists() && (!data.parent().parent().child('players/' + data.val()).exists() || data.parent().parent().child('players/' + data.val() + '/last_seen').val() < now - 15000)",
-              ".validate": "newData.isString()"
-            },
-            "piege_de": {
-              "$cible": {
-                ".validate": "newData.isString() && newData.val() !== $cible"
-              }
-            }
-          },
-          "players": {
-            "$uid": {
-              ".write": "auth != null && ((auth.uid === $uid && (data.exists() || !newData.exists() || (data.parent().parent().child('settings').exists() && (!root.child('smout/secrets/' + $code).exists() || newData.child('preuve').val() === root.child('smout/secrets/' + $code).val())))) || (!newData.exists() && data.child('last_seen').val() < now - 25000))",
-              ".validate": "newData.hasChildren(['name', 'score'])",
-              "name": {
-                ".validate": "newData.isString() && newData.val().length <= 30"
-              },
-              "score": {
-                ".validate": "newData.isNumber()"
-              },
-              "frappe": {
-                ".validate": "newData.isString() && newData.val().length <= 12"
-              },
-              "theme": {
-                "$k": {
-                  ".validate": "newData.isString() && newData.val().length <= 9"
-                }
-              },
-              "preuve": {
-                ".validate": "newData.isString() && newData.val().length <= 64"
-              }
-            }
-          },
-          "match_data": {
-            "$uid": {
-              ".write": "auth != null && auth.uid === $uid"
-            }
-          },
-          "fini_states": {
-            "$uid": {
-              ".write": "auth != null && auth.uid === $uid",
-              ".validate": "newData.isBoolean()"
-            }
-          },
-          "round_wins": {
-            "$round": {
-              "$uid": {
-                ".write": "auth != null && auth.uid === $uid"
-              }
-            }
-          },
-          "piege_pret": {
-            "$cible": {
-              ".write": "auth != null && auth.uid !== $cible && root.child('smout/lobbies/' + $code + '/settings/piege_de/' + auth.uid).exists()",
-              ".validate": "newData.hasChildren(['n', 'p'])"
-            }
-          },
-          "piege_essais": {
-            "$cible": {
-              "$k": {
-                ".write": "auth != null && auth.uid === $cible && !data.exists()",
-                ".validate": "newData.isString() && newData.val().matches(/^[A-Z]+$/)"
-              }
-            }
-          },
-          "piege_verdicts": {
-            "$cible": {
-              "$k": {
-                ".write": "auth != null && auth.uid !== $cible && !data.exists() && root.child('smout/lobbies/' + $code + '/settings/piege_de/' + auth.uid).exists()",
-                ".validate": "newData.isString() && newData.val().matches(/^[BMA]+$/)"
-              }
-            }
-          },
-          "piege_recap": {
-            "$r": {
-              "$cible": {
-                ".write": "auth != null && auth.uid !== $cible && !data.exists() && root.child('smout/lobbies/' + $code + '/settings/piege_de/' + auth.uid).exists()",
-                ".validate": "newData.hasChildren(['de', 'mot'])"
-              }
-            }
-          },
-          "status": {
-            ".validate": "newData.isString()"
-          },
-          "spectateurs": {
-            "$uid": {
-              ".read": "auth != null && auth.uid === $uid",
-              ".write": "auth != null && ((auth.uid === $uid && (data.exists() || !newData.exists() || ((data.parent().parent().child('status').val() === 'waiting' || root.child('smout/invitations/' + $uid + '/' + $code).exists()) && (!root.child('smout/secrets/' + $code).exists() || newData.child('preuve').val() === root.child('smout/secrets/' + $code).val())))) || (!newData.exists() && data.child('last_seen').val() < now - 25000))",
-              ".validate": "newData.hasChildren(['name'])",
-              "name": {
-                ".validate": "newData.isString() && newData.val().length <= 30"
-              },
-              "preuve": {
-                ".validate": "newData.isString() && newData.val().length <= 64"
-              }
-            }
-          }
-        }
-      },
-      "demandes": {
-        "$code": {
-          ".read": "auth != null && root.child('smout/lobbies/' + $code + '/settings/host_id').val() === auth.uid",
-          "$uid": {
-            ".read": "auth != null && auth.uid === $uid",
-            ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || (root.child('smout/lobbies/' + $code + '/settings').exists() && (data.exists() || (!root.child('smout/secrets/' + $code).exists() || newData.child('preuve').val() === root.child('smout/secrets/' + $code).val()))))) || (!newData.exists() && root.child('smout/lobbies/' + $code + '/settings/host_id').val() === auth.uid))",
-            ".validate": "newData.hasChildren(['name', 't'])",
-            "name": {
-              ".validate": "newData.isString() && newData.val().length <= 30"
-            },
-            "t": {
-              ".validate": "newData.isNumber() && newData.val() <= now + 5000"
-            },
-            "preuve": {
-              ".validate": "newData.isString() && newData.val().length <= 64"
-            },
-            "$autre": {
-              ".validate": false
-            }
-          }
-        }
-      },
-      "invitations": {
-        "$cible": {
-          ".read": "auth != null && auth.uid === $cible",
-          "$code": {
-            ".write": "auth != null && ((auth.uid === $cible && !newData.exists()) || (newData.child('de').val() === auth.uid && root.child('smout/lobbies/' + $code + '/players/' + auth.uid).exists() && root.child('socle/amis/' + $cible + '/' + auth.uid).exists()) || (!newData.exists() && data.child('de').val() === auth.uid))",
-            ".validate": "newData.hasChildren(['de', 'pseudo', 't'])",
-            "de": {
-              ".validate": "newData.isString()"
-            },
-            "pseudo": {
-              ".validate": "newData.isString() && newData.val().length <= 30"
-            },
-            "t": {
-              ".validate": "newData.isNumber() && newData.val() <= now + 5000"
-            },
-            "$autre": {
-              ".validate": false
             }
           }
         }

@@ -60,7 +60,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("partie : le spectateur a la vue spectateur (pas de clavier, grilles de tous les joueurs)", await attendre(B, () => !!document.querySelector(".vue-spect") && !document.querySelector(".clavier")?.isConnected, 15000)
     && (await ev(B, () => document.querySelectorAll(".vue-spect .grille").length)) === Object.keys((await db()).smout.lobbies[code].players).length);
   ok("partie : le code du salon est affiché pour les joueurs", await attendre(C, c => [...document.querySelectorAll(".stat")].some(x => x.textContent.includes("Salon") && x.textContent.includes(c)), 8000, code));
-  ok("spectateur : aucune écriture dans la partie", (await ev(B, c => FB.ok("PUT", `lobbies/${c}/match_data/${FB.uid}/0`, { c: ["B"], l: ["A"] }), code)) === false && !((await db()).smout.lobbies[code].match_data || {})[uB]);
+  ok("spectateur : aucune écriture dans la partie", (await ev(B, c => FB.ok("PUT", `lobbies/${c}/partie/match_data/${FB.uid}/0`, { c: ["B"], l: ["A"] }), code)) === false && !((((await db()).smout.lobbies[code].partie || {}).match_data) || {})[uB]);
   // D demande à regarder : refusée, puis E annule, puis D acceptée
   const D = await joueur("DAVID"), E = await joueur("EMMA"), uD = await ev(D, () => FB.uid);
   await entrer(D, code);

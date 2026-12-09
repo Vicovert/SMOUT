@@ -96,7 +96,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
     // retour au salon puis 2e partie : rien ne reste de la précédente
     ok(`${mode} : retour au salon pour tous`, await retourSalon());
     const s = await salonDB();
-    ok(`${mode} : salon remis à zéro (scores, manches, essais)`, Object.values(s.players).every(p => !p.score) && !s.match_data && !s.fini_states && !s.round_wins, JSON.stringify([Object.values(s.players).map(p => p.score), !!s.match_data, !!s.fini_states]));
+    ok(`${mode} : salon remis à zéro (scores, manches, essais)`, Object.values(s.players).every(p => !p.score) && !s.partie, JSON.stringify([Object.values(s.players).map(p => p.score), !!s.partie]));
     ok(`${mode} : 2e partie lancée`, await lancer(mode));
     const a2 = await etat(A), c2 = await etat(C);
     ok(`${mode} : 2e partie : scores à zéro, grilles vides, personne éliminé, aucune manche finie`, a2.score === 0 && c2.score === 0 && a2.essais === base && c2.essais === base && !a2.fini && !c2.fini && !a2.elimine && !c2.elimine && a2.ligne === 0, JSON.stringify([a2, c2]));

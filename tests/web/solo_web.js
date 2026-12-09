@@ -126,7 +126,7 @@ const res = []; const ok = (nom, c, info = "") => { res.push(!!c); console.log((
   // ---------- mise en page téléphone
   for (const [l, hh] of [[360, 640], [390, 844], [768, 1024]]) {
     p = await page(l, hh, { pseudo: "TEL", nb_lettres_min: 10, nb_lettres_max: 10, nb_essais: 8 });
-    const ecrans = { accueil: () => accueil(), solo10x8: () => solo(false), motDuJour: () => solo(true), parametres: () => parametres(), themes: () => themes(), createur: () => createurTheme(), multi: () => multiAccueil(), creerSalon: () => creerSalon() };
+    const ecrans = { accueil: () => accueil(), solo10x8: () => solo(false), motDuJour: () => solo(true), parametres: () => parametres(), themes: () => themes(), createur: () => createurTheme(), multi: () => multiAccueil(), creerSalon: () => Socle.Salons.ecranCreer() };
     for (const [n, f] of Object.entries(ecrans)) {
       await p.evaluate(f); await sleep(500);
       const d = await deborde(p);

@@ -1,0 +1,270 @@
+{
+  "comptes": {
+    "$uid": {
+      ".read": "auth != null && auth.uid === $uid",
+      ".write": "auth != null && auth.uid === $uid",
+      ".validate": "newData.hasChildren(['maj', 'donnees'])",
+      "maj": {
+        ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+      },
+      "donnees": {
+        ".validate": "newData.isString() && newData.val().length <= 500000"
+      }
+    }
+  },
+  "horloge": {
+    "$uid": {
+      ".write": "auth != null && auth.uid === $uid",
+      ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+    }
+  },
+  "pieges": {
+    "$code": {
+      ".write": "auth != null && !newData.exists() && !root.child('smout/lobbies/' + $code).exists()",
+      "$id": {
+        "$cible": {
+          ".read": "auth != null && ((auth.uid !== $cible && root.child('smout/lobbies/' + $code + '/settings/piege_de/' + auth.uid).exists()) || root.child('smout/lobbies/' + $code + '/spectateurs/' + auth.uid).exists())",
+          ".write": "auth != null && !data.exists() && auth.uid !== $cible && $id === root.child('smout/lobbies/' + $code + '/settings/piege_id').val() && (auth.uid === root.child('smout/lobbies/' + $code + '/settings/piege_de/' + $cible).val() || (root.child('smout/lobbies/' + $code + '/settings/piege_de/' + auth.uid).exists() && now > root.child('smout/lobbies/' + $code + '/settings/piege_fin_choix').val()))",
+          ".validate": "newData.hasChildren(['mot', 'de']) && newData.child('mot').val().length >= root.child('smout/lobbies/' + $code + '/settings/min').val() && newData.child('mot').val().length <= root.child('smout/lobbies/' + $code + '/settings/max').val()",
+          "mot": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z]+$/)"
+          },
+          "de": {
+            ".validate": "newData.isString()"
+          },
+          "auto": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$autre": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  },
+  "push": {
+    "$uid": {
+      ".read": "auth != null && auth.uid === $uid",
+      ".write": "auth != null && auth.uid === $uid",
+      "abos": {
+        "$id": {
+          ".validate": "newData.hasChildren(['e', 'k', 'a']) && $id.length <= 40",
+          "e": {
+            ".validate": "newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 800"
+          },
+          "k": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "a": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "t": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+          },
+          "$autre": {
+            ".validate": false
+          }
+        }
+      },
+      "prefs": {
+        "ami": {
+          ".validate": "newData.isBoolean()"
+        },
+        "accepte": {
+          ".validate": "newData.isBoolean()"
+        },
+        "invitation": {
+          ".validate": "newData.isBoolean()"
+        },
+        "rappel": {
+          ".validate": "newData.isBoolean()"
+        },
+        "heure": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 23"
+        },
+        "fuseau": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "$autre": {
+          ".validate": false
+        }
+      },
+      "joue": {
+        ".validate": "newData.hasChildren(['date'])",
+        "date": {
+          ".validate": "newData.isString() && newData.val().length === 10"
+        },
+        "serie": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        },
+        "$autre": {
+          ".validate": false
+        }
+      },
+      "$autre": {
+        ".validate": false
+      }
+    }
+  },
+  "classements": {
+    ".read": "auth != null",
+    "mdj": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['pseudo', 'meilleure', 'maj'])",
+        "pseudo": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "meilleure": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (data.exists() ? newData.val() <= data.val() + 1 + (now - data.parent().child('maj').val()) / 86400000 : newData.val() <= 365)"
+        },
+        "actuelle": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('meilleure').val()"
+        },
+        "maj": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+        },
+        "jour": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "gagne": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "essais": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8"
+        },
+        "moyenne": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 8"
+        },
+        "trouves": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        },
+        "temps": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 86400"
+        },
+        "$autre": {
+          ".validate": false
+        }
+      }
+    },
+    "hebdo": {
+      "$sem": {
+        ".validate": "$sem.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['pseudo', 'mots', 'maj'])",
+          "pseudo": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "mots": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7"
+          },
+          "moyenne": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 8"
+          },
+          "temps": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 86400"
+          },
+          "actuelle": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 365"
+          },
+          "jour": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "gagne": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "essais": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8"
+          },
+          "maj": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+          },
+          "$autre": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "marathon": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['pseudo', 'record', 'maj'])",
+        "pseudo": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "record": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500"
+        },
+        "maj": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+        },
+        "score": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+        },
+        "mots": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500"
+        },
+        "essais": {
+          ".validate": "newData.isNumber() && newData.val() >= 4 && newData.val() <= 8"
+        },
+        "lmin": {
+          ".validate": "newData.isNumber() && newData.val() >= 6 && newData.val() <= 10"
+        },
+        "lmax": {
+          ".validate": "newData.isNumber() && newData.val() >= 6 && newData.val() <= 10"
+        },
+        "difficile": {
+          ".validate": "newData.isBoolean()"
+        },
+        "temps": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400"
+        },
+        "$autre": {
+          ".validate": false
+        }
+      }
+    }
+  },
+  "mdj_grilles": {
+    "$jour": {
+      ".validate": "$jour.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('socle/amis/' + auth.uid + '/' + $uid).exists() && root.child('smout/mdj_grilles/' + $jour + '/' + auth.uid).exists()))",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['v', 'e', 'l'])",
+        "v": {
+          ".validate": "newData.isBoolean()"
+        },
+        "e": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8"
+        },
+        "l": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "$autre": {
+          ".validate": false
+        }
+      }
+    }
+  },
+  "podiums": {
+    ".read": "auth != null",
+    "$sem": {
+      ".write": "auth != null && !data.exists() && newData.exists()",
+      ".validate": "$sem.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.hasChildren(['p1', 'nb']) && root.child('smout/classements/hebdo/' + $sem + '/' + newData.child('p1/uid').val()).exists() && root.child('smout/classements/hebdo/' + $sem + '/' + newData.child('p1/uid').val() + '/mots').val() === newData.child('p1/mots').val()",
+      "nb": {
+        ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+      },
+      "$p": {
+        ".validate": "($p === 'p1' || $p === 'p2' || $p === 'p3') && newData.hasChildren(['uid', 'pseudo', 'mots']) && newData.child('uid').isString() && newData.child('pseudo').isString() && newData.child('pseudo').val().length <= 30 && newData.child('mots').isNumber() && newData.child('mots').val() >= 0 && newData.child('mots').val() <= 7 && root.child('smout/classements/hebdo/' + $sem + '/' + newData.child('uid').val()).exists()",
+        "moyenne": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 8"
+        },
+        "temps": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 86400"
+        }
+      }
+    }
+  }
+}
