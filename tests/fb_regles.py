@@ -289,7 +289,11 @@ def valider(N, cible):
     if len(cible) >= 3 and cible[1] == "push":  # 10.0 : abonnements, préférences et dernier mot du jour joué
         n = lire(N, cible[:3])
         if existe(n):
-            if not isinstance(n, dict) or set(n) - {"abos", "prefs", "joue"}: return False
+            if not isinstance(n, dict) or set(n) - {"abos", "prefs", "joue", "diag"}: return False
+            for i, d in (n.get("diag") or {}).items():  # 11.11 : état des notifications relevé par chaque appareil au lancement
+                if not isinstance(d, dict) or not {"t", "v", "etape"} <= set(d) or set(d) - {"t", "v", "perm", "abo", "etape", "err"} or len(str(i)) > 20: return False
+                if not (isinstance(d["t"], (int, float)) and d["t"] <= maintenant() + 5000): return False
+                if any(k in d and not (isinstance(d[k], str) and len(d[k]) <= m) for k, m in (("v", 10), ("perm", 10), ("abo", 12), ("etape", 30), ("err", 120))): return False
             abos = n.get("abos")
             if abos is not None and not isinstance(abos, dict): return False
             for i, a in (abos or {}).items():

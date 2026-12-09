@@ -44,6 +44,19 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("abonnement présent sur le serveur : gardé tel quel", await ev(A, async () => {
     const avant = window.__abo.endpoint; Notifs.repare = false; await Notifs.reparer();
     const abos = Object.values((await FB.get(`push/${FB.uid}/abos`)) || {}); return abos.length === 1 && abos[0].e === avant && window.__abo.endpoint === avant; }));
+  // 11.11 : relevé de l'état des notifications de l'appareil (lu par « Inspecter un compte »)
+  const diag = () => ev(A, async () => Object.values((await FB.get(`push/${FB.uid}/diag`)) || {})[0] || null);
+  await ev(A, async () => { const f = window.fetch; window.fetch = (u, o) => String(u).endsWith("/cle") ? Promise.resolve(new Response(JSON.stringify({ cle: "BA".repeat(43) }))) : f(u, o);
+    await FB.ok("DELETE", `push/${FB.uid}/abos`); Notifs.repare = false; try { await Notifs.reparer(); } finally { window.fetch = f; } });
+  let d = await diag();
+  ok("relevé au lancement : réparé, abonnement trouvé mort, autorisation accordée", d && d.etape === "ok:lancement" && d.abo === "mort" && d.perm === "granted" && typeof d.t === "number", JSON.stringify(d));
+  await ev(A, async () => { Notifs.repare = false; navigator.serviceWorker.__pm = null; const pm = (await navigator.serviceWorker.ready).pushManager; pm.getSubscription = async () => { throw new Error("panne simulée"); }; await Notifs.reparer(); });
+  d = await diag();
+  ok("relevé d'un échec : étape et message", d && d.etape === "echec:lecture:lancement" && /panne simulée/.test(d.err || ""), JSON.stringify(d));
+  await ev(A, async () => { Object.defineProperty(Notification, "permission", { get: () => "default", configurable: true }); Notifs.repare = false; await Notifs.reparer(); });
+  d = await diag();
+  ok("relevé quand le téléphone a retiré l'autorisation", d && d.etape === "perm" && d.perm === "default", JSON.stringify(d));
+  await ev(A, () => Object.defineProperty(Notification, "permission", { get: () => "granted", configurable: true }));
   // 10.11 : « Tester » : le serveur (simulé) répond avec le délai, ou refuse (trop vite / aucun abonnement)
   const tester = (statut, corps) => ev(A, async (st, c) => { const f = window.fetch; window.fetch = (u, o) => String(u).includes("/tester") ? Promise.resolve(new Response(JSON.stringify(c), { status: st })) : f(u, o);
     Notifs.abonnement = async () => window.__abo;  // appareil abonné (simulé)

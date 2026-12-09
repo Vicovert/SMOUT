@@ -44,7 +44,9 @@ for u, v in trouves.items():
     print(f"  notifications : {len(abos)} abonnement(s)")
     from urllib.parse import urlparse
     for i, a in abos.items():
-        if isinstance(a, dict): print(f"    - {urlparse(a.get('e', '')).netloc}  (version {a.get('t')})")
+        if isinstance(a, dict): print(f"    - {i[:8]}… {urlparse(a.get('e', '')).netloc}  (enregistré {a.get('t')})")
+    for i, d in (push.get("diag") or {}).items():  # 11.11 : état relevé par chaque appareil à son dernier lancement
+        print(f"  appareil {i} :", json.dumps(d, ensure_ascii=False))
     print("  préférences :", json.dumps(push.get("prefs"), ensure_ascii=False), "| joué :", json.dumps(push.get("joue"), ensure_ascii=False))
     print("  dernier rappel envoyé le :", lire(f"serveur/rappels/{u}"))
     for i, d in (lire(f"serveur/diag/{u}") or {}).items():  # 10.10 : réponse du service de notifications au dernier envoi

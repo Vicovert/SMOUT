@@ -1720,15 +1720,31 @@ const Notifs = {
   },
   /* 10.10 : notifications activées sur cet appareil (ou autorisées avant la 10.10) mais abonnement perdu (« Mettre à jour » le supprimait)
      ou effacé par le serveur : on se réabonne sans rien demander, au lancement puis au premier geste si le navigateur l'exige */
-  async reparer() {
-    if (this.enReparation || !this.possible() || Notification.permission !== "granted" || !Compte.email() || lireConfig().notifs_voulues === false) return;
-    this.enReparation = true;
+  async reparer(quand = "lancement") {
+    if (this.enReparation || !this.possible() || !Compte.email()) return;
+    const perm = Notification.permission, voulues = lireConfig().notifs_voulues;
+    if (perm !== "granted" || voulues === false) { if (quand === "lancement") this.noter(voulues === false ? "coupees" : "perm"); return; }
+    this.enReparation = true; let etape = "jeton", avant = "?";
     try {
       if (!FB.uid) await FB.jeton();
-      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]);
-      if (reg && await this.abonner(reg, await this.mort(reg))) { this.repare = true; return; }
-    } catch (e) {} finally { this.enReparation = false; }
-    if (!this.geste) { this.geste = true; document.addEventListener("pointerdown", () => { if (!this.repare) this.reparer(); }, { once: true }); }
+      etape = "sw"; const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]);
+      if (!reg) throw new Error("service worker pas prêt");
+      etape = "lecture"; const abo = await reg.pushManager.getSubscription(), mort = abo ? await this.mort(reg) : false;
+      avant = !abo ? "absent" : mort ? "mort" : "present";
+      etape = "abonner"; if (!(await this.abonner(reg, mort))) throw new Error("enregistrement refusé ou réseau");
+      this.repare = true; if (avant !== "present" || quand === "lancement") this.noter(`ok:${quand}`, avant);
+      return;
+    } catch (e) { this.noter(`echec:${etape}:${quand}`, avant, String((e && e.message) || e)); } finally { this.enReparation = false; }
+    if (!this.geste) { this.geste = true; document.addEventListener("pointerdown", () => { if (!this.repare) this.reparer("geste"); }, { once: true }); }
+  },
+  /* 11.11 : relevé de l'état des notifications de cet appareil (push/<uid>/diag/<appareil>), lu par « Inspecter un compte » :
+     autorisation, abonnement trouvé (présent / absent / mort), étape réussie ou ratée. Sert à comprendre les abonnements perdus. */
+  noter(etape, abo, err) {
+    if (!FB.uid || !Compte.email()) return;
+    let app = lireConfig().notifs_appareil; if (!app) { app = "p" + Math.random().toString(36).slice(2, 12); majConfig({ notifs_appareil: app }); }
+    const d = { t: SV, v: String(VERSION_APP).slice(0, 10), perm: String(("Notification" in window && Notification.permission) || "?").slice(0, 10), etape: String(etape).slice(0, 30) };
+    if (abo) d.abo = String(abo).slice(0, 12); if (err) d.err = String(err).slice(0, 120);
+    FB.ok("PUT", `push/${FB.uid}/diag/${app}`, d);
   },
   async desactiver() {
     majConfig({ notifs_voulues: false });
@@ -1748,7 +1764,7 @@ const Notifs = {
   async tester() {  // 10.11 : { delai } (secondes avant la notification) ou { erreur }
     try {
       if (!(await this.abonnement())) return { erreur: "Cet appareil n'est pas abonné : coupe puis réactive l'interrupteur." };
-      await this.reparer(); const t = await FB.jeton(); if (!t) return { erreur: PAS_DE_RESEAU };
+      await this.reparer("test"); const t = await FB.jeton(); if (!t) return { erreur: PAS_DE_RESEAU };
       const r = await fetchLimite(`${NOTIFS_URL}/tester`, { method: "POST", headers: { Authorization: `Bearer ${t}` } }), j = await r.json().catch(() => ({}));
       if (r.ok) return { delai: Number(j.delai) || 20 };
       return { erreur: j.erreur === "trop_vite" ? "Attends quelques secondes avant de retester." : j.erreur === "aucun_abonnement" ? "Le serveur n'a aucun abonnement pour cet appareil : coupe puis réactive l'interrupteur." : "Le serveur de notifications ne répond pas." };
@@ -2709,7 +2725,7 @@ const MiseAJour = {
     sessionStorage.setItem("sw_recharge", "1"); location.replace(location.pathname + "?maj=" + Date.now());
   },
 };
-document.addEventListener("visibilitychange", () => { if (!document.hidden) MiseAJour.verifier(); });  // appli restée ouverte en arrière-plan
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { MiseAJour.verifier(); if (!Notifs.repare) Notifs.reparer("retour"); } });  // appli restée ouverte en arrière-plan ; 11.11 : notifications réessayées au retour
 
 /* ------------------------------------------------------------------ démarrage */
 chargerTheme();
