@@ -76,7 +76,7 @@ async function jeuPiege(manche) {
   for (let k = 0; k < coups.length; k++) {
     await p.keyboard.type(coups[k].slice(1).toLowerCase(), { delay: 15 }); await p.keyboard.press("Enter");
     let verdict = "";
-    for (let i = 0; i < 750 && !verdict; i++) { verdict = ((((await db()).smout.lobbies[code].partie || {}).piege_verdicts || {})[uid] || {})[`e${k}`]) || ""; if (!verdict) await sleep(200); }
+    for (let i = 0; i < 750 && !verdict; i++) { const lb = (await db()).smout.lobbies[code] || {}; verdict = (((lb.partie || {}).piege_verdicts || {})[uid] || {})[`e${k}`] || ""; if (!verdict) await sleep(200); }
     if (!verdict) { log("ÉCHEC pas de verdict pour", coups[k]); return fin(false); }
     nb = k + 1; if (/^B+$/.test(verdict)) trouve = true;
     await sleep(900);
