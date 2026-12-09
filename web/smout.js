@@ -1698,15 +1698,25 @@ const Notifs = {
     } catch (e) { return "Impossible d'activer les notifications sur cet appareil."; }
   },
   // abonnement de l'appareil (le même s'il existe déjà) enregistré dans la base : true si c'est fait
-  async abonner(reg) {
+  async abonner(reg, neuf = false) {
     let abo = await reg.pushManager.getSubscription();
+    if (abo && neuf) { try { await abo.unsubscribe(); } catch (e) {} abo = null; }  // 11.10 : abonnement mort (refusé par le service de notifications)
     if (!abo) {
       const cle = (await (await fetchLimite(`${NOTIFS_URL}/cle`)).json()).cle;
       const brut = atob(cle.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - cle.length % 4) % 4));
       abo = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(brut, c => c.charCodeAt(0)) });
     }
-    const j = abo.toJSON();
-    return FB.ok("PUT", `push/${FB.uid}/abos/${this.id(j.endpoint)}`, { e: j.endpoint, k: j.keys.p256dh, a: j.keys.auth, t: SV });
+    const j = abo.toJSON(), id = this.id(j.endpoint);
+    const ok = await FB.ok("PUT", `push/${FB.uid}/abos/${id}`, { e: j.endpoint, k: j.keys.p256dh, a: j.keys.auth, t: SV });
+    if (ok) majConfig({ notifs_abo: id });  // abonnement enregistré par cet appareil
+    return ok;
+  },
+  /* 11.10 : le serveur efface un abonnement que le service de notifications refuse (410 : désabonné ou expiré). Si c'est celui que cet
+     appareil avait enregistré, le renvoyer ne sert à rien : on en prend un neuf. */
+  async mort(reg) {
+    const abo = await reg.pushManager.getSubscription(); if (!abo) return false;
+    const id = this.id(abo.toJSON().endpoint); if (lireConfig().notifs_abo !== id) return false;
+    const r = await FB.req("GET", `push/${FB.uid}/abos/${id}`); return !!r.ok && r.data === null;
   },
   /* 10.10 : notifications activées sur cet appareil (ou autorisées avant la 10.10) mais abonnement perdu (« Mettre à jour » le supprimait)
      ou effacé par le serveur : on se réabonne sans rien demander, au lancement puis au premier geste si le navigateur l'exige */
@@ -1716,7 +1726,7 @@ const Notifs = {
     try {
       if (!FB.uid) await FB.jeton();
       const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]);
-      if (reg && await this.abonner(reg)) { this.repare = true; return; }
+      if (reg && await this.abonner(reg, await this.mort(reg))) { this.repare = true; return; }
     } catch (e) {} finally { this.enReparation = false; }
     if (!this.geste) { this.geste = true; document.addEventListener("pointerdown", () => { if (!this.repare) this.reparer(); }, { once: true }); }
   },
@@ -1845,30 +1855,10 @@ function lancerSalon(v, joueurs) {
   if (M.lobby) FB.patch(`lobbies/${M.lobby}`, raz);
   return ns;
 }
-// salon : couleur du thème de chaque joueur autour de son nom et sur son avatar (9.16) ; publie le mien s'il manque
-function couleursSalon() {
-  const e = h("span.couleurs-joueurs", { style: { display: "none" } });
-  let publie = "";
-  e.maj = ctx => {
-    if (e.parentNode && [...e.parentNode.children].every(x => x.style.display === "none")) e.parentNode.style.display = "none";
-    const p = ctx.joueurs || {}, moi = p[FB.uid];
-    if (moi && !ctx.spectateur && !moi.theme && publie !== ctx.code) { publie = ctx.code; FB.patch(`lobbies/${ctx.code}/players/${FB.uid}`, { theme: palettePublique() }); }
-    const pids = Object.keys(p).sort((a, b) => ((p[a].arrivee || 9e15) - (p[b].arrivee || 9e15)) || (a < b ? -1 : 1));
-    const slots = [...document.querySelectorAll(".salon-joueurs .joueur")];
-    pids.forEach((pid, i) => {
-      const sl = slots[i], c = (p[pid].theme || {}).c || (pid === FB.uid ? P.accent : null);
-      if (!sl || !sl.classList.contains("plein") || !/^#[0-9a-fA-F]{6}$/.test(c || "")) return;
-      sl.style.setProperty("--jc", c); sl.style.boxShadow = `inset 0 0 0 2px ${c}`;
-      const av = sl.firstElementChild; if (av && !av.classList.contains("n")) { av.style.background = c; av.style.color = contraste(c); }
-    });
-  };
-  return e;
-}
 const MULTI = {
   reglages: REGLAGES_SALON,
   panneau: panneauSalon,
   lancer: lancerSalon,
-  salon: { actions: () => [couleursSalon()] },
   partie: () => { adopterReglages(M.reglages); M.reglages.round_num = Number(M.reglages.current_round || 1); partie(); },
   reprise: () => M.G && M.G.rush && M.lobby ? { rush: M.G.rush, graine: M.reglages.rush_seed } : undefined,  // Rush / Chaîne : mot en cours
   apresInvitation: (ami, code) => Notifs.envoyer("invitation", ami, code),  // vraie notification sur le téléphone de l'ami

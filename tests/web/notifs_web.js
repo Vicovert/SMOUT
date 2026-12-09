@@ -36,6 +36,14 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("ancien joueur (autorisé, pas de choix noté) : réabonné", (await prep(undefined)) === 1);
   ok("désactivé sur l'appareil : pas de réabonnement", await ev(A, async () => { await FB.ok("DELETE", `push/${FB.uid}/abos`); majConfig({ notifs_voulues: false }); Notifs.repare = false; await Notifs.reparer(); return !(await FB.get(`push/${FB.uid}/abos`)); }));
   ok("activé, abonnement effacé par le serveur : remis", (await prep(true)) === 1);
+  // 11.10 : l'abonnement que l'appareil avait enregistré a été effacé par le serveur (refusé : désabonné ou expiré) → un neuf, pas le même
+  ok("abonnement mort (effacé par le serveur après un refus) : remplacé par un neuf", await ev(A, async () => {
+    const f = window.fetch; window.fetch = (u, o) => String(u).endsWith("/cle") ? Promise.resolve(new Response(JSON.stringify({ cle: "BA".repeat(43) }))) : f(u, o);  // clé du serveur (simulée)
+    const avant = window.__abo.endpoint; await FB.ok("DELETE", `push/${FB.uid}/abos`); Notifs.repare = false; try { await Notifs.reparer(); } finally { window.fetch = f; }
+    const abos = Object.values((await FB.get(`push/${FB.uid}/abos`)) || {}); return abos.length === 1 && abos[0].e !== avant && window.__abo.endpoint !== avant; }));
+  ok("abonnement présent sur le serveur : gardé tel quel", await ev(A, async () => {
+    const avant = window.__abo.endpoint; Notifs.repare = false; await Notifs.reparer();
+    const abos = Object.values((await FB.get(`push/${FB.uid}/abos`)) || {}); return abos.length === 1 && abos[0].e === avant && window.__abo.endpoint === avant; }));
   // 10.11 : « Tester » : le serveur (simulé) répond avec le délai, ou refuse (trop vite / aucun abonnement)
   const tester = (statut, corps) => ev(A, async (st, c) => { const f = window.fetch; window.fetch = (u, o) => String(u).includes("/tester") ? Promise.resolve(new Response(JSON.stringify(c), { status: st })) : f(u, o);
     Notifs.abonnement = async () => window.__abo;  // appareil abonné (simulé)
