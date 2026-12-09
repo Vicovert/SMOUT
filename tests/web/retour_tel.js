@@ -7,7 +7,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
   const p = await b.newPage(); await p.setViewport({ width: 375, height: 740, isMobile: true, hasTouch: true });
   const err = []; p.on("pageerror", e => err.push(e.message)); let confirme = null; p.on("dialog", async d => { if (d.type() === "confirm") { confirme = d.message(); await (reponse ? d.accept() : d.dismiss()); } else await d.dismiss(); });
   let reponse = false;
-  const URL = process.env.SMOUT_SITE || "http://127.0.0.1:8000/";
+  const URL = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
   await p.goto(URL, { waitUntil: "networkidle0" }); await sleep(500);
   const texte = () => p.evaluate(() => document.body.innerText);
   const retour = async () => { await p.evaluate(() => history.back()); await sleep(700); };

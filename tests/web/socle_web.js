@@ -3,7 +3,7 @@
 // demande envoyée sous /socle par RÉMOMY reçue et acceptée ; ami « Joue à RÉMOMY » ; pseudo réservé dans /v7 par un autre refusé.
 const puppeteer = require("puppeteer-core");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/";
+const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
 const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i && !c ? "  — " + i : "")); };
 const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {};
 const SV = { ".sv": "timestamp" };

@@ -1,6 +1,6 @@
 // 9.21 (web) : réparation des mots du jour comptés deux fois le même jour (ami qui a joué avant et après la création de son compte).
 const puppeteer = require("puppeteer-core");
-const SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/";
+const SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
 const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i && !c ? "  — " + i : "")); };
 (async () => {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });

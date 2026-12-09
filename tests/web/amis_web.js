@@ -2,7 +2,7 @@
 // invitation dans un salon protégé (sans taper le code, mot de passe demandé), invitation pendant une partie (spectateur direct).
 const puppeteer = require("puppeteer-core");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/";
+const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
 const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i && !c ? "  — " + i : "")); };
 const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {};
 (async () => {
@@ -39,7 +39,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await ev(A, () => accueil()); await ev(A, () => Amis.tic());
   ok("bandeau partout : « veut être ton ami » (sur l'accueil)", await attendre(A, () => /veut être ton ami/.test(document.querySelector(".bandeau-inv")?.textContent || "")));
   ok("pastille sur le bouton Amis de l'accueil : 2", await attendre(A, () => document.querySelector(".bouton-amis .badge")?.textContent === "2"));
-  await clic(A, ".bandeau-inv .inv-oui"); await sleep(1000);
+  await clic(A, ".bandeau-ami .btn"); await sleep(1000);  // 11.8 : bandeau du socle (« Voir »)
   for (let i = 0; i < 2; i++) { await ev(A, () => [...document.querySelectorAll(".ti-ami button")].find(x => x.textContent === "Accepter")?.click()); await sleep(900); }
   const dA = await db(), uA = await ev(A, () => FB.uid), uB = await ev(B, () => FB.uid), uC = await ev(C, () => FB.uid);
   ok("redemander en ami un ami : refusé (9.15)", (await ev(B, c => Amis.ajouter(c), codeA)) === "Vous êtes déjà amis.");

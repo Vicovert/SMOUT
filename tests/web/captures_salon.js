@@ -14,7 +14,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (r.method() === "OPTIONS") return r.respond({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Allow-Headers": "*" } });
       const x = await fetch(c, { method: r.method(), body: r.postData(), headers: { "Content-Type": "application/json" } }); r.respond({ status: x.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: await x.text() }); });
     await p.evaluateOnNewDocument(n => { if (!sessionStorage.getItem("i")) { localStorage.setItem("smout_config", JSON.stringify({ pseudo: n, partie_en_cours: n === "ALICE" ? { code: "4821", mdp: "", t: Date.now() / 1000 } : null })); sessionStorage.setItem("i", "1"); } }, nom);
-    await p.goto(process.env.SMOUT_SITE || "http://127.0.0.1:8000/", { waitUntil: "networkidle0" }); return p;
+    await p.goto(process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/", { waitUntil: "networkidle0" }); return p;
   }
   const a = await page("ALICE", +(process.env.L || 390), 860);
   await a.evaluate(() => multiAccueil()); await sleep(1200); await a.screenshot({ path: "/tmp/s_multi_390.png" });
