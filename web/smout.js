@@ -761,7 +761,7 @@ async function solo(mode = "libre") {
   const zoom = d => { const z = Math.round(Math.max(0.6, Math.min(1.6, lireZoom() + d)) * 100) / 100; majConfig({ user_zoom: z }); zm.textContent = `${Math.round(z * 100)} %`; g.cases.flat().forEach(t => t.taille(taille())); kb.zoom(z); };
   // 11.12 : Solo et Marathon : pas de flèche de retour (elle quittait sans confirmation ni statistiques) ; on sort par « Abandonner ».
   // Le mot du jour garde sa flèche : on peut partir et reprendre plus tard
-  ecran(entete(titre, mode === "mdj" ? quitter : null, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide")), mode === "mdj" ? "Accueil" : "Solo"),
+  ecran(entete(titre, mode === "mdj" || mode === "marathon" ? quitter : null, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide")), mode === "mdj" ? "Accueil" : "Solo"),
     h("div.centre.jeu-solo", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sTot), h("div.zone-grille", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));  // 10.0 : sur téléphone, grille centrée et clavier en bas
   enJeu = true;
   if (mode === "marathon") {  // 9.4 : classement en direct (colonne à gauche sur grand écran ; une ligne sous les stats sinon)
@@ -769,7 +769,7 @@ async function solo(mode = "libre") {
     if (window.innerWidth >= 1180) placerClassement(b, "gauche", true);
     else { const lg = h("div.cl-l.moi.cl-direct", { style: { justifyContent: "center", width: "fit-content", margin: "4px auto 0", padding: "0 12px", cursor: "pointer" }, onclick: () => panneauClassement(b) }, h("span", { html: svg("infini", 16) }), h("span.n", {}, "Classement : …"), h("span.t2", { style: { fontSize: "12px" } }), h("span", { html: svg("bas", 16) }));
       document.querySelector(".stats")?.after(lg);
-      b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - marathon.score + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
+      b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - b.moi + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
   }
   aide = fenetreAide();  // après ecran() : sinon le nettoyage de l'écran la supprimerait
   const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); if (mode === "marathon") sauverMarathon(ec); }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
@@ -817,7 +817,7 @@ async function solo(mode = "libre") {
     o.classList.add("voile-resume"); o.addEventListener("click", e => { if (e.target === o) fermer(); }); o.montrer();
     const moi = lignes.find(x => x.classList.contains("moi")); if (moi) moi.scrollIntoView({ block: "center" });
   }
-  function quitter() { if (mode === "mdj" && !S.fini) sauverMdj(); S.fini = true; marathon = null; if (mode === "mdj") accueil(); else menuSolo(); }
+  function quitter() { if (mode === "mdj" && !S.fini) sauverMdj(); if (mode === "marathon") sauverMarathon(); S.fini = true;  /* 11.13 : flèche rendue au Marathon : la série est gardée (reprise au même mot) */ marathon = null; if (mode === "mdj") accueil(); else menuSolo(); }
   function maj() {
     if (S.fini) return;
     g.cases[S.ligne].forEach((t, i) => t.maj(i < S.tape.length ? S.tape[i] : "", i === 0 ? "bien" : "", i === S.tape.length));
@@ -1680,7 +1680,8 @@ function classementBloc(type, live = null) {
       (tete || corps).before(blocPrec);  // le résumé d'abord, puis les intitulés de colonnes et le tableau (les intitulés ne coupent pas la lecture)
     }
     const moiUid = Compte.email() ? FB.uid : null;
-    if (live) { l = l.filter(e => e.uid !== moiUid); l.push({ uid: moiUid, pseudo: pseudo(), valeur: live.valeur, vivant: true }); l.sort((a, b) => b.valeur - a.valeur || (a.vivant ? -1 : 1)); }
+    // 11.13 : ma ligne garde mon score déjà établi (record) tant que la série en cours ne l'a pas dépassé (avant : « Toi » repartait de 0, rang et points à dépasser faux)
+    if (live) { const rec = Math.max(Number((l.find(e => moiUid && e.uid === moiUid) || {}).valeur) || 0, Number(lireStats().marathon.meilleur_points) || 0); l = l.filter(e => !moiUid || e.uid !== moiUid); l.push({ uid: moiUid, pseudo: pseudo(), valeur: Math.max(live.valeur, rec), vivant: true }); l.sort((a, b) => b.valeur - a.valeur || (a.vivant ? -1 : 1)); }
     const rangDe = i => 1 + l.findIndex(x => x.valeur === l[i].valeur && (live || type !== "mdj" || (x.moy ?? 9) === (l[i].moy ?? 9) && (x.temps ?? 1e9) === (l[i].temps ?? 1e9)));  // ex aequo : même rang
     const i = l.findIndex(e => (live ? e.vivant : e.uid === moiUid) && (live || moiUid));
     const lignes = l.map((e, k) => ligne(Object.assign(e, { coupes: coupes[e.uid] || 0, prec: precDe[e.uid] || null }), rangDe(k), k === i));  // 9.8 : tout le classement (5 lignes visibles, on fait défiler ; ma ligne reste collée en haut ou en bas)
@@ -1698,8 +1699,8 @@ function classementBloc(type, live = null) {
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajuster);
     if (ro) ro.disconnect();
     if (window.ResizeObserver) { ro = new ResizeObserver(() => ajuster()); lignes.slice(0, 5).forEach(x => ro.observe(x)); const r0 = ro; nettoyageEcran.push(() => r0.disconnect()); }
-    if (live) { const devant = i > 0 ? l[i - 1] : null; note.textContent = devant ? `Encore ${nombre(devant.valeur - live.valeur + 1)} pts pour dépasser ${capitaliser(devant.pseudo)}` : "Tu es en tête !";
-      b.rang = i + 1; b.devant = devant; b.liste = l; b.rangs = l.map((_, k) => rangDe(k)); setTimeout(() => b.dispatchEvent(new Event("pret")), 0); }  // 11.3 : après coup (le dessin depuis la mémoire se fait avant que l'appelant écoute)
+    if (live) { const devant = i > 0 ? l[i - 1] : null; note.textContent = devant ? `Encore ${nombre(devant.valeur - l[i].valeur + 1)} pts pour dépasser ${capitaliser(devant.pseudo)}` : "Tu es en tête !";
+      b.rang = i + 1; b.devant = devant; b.moi = l[i].valeur; b.liste = l; b.rangs = l.map((_, k) => rangDe(k)); setTimeout(() => b.dispatchEvent(new Event("pret")), 0); }  // 11.3 : après coup (le dessin depuis la mémoire se fait avant que l'appelant écoute)
     else if (!Compte.email()) note.textContent = "Crée un compte pour apparaître dans le classement.";
     else note.textContent = "";  // 9.6 : « Ta série en cours » et « Ton record » retirés (doublons avec le tableau)
   };

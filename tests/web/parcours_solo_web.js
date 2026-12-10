@@ -107,12 +107,12 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   // --- 5. marathon : une partie, une seule entrée dans les statistiques et le classement
   await A.setViewport({ width: 390, height: 844 });  // 11.12 : format téléphone : classement en direct sur une ligne dépliable (sur grand écran : colonne de côté)
   await ev(A, () => { solo("marathon"); }); await attendre(A, () => !!document.querySelector(".clavier"), 10000); await sleep(400);
-  // 11.12 : pas de flèche « Solo » (elle quittait sans confirmation ni statistiques) ; le retour du téléphone demande d'abandonner
-  ok("marathon : pas de bouton de retour", await ev(A, () => !document.querySelector(".entete .retour-pill")));
-  await ev(A, () => { history.pushState({ essai: 1 }, ""); history.pushState({ smout: 1 }, ""); history.back(); }); await sleep(600);
-  ok("marathon : retour du téléphone → « Abandonner ? »", await ev(A, () => /Abandonner \?/.test([...document.querySelectorAll(".voile:not(.cache)")].map(v => v.innerText).join(" "))));
-  await ev(A, () => [...document.querySelectorAll(".voile:not(.cache) button")].find(x => x.textContent === "Continuer").click()); await sleep(400);
-  ok("marathon : « Continuer » : la partie continue", await ev(A, () => !!document.querySelector(".clavier") && !document.querySelector(".voile:not(.cache)") && /Marathon/.test(document.body.innerText)));
+  // 11.13 : flèche de retour rendue au Marathon : on peut partir sans abandonner, la série est gardée et reprise (11.12)
+  ok("marathon : bouton de retour présent", await ev(A, () => !!document.querySelector(".entete .retour-pill")));
+  await ev(A, () => document.querySelector(".entete .retour-pill").click()); await sleep(500);
+  ok("marathon : retour → menu Solo, série gardée « En cours »", await ev(A, () => /Partie normale/.test(document.body.innerText) && !!(lireConfig().marathon_en_cours || {}).etat));
+  await ev(A, () => { solo("marathon"); }); await attendre(A, () => !!document.querySelector(".clavier"), 10000); await sleep(400);
+  ok("marathon : reprise de la série", await ev(A, () => !!document.querySelector(".clavier") && /Marathon/.test(document.body.innerText)));
   // 11.12 : « Abandonner » encadré et bien visible ; un appui sur la ligne du classement ouvre le classement complet (clavier bloqué), « Fermer » reprend
   ok("marathon : « Abandonner » encadré (drapeau)", await ev(A, () => { const a = document.querySelector("button.abandonner.gros"); return !!a && !!a.querySelector("svg") && a.textContent.trim() === "Abandonner" && getComputedStyle(a).boxShadow !== "none"; }));
   ok("marathon : classement en direct prêt", await attendre(A, () => /Classement : \d/.test(document.querySelector(".cl-direct")?.textContent || ""), 8000));
