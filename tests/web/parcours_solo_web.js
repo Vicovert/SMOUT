@@ -105,6 +105,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await E.reload({ waitUntil: "networkidle2" }); await ev(E, () => FB.jeton()); await ev(E, () => { solo("mdj"); }); await attendre(E, () => !!document.querySelector(".clavier"), 10000); await sleep(800);
   { const d = diff(iE, await instantane(E)); ok("E : mot du jour : page rechargée : tout ce qui se voit est identique", !d.length, d.join(" ; ")); }
   // --- 5. marathon : une partie, une seule entrée dans les statistiques et le classement
+  await A.setViewport({ width: 390, height: 844 });  // 11.12 : format téléphone : classement en direct sur une ligne dépliable (sur grand écran : colonne de côté)
   await ev(A, () => { solo("marathon"); }); await attendre(A, () => !!document.querySelector(".clavier"), 10000); await sleep(400);
   // 11.12 : pas de flèche « Solo » (elle quittait sans confirmation ni statistiques) ; le retour du téléphone demande d'abandonner
   ok("marathon : pas de bouton de retour", await ev(A, () => !document.querySelector(".entete .retour-pill")));
@@ -112,6 +113,13 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("marathon : retour du téléphone → « Abandonner ? »", await ev(A, () => /Abandonner \?/.test([...document.querySelectorAll(".voile:not(.cache)")].map(v => v.innerText).join(" "))));
   await ev(A, () => [...document.querySelectorAll(".voile:not(.cache) button")].find(x => x.textContent === "Continuer").click()); await sleep(400);
   ok("marathon : « Continuer » : la partie continue", await ev(A, () => !!document.querySelector(".clavier") && !document.querySelector(".voile:not(.cache)") && /Marathon/.test(document.body.innerText)));
+  // 11.12 : « Abandonner » encadré et bien visible ; un appui sur la ligne du classement ouvre le classement complet (clavier bloqué), « Fermer » reprend
+  ok("marathon : « Abandonner » encadré (drapeau)", await ev(A, () => { const a = document.querySelector("button.abandonner.gros"); return !!a && !!a.querySelector("svg") && a.textContent.trim() === "Abandonner" && getComputedStyle(a).boxShadow !== "none"; }));
+  ok("marathon : classement en direct prêt", await attendre(A, () => /Classement : \d/.test(document.querySelector(".cl-direct")?.textContent || ""), 8000));
+  await ev(A, () => document.querySelector(".cl-direct").click()); await sleep(400);
+  ok("marathon : un appui sur le classement ouvre la liste complète, moi en surbrillance", await ev(A, () => { const v = document.querySelector(".voile:not(.cache)"); return !!v && /Classement du marathon/.test(v.innerText) && !!v.querySelector(".cl-l.moi") && /Toi/.test(v.querySelector(".cl-l.moi").innerText); }));
+  await ev(A, () => [...document.querySelectorAll(".voile:not(.cache) button")].find(x => x.textContent === "Fermer").click()); await sleep(300);
+  ok("marathon : « Fermer » : la partie reprend (aucune fenêtre ouverte)", await ev(A, () => !document.querySelector(".voile:not(.cache)") && !!document.querySelector(".clavier")));
   const ess = await ev(A, () => configSolo().nb_essais);
   for (let i = 0; i < ess; i++) { const m = await motValide(A, ess); if (!m) break; await taper(A, m.slice(1)); if (/Marathon terminé/.test(await ev(A, () => document.body.innerText))) break; }
   ok("marathon : terminé", await attendre(A, () => /Marathon terminé/.test(document.body.innerText), 8000));

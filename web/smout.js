@@ -433,7 +433,7 @@ const SVG = {
   rafraichir: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', moins: '<path d="M5 12h14"/>',
   engrenage: '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', jouer: '<path d="M8 5l11 7-11 7z"/>', infini: '<path d="M5 12c0-2.5 1.8-4 3.8-4 3.5 0 3.5 8 7.2 8 2 0 3-1.7 3-4s-1-4-3-4c-3.7 0-3.7 8-7.2 8-2 0-3.8-1.5-3.8-4z"/>',
-  chevron: '<path d="M9 6l6 6-6 6"/>', check: '<path d="M5 12l5 5 9-10"/>', deconnexion: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 16l4-4-4-4"/><path d="M19 12H9"/>',
+  chevron: '<path d="M9 6l6 6-6 6"/>', bas: '<path d="M6 9l6 6 6-6"/>', drapeau: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>', check: '<path d="M5 12l5 5 9-10"/>', deconnexion: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 16l4-4-4-4"/><path d="M19 12H9"/>',
   couronne: '<path d="M3 18h18l-2-10-5 5-2-7-2 7-5-5z"/>',
   cloche: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', fermer: '<path d="M6 6l12 12M18 6L6 18"/>',
   amis: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.3 5 2.7 5 5.8"/>',
@@ -744,6 +744,7 @@ async function solo(mode = "libre") {
   // 10.10 : « Abandonner » demande confirmation (un appui de trop dévoilait le mot)
   const abandon = h("button.lien.abandonner", { onclick: async () => { if (S.fini || S.confirme) return; S.confirme = true;
     const ok = await confirmer("Abandonner ?", TEXTE_ABANDON[mode], "Abandonner", "Continuer"); S.confirme = false; if (ok && !S.fini) fin(false); } }, "Abandonner");
+  if (mode === "marathon") { abandon.classList.add("gros"); abandon.innerHTML = svg("drapeau") + "<span>Abandonner</span>"; }  // 11.12 : bien visible (encadré, couleur du thème)
   const titre = TITRES[mode] + (mode === "marathon" ? ` · mot ${marathon.mots + 1}` : "") + ` · ${mot.length} lettres` + (difficile ? " · difficile" : "");
   // taille de la grille (− 100 % +) et aide
   const zm = h("span.t2", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round(lireZoom() * 100)} %`);
@@ -755,7 +756,7 @@ async function solo(mode = "libre") {
   if (mode === "marathon") {  // 9.4 : classement en direct (colonne à gauche sur grand écran ; une ligne sous les stats sinon)
     const b = classementBloc("marathon", { valeur: marathon.score });
     if (window.innerWidth >= 1180) placerClassement(b, "gauche", true);
-    else { const lg = h("div.cl-l.moi.cl-direct", { style: { justifyContent: "center", width: "fit-content", margin: "4px auto 0", padding: "0 12px", cursor: "default" } }, h("span", { html: svg("infini", 16) }), h("span.n", {}, "Classement : …"), h("span.t2", { style: { fontSize: "12px" } }));
+    else { const lg = h("div.cl-l.moi.cl-direct", { style: { justifyContent: "center", width: "fit-content", margin: "4px auto 0", padding: "0 12px", cursor: "pointer" }, onclick: () => panneauClassement(b) }, h("span", { html: svg("infini", 16) }), h("span.n", {}, "Classement : …"), h("span.t2", { style: { fontSize: "12px" } }), h("span", { html: svg("bas", 16) }));
       document.querySelector(".stats")?.after(lg);
       b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - marathon.score + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
   }
@@ -770,6 +771,16 @@ async function solo(mode = "libre") {
     if (c && ALPHABET.includes(c)) ajouter(c); else if (e.key === "Backspace") effacer(); else if (e.key === "Enter") valider(); else return;
     e.preventDefault();
   };
+  // 11.12 : un appui sur la ligne du classement ouvre le classement complet, centré sur moi (le clavier est bloqué le temps de la lecture)
+  function panneauClassement(b) {
+    if (S.fini || S.confirme || !b.liste) return; S.confirme = true;
+    const lignes = b.liste.map((e, k) => h("div.cl-l" + (e.vivant ? ".moi" : ""), { style: { position: "static", cursor: "default" } }, h("span.r", {}, String(b.rangs[k])), avatar(e.pseudo, 24, k), h("span.n", {}, e.vivant ? "Toi" : capitaliser(e.pseudo)), h("span.v", {}, nombre(e.valeur))));
+    const fermer = () => { o.remove(); S.confirme = false; };
+    const ok = bouton("Fermer", fermer, { largeur: 120 }); ok.classList.add("dlg-oui");
+    const o = superposition(h("div.col", {}, h("div.titre", { style: { fontSize: "22px", marginBottom: "10px" } }, "Classement du marathon"), h("div.cl-liste", { style: { maxHeight: "60vh", overflowY: "auto" } }, lignes), h("div.ligne", { style: { justifyContent: "flex-end", marginTop: "14px" } }, ok)), 380);
+    o.classList.add("voile-resume"); o.addEventListener("click", e => { if (e.target === o) fermer(); }); o.montrer();
+    const moi = lignes.find(x => x.classList.contains("moi")); if (moi) moi.scrollIntoView({ block: "center" });
+  }
   function quitter() { S.fini = true; marathon = null; if (mode === "mdj") accueil(); else menuSolo(); }
   function maj() {
     if (S.fini) return;
@@ -1607,7 +1618,7 @@ function classementBloc(type, live = null) {
     if (ro) ro.disconnect();
     if (window.ResizeObserver) { ro = new ResizeObserver(() => ajuster()); lignes.slice(0, 5).forEach(x => ro.observe(x)); const r0 = ro; nettoyageEcran.push(() => r0.disconnect()); }
     if (live) { const devant = i > 0 ? l[i - 1] : null; note.textContent = devant ? `Encore ${nombre(devant.valeur - live.valeur + 1)} pts pour dépasser ${capitaliser(devant.pseudo)}` : "Tu es en tête !";
-      b.rang = i + 1; b.devant = devant; setTimeout(() => b.dispatchEvent(new Event("pret")), 0); }  // 11.3 : après coup (le dessin depuis la mémoire se fait avant que l'appelant écoute)
+      b.rang = i + 1; b.devant = devant; b.liste = l; b.rangs = l.map((_, k) => rangDe(k)); setTimeout(() => b.dispatchEvent(new Event("pret")), 0); }  // 11.3 : après coup (le dessin depuis la mémoire se fait avant que l'appelant écoute)
     else if (!Compte.email()) note.textContent = "Crée un compte pour apparaître dans le classement.";
     else note.textContent = "";  // 9.6 : « Ta série en cours » et « Ton record » retirés (doublons avec le tableau)
   };

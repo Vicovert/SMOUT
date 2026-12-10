@@ -654,3 +654,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 @media (max-width: 600px) { .fin-coop-manches .caps { width: 100%; } }
 .zone-fin-coop { width: 100%; }
 .fin-coop-manches .mot { display: flex; gap: 4px; }
+/* 11.12 : marathon : « Abandonner » bien visible (encadré, couleur de texte du thème) */
+.abandonner.gros { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--mal-t); font-weight: 600; font-size: 16px; padding: 10px 22px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--mal); background: var(--panneau); margin-top: 6px; }
+.abandonner.gros:hover { color: var(--mal-t); background: var(--tuile); }
+.abandonner.gros svg { width: 18px; height: 18px; }
