@@ -763,7 +763,18 @@ async function solo(mode = "libre") {
   }
   aide = fenetreAide();  // après ecran() : sinon le nettoyage de l'écran la supprimerait
   const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
-  nettoyageEcran.push(() => clearInterval(minuteur));
+  // 11.12 : mot du jour sur plusieurs appareils du compte. En quittant l'appli (arrière-plan, autre fenêtre), le temps et les essais partent au compte :
+  // l'autre appareil reprend au bon temps (avant, seul le temps du dernier essai validé partait : changer d'appareil faisait perdre le temps passé depuis
+  // et le temps enregistré était trop court). En revenant, l'appareil relit le compte : partie avancée ou finie ailleurs → l'écran est refait.
+  let relecture = false;
+  const partir = () => { if (mode === "mdj" && !S.fini && Compte.email()) { sauverMdj(); Compte.pousser(); } };
+  const revenir = () => {
+    if (mode !== "mdj" || S.fini || relecture || !Compte.email()) return; relecture = true;
+    Compte.tirer().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
+  };
+  const vue = () => document.hidden ? partir() : revenir();
+  document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir);
+  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); });
   sS.set(nombre(score(0)));
   if (mode === "mdj") reprendreMdj();
   document.onkeydown = e => {
@@ -782,7 +793,7 @@ async function solo(mode = "libre") {
     o.classList.add("voile-resume"); o.addEventListener("click", e => { if (e.target === o) fermer(); }); o.montrer();
     const moi = lignes.find(x => x.classList.contains("moi")); if (moi) moi.scrollIntoView({ block: "center" });
   }
-  function quitter() { S.fini = true; marathon = null; if (mode === "mdj") accueil(); else menuSolo(); }
+  function quitter() { if (mode === "mdj" && !S.fini) sauverMdj(); S.fini = true; marathon = null; if (mode === "mdj") accueil(); else menuSolo(); }
   function maj() {
     if (S.fini) return;
     g.cases[S.ligne].forEach((t, i) => t.maj(i < S.tape.length ? S.tape[i] : "", i === 0 ? "bien" : "", i === S.tape.length));
@@ -1382,6 +1393,13 @@ function fusionnerCompte(local, donnees) {
   if (!maj.mdj_resultat && rl && rl.d && rl.d === (maj.last_mdj || jour)) maj.mdj_resultat = rl;
   if (debloque) { maj.mdj_debloque_vu = donnees.mdj_deblocage; maj.mdj_resultat = null; maj.mdj_en_cours = null; maj.mdj_temps = null; }
   if (plusRecent) { maj.last_mdj = jour; maj.mdj_en_cours = null; }
+  // 11.12 : mot du jour en cours le même jour sur l'appareil et dans le compte : le temps ne recule jamais (le plus grand des deux), les essais les plus nombreux sont gardés
+  const ec = maj.mdj_en_cours, el = local.mdj_en_cours, tl = local.mdj_temps;
+  if (!debloque && !plusRecent && ec && ec.date && ec.date !== maj.last_mdj) {
+    const t = Math.max(Number(ec.ecoule) || 0, el && el.date === ec.date ? Number(el.ecoule) || 0 : 0, tl && tl.date === ec.date ? Number(tl.ecoule) || 0 : 0);
+    const base = el && el.date === ec.date && Array.isArray(el.lignes) && el.lignes.length > (Array.isArray(ec.lignes) ? ec.lignes.length : 0) ? el : ec;
+    maj.mdj_en_cours = Object.assign({}, base, { ecoule: t });
+  }
   return maj;  // (le socle renvoie ensuite le résultat au compte)
 }
 let envoiCompte = null;

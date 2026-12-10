@@ -3,6 +3,7 @@
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
 ## 11.12
+- Mot du jour sur plusieurs appareils (retour d'un ami de Victor) : seul le temps du dernier essai validé partait au compte ; en changeant d'appareil, le chrono reprenait à ce temps-là (le temps de réflexion depuis était perdu) et le temps enregistré à la fin était trop court (faussait le classement de la semaine). Maintenant le temps et les essais partent au compte dès qu'on quitte l'appli (arrière-plan, autre fenêtre) ; au retour, l'appareil relit le compte (partie avancée ou finie ailleurs → écran refait) ; à la fusion, le temps ne recule jamais. Test ajouté dans `compte_web.js`.
 - Marathon et Solo : plus de flèche « ‹ Solo » en haut à gauche (retour de Victor : elle quittait sans confirmation et sans enregistrer la partie dans les statistiques ni le classement). On sort par « Abandonner » (confirmé, compté). Le Mot du jour garde sa flèche (on peut partir et reprendre plus tard). Le retour du téléphone ouvre la même question « Abandonner ? ». Test ajouté dans `parcours_solo_web.js`.
 - « Abandonner » encadré, avec un drapeau, en couleur de texte du thème (choix B de Victor), sous le clavier : Marathon, Solo et Mot du jour (pour tout le monde).
 - Marathon sur téléphone : la ligne « Classement : 6e · 32 pts pour dépasser Zoé » se touche pour ouvrir le classement complet, centré sur le joueur (flèche ▾ ; le clavier est bloqué le temps de la lecture ; « Fermer » ou appui à côté pour reprendre). Colonne de gauche sur grand écran inchangée.
