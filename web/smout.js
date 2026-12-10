@@ -1950,6 +1950,9 @@ const MULTI = {
 };
 
 /* ---------- partie */
+// 11.12 : score mémorisé pour « Reprendre » dès qu'il change (avant : toutes les 5 s seulement ; appli tuée juste après un point → ancien score
+// remis à la reprise, y compris celui de la partie précédente)
+function noterScore() { try { if (M.lobby && !M.spectateur) M.memoriser(); } catch (e) {} }
 async function partie() {
   const gen = ++M.gen;
   await MOTS.pret;
@@ -1967,8 +1970,12 @@ async function partie() {
   M.dernierMot = piege ? "" : G.mot;
   G.tape = mode === "MYSTERE" ? [] : [G.mot[0]];
   const reprise = M.reprise; M.reprise = false;
-  if (G.round === 1 && !reprise) { M.score = 0; G.scoresBlast = new Set(); FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: 0 }); }
+  if (G.round === 1 && !reprise) { M.score = 0; G.scoresBlast = new Set(); FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: 0 }); noterScore(); }
   M._scoresBlast = G.scoresBlast;
+  if (reprise && mode === "BLAST") {  // 11.12 : page rechargée (appli tuée) puis « Reprendre » : les points Blast de la manche déjà gagnée sont dans le score repris, on ne les recompte pas
+    const rw = (dm || {}).round_wins || {}, r = (!Array.isArray(rw) && (rw[`r${G.round}`] || rw[String(G.round)])) || {};
+    if (FB.uid in r) G.scoresBlast.add(G.round);
+  }
   // 9.20 : en reprenant une partie quittée, on retrouve où on en était (mot en cours, essais, manche finie) : plus de mot remis à zéro ni de point regagné
   const dejaMoi = (((dm || {}).players || {})[FB.uid]) || {}, dejaFini = !!(((dm || {}).fini_states || {})[FB.uid]);
   if (RUSHS.includes(mode)) {
@@ -1978,7 +1985,7 @@ async function partie() {
     else FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { rush_index: 0 });
   }
   G.elimine = mode === "ELIMINATION" && (conf.elimines || []).includes(FB.uid);
-  if (mode === "ELIMINATION" && G.round > 1 && !G.elimine) { M.score = G.round - 1; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: M.score }); }  // 1 point par manche survécue
+  if (mode === "ELIMINATION" && G.round > 1 && !G.elimine) { M.score = G.round - 1; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: M.score }); noterScore(); }  // 1 point par manche survécue
   G.coopN = 0; G.coopAttente = []; G.coopMd = {}; G.coopSig = "";
   if (piege) {  // Mot piégé : chacun choisit le mot de sa cible, puis devine celui qu'on lui a choisi
     G.piegeDe = Object.assign({}, conf.piege_de || {}); G.piegeId = conf.piege_id || ""; G.piegeFin = Number(conf.piege_fin_choix || PIEGE_FIN_INFINIE) / 1000;
@@ -2202,7 +2209,7 @@ async function partie() {
     if (RUSHS.includes(mode)) payload.w_idx = G.rush;
     if (!(RUSHS.includes(mode) && t === G.mot)) FB.put(`lobbies/${M.lobby}/partie/match_data/${FB.uid}/${G.ligne}`, payload);
     if (t === G.mot) {
-      if (RUSHS.includes(mode)) { M.score++; FB.patch(pj, { score: M.score, rush_index: G.rush + 1 }); sS.set(nombre(M.score)); motSuivantRush(); messageTemp("+1 point · mot suivant !", "var(--succes)"); }
+      if (RUSHS.includes(mode)) { M.score++; FB.patch(pj, { score: M.score, rush_index: G.rush + 1 }); noterScore(); sS.set(nombre(M.score)); motSuivantRush(); messageTemp("+1 point · mot suivant !", "var(--succes)"); }
       else finirRound(true);
     } else if (G.ligne >= essais - 1) {
       if (RUSHS.includes(mode)) {
@@ -2474,7 +2481,7 @@ async function partie() {
     const mien = recapR[FB.uid];
     if (mien && typeof mien === "object" && typeof mien.mot === "string" && !G.motReel) G.motReel = G.mot = M.dernierMot = mien.mot;
     const total = piegePoints(d.piege_recap, FB.uid, essaisMax);
-    if (total !== M.score) { M.score = total; sS.set(nombre(total)); FB.patch(pj, { score: total }); }
+    if (total !== M.score) { M.score = total; sS.set(nombre(total)); FB.patch(pj, { score: total }); noterScore(); }
   }
   // la manche ne se clôt qu'une fois chaque mot révélé (8 s de délai au plus, si un évaluateur manque)
   function piegeRecapsComplets(d, actifs) {
@@ -2501,12 +2508,13 @@ async function partie() {
     const ng = grille(conf.essais || 6, G.mot.length, tailleMoi()); gMoi.replaceWith(ng); gMoi = ng;
     for (const ch of ALPHABET) kb.setCouleur(ch, null);
     info.textContent = `Mot n° ${G.rush + 1}`; maj();
+    noterScore();  // 11.12 : mot en cours mémorisé tout de suite (appli tuée juste après : on ne revient plus au mot déjà trouvé)
   }
   function finirRound(vic) {
     G.fini = true; (gMoi.cases[Math.min(G.ligne, gMoi.cases.length - 1)] || []).forEach(t => t.classList.remove("curseur"));
     if (vic) {
-      if (mode === "CLASSIQUE" || mode === "MYSTERE" || mode === "COOP") { M.score++; FB.patch(pj, { score: M.score }); }
-      else if (mode === "PRECISION") { const base = Math.max(1, (conf.essais || 6) - G.ligne); M.score += G.ligne === 0 ? base * 2 : base; FB.patch(pj, { score: M.score }); }
+      if (mode === "CLASSIQUE" || mode === "MYSTERE" || mode === "COOP") { M.score++; FB.patch(pj, { score: M.score }); noterScore(); }
+      else if (mode === "PRECISION") { const base = Math.max(1, (conf.essais || 6) - G.ligne); M.score += G.ligne === 0 ? base * 2 : base; FB.patch(pj, { score: M.score }); noterScore(); }
       else if (mode === "BLAST" || mode === "ELIMINATION") FB.put(`lobbies/${M.lobby}/partie/round_wins/r${G.round}/${FB.uid}`, SV);
     }
     sS.set(nombre(M.score));
@@ -2555,7 +2563,7 @@ async function partie() {
     if (d.status === "waiting") { G.minuteur = false; M.salon(); return false; }
     if (d.status === "finished") {
       const sf = d.settings || {};
-      if (sf.game_mode === "ELIMINATION" && !(sf.elimines || []).includes(FB.uid)) { M.score = Number(sf.current_round || 1); FB.patch(pj, { score: M.score }); }  // a survécu jusqu'au bout
+      if (sf.game_mode === "ELIMINATION" && !(sf.elimines || []).includes(FB.uid)) { M.score = Number(sf.current_round || 1); FB.patch(pj, { score: M.score }); noterScore(); }  // a survécu jusqu'au bout
       G.minuteur = false; resultats(); return false;
     }
     const s = d.settings || {}, p = d.players || {};
@@ -2626,7 +2634,7 @@ async function partie() {
     }
     if (mode === "BLAST" && !G.scoresBlast.has(G.round)) {
       const sw = pointsBlast(d);
-      if (sw.length) { const rang = sw.findIndex(([pid]) => pid === FB.uid); if (rang >= 0 && rang < 4) { M.score += [4, 3, 2, 1][rang]; FB.patch(pj, { score: M.score }); G.scoresBlast.add(G.round); } }
+      if (sw.length) { const rang = sw.findIndex(([pid]) => pid === FB.uid); if (rang >= 0 && rang < 4) { M.score += [4, 3, 2, 1][rang]; FB.patch(pj, { score: M.score }); noterScore(); G.scoresBlast.add(G.round); } }
       else if (roundFini) G.scoresBlast.add(G.round);
     }
     if (G.fini) {
@@ -2733,7 +2741,7 @@ async function resultats() {
     if (dd && (dd.settings || {}).game_mode === "PIEGE") {  // dernier mot révélé après la fin : récapitulatif et score à jour
       majRecap(dd);
       const total = piegePoints(dd.piege_recap, FB.uid, Number((dd.settings || {}).essais || 8));
-      if (total !== M.score) { M.score = total; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: total }); }
+      if (total !== M.score) { M.score = total; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: total }); noterScore(); }
     } else if (dd) { majRecap(dd); if (coop) majCoop(dd); }  // le récapitulatif de la dernière manche peut arriver juste après
   }
 }
