@@ -722,6 +722,7 @@ async function solo(mode = "libre") {
   await MOTS.pret;
   if (mode === "marathon" && !marathon) marathon = { mots: 0, score: 0, temps: 0, detail: [] };
   if (mode !== "marathon") marathon = null;
+  if (mode === "mdj" && !(await enLigne()) && !(await enLigne())) return mdjHorsLigne();  // 11.12 : pas de mot du jour hors ligne
   if (mode === "mdj" && Compte.email()) { try { await Compte.tirer(); } catch (e) {} }  // 9.17 : déjà joué sur un autre appareil du compte ?
   const conf = configSolo(); const auj = aujourdhui();
   const difficile = !!conf.difficile && mode !== "mdj";
@@ -735,7 +736,7 @@ async function solo(mode = "libre") {
   const S = { mot, essais, ligne: 0, tape: [mot[0]], penalite: 0, inconnus: 0, historique: [], lignes: [], temps: [], fini: false, statut: {}, debut: Date.now() };  // 10.9 : temps = secondes écoulées à chaque essai validé
   const score = ec => scoreMot(mot.length, essais, S.ligne + 1, difficile, ec, S.inconnus);  // 9.7 : points si le mot est trouvé à cet essai
   const kh = hauteurFenetre() >= 760 ? 50 : 40;
-  const taille = () => Math.floor(Math.max(24, Math.min(80, Math.min(58, (hauteurFenetre() - 300 - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom())));
+  const taille = () => Math.floor(Math.max(hauteurFenetre() < 600 ? 18 : 24, Math.min(80, Math.min(58, (hauteurFenetre() - 300 - (mode === "marathon" && innerWidth < 1180 ? 36 : 0) - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom())));
   let aide = null;
   const sT = stat("Temps", "00:00"), sS = stat("Score", "0", "var(--mal-t)"), sE = stat("Essai", "1");
   sE.set("1", null, ` / ${essais}`);
@@ -783,9 +784,12 @@ async function solo(mode = "libre") {
     if (autreOnglet() || mode !== "mdj" || S.fini || relecture || !Compte.email()) return; relecture = true;
     Compte.tirer().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
   };
+  const coupure = () => { if (mode !== "mdj" || S.fini) return; sauverMdj(); S.fini = true; enJeu = false; mdjHorsLigne(true); };  // 11.12 : connexion perdue
+  const horsLigne = () => coupure();
+  const sonde = mode === "mdj" ? setInterval(async () => { if (!S.fini && !document.hidden && !(await enLigne()) && !(await enLigne())) coupure(); }, 15000) : null;
   const vue = () => document.hidden ? partir() : revenir();
-  document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
-  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); });
+  document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage); window.addEventListener("offline", horsLigne);
+  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); window.removeEventListener("offline", horsLigne); clearInterval(sonde); });
   sS.set(nombre(score(0)));
   if (mode === "mdj") reprendreMdj();
   document.onkeydown = e => {
@@ -814,6 +818,7 @@ async function solo(mode = "libre") {
   function effacer() { if (S.fini) return; if (S.tape.length > 1) S.tape.pop(); maj(); }
   function valider() {
     if (S.tape.length !== mot.length || S.fini || autreOnglet()) return;
+    if (mode === "mdj" && !navigator.onLine) return coupure();  // 11.12 : pas d'essai validé hors ligne
     const t = S.tape.join("");
     if (!MOTS.banque.has(t) && t !== mot) { if (mode === "mdj") return message("Mot inconnu"); S.inconnus++; sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); return message("Mot inconnu  ·  −5 %"); }  // 9.6 : mot du jour sans points
     if (difficile) { const err = verifierDifficile(S.tape, S.lignes); if (err) return message(err, null, 2200); }
@@ -1087,6 +1092,17 @@ function resumePartie(x) {
   o = superposition(h("div.resume-partie", {}, ...corps), largeur); o.classList.add("voile-resume"); o.onclick = e => { if (e.target === o) o.remove(); }; o.montrer();
 }
 // 10.1 : mot du jour réservé aux comptes (un joueur qui jouait sans être connecté restait bloqué pour la journée en se connectant)
+// 11.12 : le mot du jour se joue en ligne seulement (sans réseau, c'était un moyen simple de tricher) : il ne se lance pas hors ligne,
+// et il est coupé si la connexion tombe en cours de partie (essais et temps gardés : il reprend quand le réseau revient)
+async function enLigne() {
+  if (!navigator.onLine) return false;
+  try { await fetchLimite(`${FB.base()}.json?shallow=true`, {}, 6000); return true; } catch (e) { return false; }  // n'importe quelle réponse du serveur (même un refus) = en ligne
+}
+async function mdjHorsLigne(coupe = false) {
+  const t = coupe ? "Le mot du jour est coupé. Tes essais et ton temps sont gardés, tu reprendras quand la connexion reviendra."
+    : "Le mot du jour se joue en ligne. Vérifie ta connexion puis réessaie.";
+  if (await dialogue(coupe ? "Connexion perdue" : "Pas de connexion", t, [["Accueil", false, "discret"], ["Réessayer", true]])) solo("mdj"); else accueil();
+}
 async function demanderCompteMdj() {
   if (await dialogue("Mot du jour", "Le mot du jour se joue avec un compte : ton résultat compte dans le classement de la semaine et te suit sur tous tes appareils.",
     [["Annuler", false, "discret"], ["Se connecter", true]])) ouvrirCompte(() => (Compte.email() ? solo("mdj") : accueil()));
