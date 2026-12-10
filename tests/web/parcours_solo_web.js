@@ -106,6 +106,12 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   { const d = diff(iE, await instantane(E)); ok("E : mot du jour : page rechargée : tout ce qui se voit est identique", !d.length, d.join(" ; ")); }
   // --- 5. marathon : une partie, une seule entrée dans les statistiques et le classement
   await ev(A, () => { solo("marathon"); }); await attendre(A, () => !!document.querySelector(".clavier"), 10000); await sleep(400);
+  // 11.12 : pas de flèche « Solo » (elle quittait sans confirmation ni statistiques) ; le retour du téléphone demande d'abandonner
+  ok("marathon : pas de bouton de retour", await ev(A, () => !document.querySelector(".entete .retour-pill")));
+  await ev(A, () => { history.pushState({ essai: 1 }, ""); history.pushState({ smout: 1 }, ""); history.back(); }); await sleep(600);
+  ok("marathon : retour du téléphone → « Abandonner ? »", await ev(A, () => /Abandonner \?/.test([...document.querySelectorAll(".voile:not(.cache)")].map(v => v.innerText).join(" "))));
+  await ev(A, () => [...document.querySelectorAll(".voile:not(.cache) button")].find(x => x.textContent === "Continuer").click()); await sleep(400);
+  ok("marathon : « Continuer » : la partie continue", await ev(A, () => !!document.querySelector(".clavier") && !document.querySelector(".voile:not(.cache)") && /Marathon/.test(document.body.innerText)));
   const ess = await ev(A, () => configSolo().nb_essais);
   for (let i = 0; i < ess; i++) { const m = await motValide(A, ess); if (!m) break; await taper(A, m.slice(1)); if (/Marathon terminé/.test(await ev(A, () => document.body.innerText))) break; }
   ok("marathon : terminé", await attendre(A, () => /Marathon terminé/.test(document.body.innerText), 8000));

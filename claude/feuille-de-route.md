@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.12
+- Marathon : plus de flèche « ‹ Solo » en haut à gauche (retour de Victor : elle quittait sans confirmation et sans enregistrer la partie dans les statistiques ni le classement). On sort par « Abandonner » (confirmé, compté). Le retour du téléphone ouvre la même question « Abandonner ? ». Test ajouté dans `parcours_solo_web.js`.
+
 ## 11.11
 - Notifications (Pixel 9a de Victor) : après une mise à jour, l'autorisation est toujours accordée mais l'abonnement a disparu, et la réparation automatique du lancement ne l'a pas refait. Chaque appareil envoie maintenant au lancement un relevé (`push/<uid>/diag/<appareil>` : autorisation, abonnement présent / absent / mort, étape réussie ou ratée avec le message d'erreur), affiché par « Inspecter un compte » ; la réparation est aussi réessayée à chaque retour de l'appli au premier plan. Règle `push/$uid/diag` ajoutée (`regles/smout.json`, faux serveur aligné). Tests ajoutés dans `notifs_web.js`.
 
