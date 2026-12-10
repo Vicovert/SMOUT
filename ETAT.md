@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 09/12/2026**
 
 ## En ligne
-- Version : **11.13** (10/12/2026) : Marathon : flèche de retour rendue (la série est gardée et reprise) ; classement du Marathon en jeu : ma ligne garde mon score déjà établi. Avant : 11.12 (mot du jour suivi d'un appareil à l'autre, essai coloré après réponse du serveur, reprise multijoueur fiable).
+- Version : **11.14** (10/12/2026) : retour du téléphone sans « partie perdue » en mot du jour et Marathon. Avant : 11.13 (flèche de retour du Marathon, classement en jeu avec ton record).
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
