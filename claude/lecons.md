@@ -1,4 +1,5 @@
 # Leçons apprises
+- (11.12) Un `nettoyageEcran.push` fait AVANT `ecran()` est exécuté par ce même `ecran()` : minuteurs et écouteurs d'une page se créent après l'avoir affichée. Tester aussi le mot du jour à cheval sur minuit, dans deux onglets et sur deux appareils (le temps local ne suffit pas).
 - 01/12/2026 (10.0) : pour une refonte visuelle, faire un audit capturé de toutes les pages puis des avant/après injectés dans le vrai site (données réalistes : 8 joueurs, 10+ au classement) avant de coder ; Victor rejette les pages « empilées » sans conception.
 - Les parcours de test doivent vérifier TOUT l'état visible d'une partie reprise (chrono, score, essais, couleurs du clavier), pas seulement une partie de l'état (29/11/2026 : le chrono du mot du jour repartait de zéro malgré un parcours « quitter puis revenir »).
 - 24/11/2026 : CI découpé en 8 jobs courts (base-pc, base-web, 6 tranches de parties) : ~4 min au lieu de 10-25 ; un cache npm exige package-lock.json (ignoré par git) : ne pas l'activer.

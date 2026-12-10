@@ -790,7 +790,7 @@ async function solo(mode = "libre") {
   if (mode === "mdj") reprendreMdj();
   document.onkeydown = e => {
     if (S.fini || S.confirme || e.ctrlKey || e.metaKey || e.altKey || !aide.classList.contains("cache")) return;
-    const c = e.key.length === 1 ? e.key.toUpperCase() : "";
+    const c = e.key.length === 1 ? e.key.normalize("NFD")[0].toUpperCase() : "";  // 11.12 : é, è, à, ç… → E, E, A, C (clavier d'ordinateur)
     if (c && ALPHABET.includes(c)) ajouter(c); else if (e.key === "Backspace") effacer(); else if (e.key === "Enter") valider(); else return;
     e.preventDefault();
   };
@@ -1563,6 +1563,8 @@ const Classements = {
   async premieres() { const p = await this.places(), n = {}; for (const [u, v] of Object.entries(p)) if (v[0]) n[u] = v[0]; return n; },
   async pousser() {  // nos valeurs (compte seulement), quand elles ont changé
     if (!Compte.email() || !FB.uid) return;
+    // 11.12 : mot du jour fini sans réseau : la marque « déjà joué » (pas de rappel du soir) n'était jamais renvoyée
+    { const j = lireConfig().last_mdj; if (j === aujourdhui() && this.envoye["joue:" + j] !== 1 && await Notifs.publierJoue()) this.envoye["joue:" + j] = 1; }
     reparerDoublonsMdj();  // 9.21 : mots du jour comptés en double
     { const st0 = lireStats(), a = synchroSemaine(st0), b = rattraperTemps(st0); if (a || b) majConfig({ stats: st0 }); }  // 9.25 : nouvelle semaine → compteurs de la semaine à zéro ; 9.26 : temps déjà enregistrés
     const st = lireStats(), serie = serieMotDuJour()[0], m = Math.max(st.mdj.meilleure_serie || 0, serie);
@@ -1818,8 +1820,8 @@ const Notifs = {
     } catch (e) { return { erreur: PAS_DE_RESEAU }; }
   },
   publierJoue() {  // pas de rappel du mot du jour s'il est déjà joué aujourd'hui (sur n'importe quel appareil)
-    const c = lireConfig(); if (!Compte.email() || !FB.uid || !c.last_mdj) return;
-    FB.ok("PUT", `push/${FB.uid}/joue`, { date: c.last_mdj, serie: Math.max(0, Number(c.mdj_serie) || 0) });
+    const c = lireConfig(); if (!Compte.email() || !FB.uid || !c.last_mdj) return Promise.resolve(false);
+    return FB.ok("PUT", `push/${FB.uid}/joue`, { date: c.last_mdj, serie: Math.max(0, Number(c.mdj_serie) || 0) });
   },
   // notification touchée : ouvre la bonne page (sauf en pleine partie, le bandeau suffit)
   ouvrir(lien) {
@@ -2094,7 +2096,7 @@ async function partie() {
   info.textContent = "";  // 9.0 : plus de « mode · n lettres » (doublon avec le salon et la grille)
   document.onkeydown = e => {
     if (spect || G.fini || e.ctrlKey || e.metaKey || e.altKey) return;  // le spectateur ne joue pas
-    const c = e.key.length === 1 ? e.key.toUpperCase() : "";
+    const c = e.key.length === 1 ? e.key.normalize("NFD")[0].toUpperCase() : "";  // 11.12 : é, è, à, ç… → E, E, A, C (clavier d'ordinateur)
     if (c && ALPHABET.includes(c)) ajouter(c); else if (e.key === "Backspace") effacer(); else if (e.key === "Enter") valider(); else return;
     e.preventDefault();
   };
