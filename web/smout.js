@@ -173,9 +173,11 @@ function serieMotDuJour() {
   if (!c.mdj_dernier_gagne || ![aujourdhui(), hier()].includes(c.mdj_dernier_gagne)) serie = 0;
   return [serie, joue];
 }
-function enregistrerResultatMdj(victoire) {
+// 11.12 : jour = jour du mot joué (un mot du jour commencé avant minuit et fini après compte pour son jour, pas pour le lendemain)
+const veilleDe = j => { const d = new Date(j + "T12:00:00"); d.setDate(d.getDate() - 1); return dateIso(d); };
+function enregistrerResultatMdj(victoire, jour = aujourdhui()) {
   const c = lireConfig();
-  if (victoire) majConfig({ mdj_serie: c.mdj_dernier_gagne === hier() ? (c.mdj_serie || 0) + 1 : 1, mdj_dernier_gagne: aujourdhui() });
+  if (victoire) majConfig({ mdj_serie: c.mdj_dernier_gagne === veilleDe(jour) ? (c.mdj_serie || 0) + 1 : 1, mdj_dernier_gagne: jour });
   else majConfig({ mdj_serie: 0 });
 }
 function configSolo() {
@@ -768,13 +770,22 @@ async function solo(mode = "libre") {
   // et le temps enregistré était trop court). En revenant, l'appareil relit le compte : partie avancée ou finie ailleurs → l'écran est refait.
   let relecture = false;
   const partir = () => { if (mode === "mdj" && !S.fini && Compte.email()) { sauverMdj(); Compte.pousser(); } };
+  // 11.12 : autre onglet du même appareil (appli installée + navigateur partagent leurs données) : mot du jour fini ou plus avancé là-bas → écran refait
+  // (avant, on pouvait finir le mot dans un onglet puis le retaper dans l'autre : partie comptée deux fois)
+  const autreOnglet = () => {
+    if (mode !== "mdj" || S.fini) return false;
+    const c = lireConfig(), e = c.mdj_en_cours;
+    if (c.last_mdj !== auj && !(e && e.date === auj && Array.isArray(e.lignes) && e.lignes.length > S.lignes.length)) return false;
+    S.fini = true; solo("mdj"); return true;
+  };
+  let attente = null; const stockage = e => { if (e.key === "smout_config" && !attente) attente = setTimeout(() => { attente = null; autreOnglet(); }, 400); };  // la fin d'une partie écrit en plusieurs fois : on attend la dernière
   const revenir = () => {
-    if (mode !== "mdj" || S.fini || relecture || !Compte.email()) return; relecture = true;
+    if (autreOnglet() || mode !== "mdj" || S.fini || relecture || !Compte.email()) return; relecture = true;
     Compte.tirer().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
   };
   const vue = () => document.hidden ? partir() : revenir();
-  document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir);
-  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); });
+  document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
+  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); });
   sS.set(nombre(score(0)));
   if (mode === "mdj") reprendreMdj();
   document.onkeydown = e => {
@@ -802,7 +813,7 @@ async function solo(mode = "libre") {
   function ajouter(c) { if (S.tape.length < mot.length && !S.fini) { S.tape.push(c); maj(); } }
   function effacer() { if (S.fini) return; if (S.tape.length > 1) S.tape.pop(); maj(); }
   function valider() {
-    if (S.tape.length !== mot.length || S.fini) return;
+    if (S.tape.length !== mot.length || S.fini || autreOnglet()) return;
     const t = S.tape.join("");
     if (!MOTS.banque.has(t) && t !== mot) { if (mode === "mdj") return message("Mot inconnu"); S.inconnus++; sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); return message("Mot inconnu  ·  −5 %"); }  // 9.6 : mot du jour sans points
     if (difficile) { const err = verifierDifficile(S.tape, S.lignes); if (err) return message(err, null, 2200); }
@@ -852,11 +863,11 @@ async function solo(mode = "libre") {
       partage = `SMOUT · Marathon · ${m.mots} mot${m.mots > 1 ? "s" : ""} · ${nombre(m.score)} pts` + (difficile ? " · difficile" : "") + `\n${D.url_web}`;
       rejouer = () => { marathon = null; solo("marathon"); }; marathon = null;
     } else {
-      if (mode === "mdj") { majConfig({ last_mdj: aujourdhui(), mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire); Notifs.publierJoue(); }
+      if (mode === "mdj") { majConfig({ last_mdj: auj, mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire, auj); Notifs.publierJoue(); }  // 11.12 : auj = jour du mot (pas l'heure de la fin)
       const essaisTxt = victoire ? `${nEssais} / ${essais}` : `– / ${essais}`;
-      enregistrerPartie({ libre: "solo", mdj: "mdj" }[mode], victoire, nEssais, sc, mot, "", ec, detail);
+      enregistrerPartie({ libre: "solo", mdj: "mdj" }[mode], victoire, nEssais, sc, mot, "", ec, detail, mode === "mdj" ? auj : aujourdhui());
       if (mode === "mdj") {
-        const d = new Date(); const t = `Mot du jour ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}` + (difficile ? " (difficile)" : "");
+        const d = new Date(auj + "T12:00:00"); const t = `Mot du jour ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}` + (difficile ? " (difficile)" : "");
         partage = textePartage(t, S.historique, essaisTxt.replace(/ /g, ""), null, D.url_web);
         // 10.0 : grille du jour gardée pour la page « déjà joué » (lettres masquées tant qu'on ne demande pas à les voir)
         majConfig({ mdj_resultat: { d: auj, v: !!victoire, e: nEssais, max: essais, t: ec, partage, lignes: detail.l, tl: detail.tl } });
@@ -962,19 +973,19 @@ function reparerDoublonsMdj() {
   }
   majConfig(maj); return retirer.length;
 }
-function enregistrerPartie(genre, victoire, essais = 0, score = 0, mot = "", detail = "", temps = 0, plus = null) {
+function enregistrerPartie(genre, victoire, essais = 0, score = 0, mot = "", detail = "", temps = 0, plus = null, jour = aujourdhui()) {
   const st = lireStats(), s = st[genre];
   s.parties++;
   if (victoire && temps > 0) { s.temps_total = (s.temps_total || 0) + Math.trunc(temps); s.temps_nb = (s.temps_nb || 0) + 1; }  // 9.24
   if (victoire) { s.victoires++; s.serie++; s.repartition[essais] = (s.repartition[essais] || 0) + 1; s.meilleur_score = Math.max(s.meilleur_score, Math.trunc(score)); } else s.serie = 0;
   s.meilleure_serie = Math.max(s.meilleure_serie, s.serie);
-  if (genre === "mdj") {  // 9.25 : classement de la semaine
+  if (genre === "mdj" && lundiDe(new Date(jour + "T12:00:00")) === lundiDe()) {  // 9.25 : classement de la semaine (11.12 : un mot du dimanche fini lundi après minuit ne compte pas dans la nouvelle semaine)
     synchroSemaine(st); const w = st.mdj_sem; w.parties++; w.essais_total += victoire ? Number(essais) || 8 : 8;
     if (victoire) { w.mots++; if (temps > 0) { w.temps_total += Math.trunc(temps); w.temps_nb++; } }
     // 10.2 : résultat de chaque jour (trouvé, essais, temps) : permet de corriger un jour précis (outil corriger-jour-mdj.yml)
-    const j = aujourdhui(); w.jours = w.jours || {}; if (!w.jours[j]) w.jours[j] = { v: !!victoire, e: victoire ? Number(essais) || 0 : 0, t: victoire && temps > 0 ? Math.trunc(temps) : 0 };
+    const j = jour; w.jours = w.jours || {}; if (!w.jours[j]) w.jours[j] = { v: !!victoire, e: victoire ? Number(essais) || 0 : 0, t: victoire && temps > 0 ? Math.trunc(temps) : 0 };
   }
-  st.historique = [Object.assign({ d: aujourdhui(), g: genre, m: mot, v: !!victoire, e: essais, s: Math.trunc(score), x: detail }, plus || {}), ...st.historique].slice(0, 30);
+  st.historique = [Object.assign({ d: jour, g: genre, m: mot, v: !!victoire, e: essais, s: Math.trunc(score), x: detail }, plus || {}), ...st.historique].slice(0, 30);
   majConfig({ stats: st }); return st;
 }
 /* 9.7 : score d'un mot (solo et marathon ; identique à score_mot de design.py)
@@ -1016,8 +1027,12 @@ function mdjDejaJoue() {
   const r = lireConfig().mdj_resultat, [serie] = serieMotDuJour(), ok = r && r.d === aujourdhui() && Array.isArray(r.lignes);
   const carte = h("div.rg-carte.mdj-fini"), msg = h("div.gras.msg-copie");
   const compte = h("b"), prochain = h("div.t2.prochain", {}, "Prochain mot dans ", compte);
-  const majCompte = () => { compte.textContent = tempsAvantDemain(); if (enAccueil === false && !document.body.contains(compte)) clearInterval(minuteur); };
-  const minuteur = setInterval(majCompte, 20000); nettoyageEcran.push(() => clearInterval(minuteur)); majCompte();
+  const jourPage = aujourdhui();
+  const majCompte = () => {  // (11.12 : avant, le minuteur s'arrêtait dès le 1er appel, la page n'étant pas encore affichée : le compte à rebours restait figé ; l'écran suivant l'arrête)
+    if (aujourdhui() !== jourPage) { clearInterval(minuteur); prochain.replaceChildren(bouton("Jouer le nouveau mot", () => solo("mdj"), { largeur: 240 })); return; }  // 11.12 : page restée ouverte après minuit
+    compte.textContent = tempsAvantDemain();
+  };
+  let minuteur = null; majCompte();
   const stats = h("div.stats", {}, ...(ok ? [stat("Temps", mmss(r.t || 0), null, 26), stat("Essais", r.v ? `${r.e} / ${r.max}` : `– / ${r.max}`, null, 26)] : []), stat("Série", `🔥 ${serie || 0}`, null, 26));
   if (ok) {
     const grille = h("div.mdj-grille"); let montre = false;
@@ -1028,6 +1043,7 @@ function mdjDejaJoue() {
       msg);
   } else carte.append(h("div.gras.mdj-titre", {}, "Déjà joué aujourd'hui"), stats, prochain);
   ecran(entete("", accueil), h("div.rg.page-mdj-fini", {}, h("div.rg-titre", {}, "Mot du jour"), carte), h("div.centre", { style: { padding: "0 0 30px" } }, h("div.cl-place")));
+  minuteur = setInterval(majCompte, 20000); nettoyageEcran.push(() => clearInterval(minuteur));  // après ecran() : sinon le changement d'écran l'arrête aussitôt
   placerClassement(classementBloc("mdj"), "droite");  // même place et même largeur que sur l'accueil
 }
 
