@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 09/12/2026**
 
 ## En ligne
-- Version : **11.12** (10/12/2026) : Marathon et Solo sans flèche de retour, « Abandonner » encadré, Marathon gardé après une appli tuée ; mot du jour : temps et essais suivis d'un appareil à l'autre, passage de minuit, deux onglets, essai coloré seulement après réponse du serveur (en attente sans connexion) ; multijoueur : reprise fiable (score, Rush, Blast), délai d'inactivité 1 min 30, étiquette « A quitté la page » ; petits écrans et horizontale.
+- Version : **11.13** (10/12/2026) : Marathon : flèche de retour rendue (la série est gardée et reprise) ; classement du Marathon en jeu : ma ligne garde mon score déjà établi. Avant : 11.12 (mot du jour suivi d'un appareil à l'autre, essai coloré après réponse du serveur, reprise multijoueur fiable).
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
@@ -19,6 +19,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 - [x] Copine de Victor (PC) : 9.5 installée, classement du mot du jour vérifié par Victor.
 - [x] Fenêtre « Version obsolète » et « Mettre à jour » vérifiées par Victor (9.7, 25/11/2026) ; classement marathon en points vérifié.
 - [ ] 11.12 : sur le téléphone, essayer le mot du jour en coupant le réseau (mode avion) en pleine partie : un essai tapé doit rester non coloré, puis se jouer au retour du réseau ; essayer aussi de tuer l'appli en plein Marathon puis de la rouvrir (« En cours » dans le menu Solo)
+- [ ] 11.13 : en Marathon, quitter avec la flèche puis rouvrir (reprise au même mot) ; vérifier que le classement en jeu affiche ton record, pas 0
 - [ ] 11.11 : après la mise à jour, attendre 5 s puis Réglages → Notifications : interrupteur allumé ou éteint ? (Claude lit ensuite le relevé avec « Inspecter un compte »)
 - [ ] 11.9 : une vraie partie multijoueur à deux appareils (créer, inviter un ami, rejoindre, jouer une partie, revenir au salon, en relancer une).
 - [ ] 11.8 : sur ton téléphone, vérifier que tu es toujours connecté (même pseudo, amis, séries du mot du jour) ; ajouter un ami depuis RÉMOMY et l'accepter dans SMOUT.
