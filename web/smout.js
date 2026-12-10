@@ -729,8 +729,7 @@ async function solo(mode = "libre") {
     else marathon = { mots: 0, score: 0, temps: 0, detail: [] };
   }
   if (mode !== "marathon") marathon = null;
-  if (mode === "mdj" && !(await enLigne()) && !(await enLigne())) return mdjHorsLigne();  // 11.12 : pas de mot du jour hors ligne
-  if (mode === "mdj" && Compte.email()) { try { await Compte.tirer(); } catch (e) {} }  // 9.17 : déjà joué sur un autre appareil du compte ?
+  if (mode === "mdj" && Compte.email() && navigator.onLine) { try { await Compte.tirer(); } catch (e) {} }  // 9.17 : déjà joué sur un autre appareil du compte ?
   const conf = configSolo(); const auj = aujourdhui();
   const difficile = repM ? !!repM.difficile : !!conf.difficile && mode !== "mdj";
   if (mode === "mdj" && conf.last_mdj === auj) { mdjDejaJoue(); return; }  // 10.0 : résultat du jour, compte à rebours, classement
@@ -792,14 +791,13 @@ async function solo(mode = "libre") {
     if (autreOnglet() || mode !== "mdj" || S.fini || relecture || !Compte.email()) return; relecture = true;
     Compte.tirer().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
   };
-  const coupure = () => { if (mode !== "mdj" || S.fini) return; sauverMdj(); S.fini = true; enJeu = false; mdjHorsLigne(true); };  // 11.12 : connexion perdue
-  // 11.12 : hors connexion = 4 vérifications ratées, espacées de 5 s (une seule coupure brève ne gêne pas) ; un essai envoyé entre-temps reste non coloré tant qu'une vérification n'a pas réussi
-  let echecs = 0;
-  const verifierCo = async () => { for (let i = 0; i < 4; i++) { if (await enLigne()) { echecs = 0; return true; } if (S.fini) return false; if (i < 3) await new Promise(r => setTimeout(r, 5000)); if (S.fini) return false; } return false; };
-  const sonde = mode === "mdj" ? setInterval(async () => { if (S.fini || document.hidden || S.verif) return; if (await enLigne()) echecs = 0; else if (++echecs >= 4 && !S.fini) coupure(); }, 5000) : null;
+  // 11.12 : mot du jour : un essai n'est coloré qu'après une réponse du serveur (rien à gagner à couper le réseau). Sans connexion, l'essai reste en attente
+  // (vérification toutes les 5 s) jusqu'à ce qu'une vérification réussisse : on ne déconnecte personne, on peut même lancer le mot hors ligne
+  let ecran_quitte = false;
+  const verifierCo = async () => { for (;;) { if (S.fini || ecran_quitte) return false; if (await enLigne()) return true; await new Promise(r => setTimeout(r, 5000)); } };
   const vue = () => document.hidden ? partir() : revenir();
   document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
-  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); clearInterval(sonde); });
+  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); ecran_quitte = true; });
   sS.set(nombre(score(0)));
   if (mode === "mdj") reprendreMdj();
   if (mode === "marathon") { reprendreMarathon(); sauverMarathon(); }
@@ -830,10 +828,14 @@ async function solo(mode = "libre") {
   function valider() {
     if (S.tape.length !== mot.length || S.fini || S.verif || autreOnglet()) return;
     // 11.12 : mot du jour : la connexion est vérifiée AVANT de dévoiler les couleurs d'un essai (hors ligne, l'essai n'est pas joué : rien à gagner à couper le réseau)
-    if (mode === "mdj") { S.verif = true; message("Vérification de la connexion…", "var(--texte2)", 25000); verifierCo().then(ok => { S.verif = false; if (S.fini) return; msg.textContent = ""; if (ok) jouerEssai(); else coupure(); }); return; }
+    if (mode === "mdj") {
+      S.verif = true; const veille = setTimeout(() => { if (S.verif) message("Pas de connexion : essai en attente…", "var(--texte2)", 3600000); }, 1500);  // message seulement si la réponse tarde
+      verifierCo().then(ok => { clearTimeout(veille); S.verif = false; msg.textContent = ""; if (ok && !S.fini) jouerEssai(); }); return;
+    }
     jouerEssai();
   }
   function jouerEssai() {
+    const cle = S.ligne + ":" + S.tape.join(""); if (S.fini || S.derniere === cle) return; S.derniere = cle;  // un même essai ne se joue qu'une fois (deux validations rapprochées)
     const t = S.tape.join("");
     if (!MOTS.banque.has(t) && t !== mot) { if (mode === "mdj") return message("Mot inconnu"); S.inconnus++; sauverMarathon(); sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); return message("Mot inconnu  ·  −5 %"); }  // 9.6 : mot du jour sans points
     if (difficile) { const err = verifierDifficile(S.tape, S.lignes); if (err) return message(err, null, 2200); }
@@ -1124,16 +1126,10 @@ function resumePartie(x) {
   o = superposition(h("div.resume-partie", {}, ...corps), largeur); o.classList.add("voile-resume"); o.onclick = e => { if (e.target === o) o.remove(); }; o.montrer();
 }
 // 10.1 : mot du jour réservé aux comptes (un joueur qui jouait sans être connecté restait bloqué pour la journée en se connectant)
-// 11.12 : le mot du jour se joue en ligne seulement (sans réseau, c'était un moyen simple de tricher) : il ne se lance pas hors ligne,
-// et il est coupé si la connexion tombe en cours de partie (essais et temps gardés : il reprend quand le réseau revient)
+// 11.12 : vérification de la connexion (n'importe quelle réponse du serveur = en ligne)
 async function enLigne() {
   if (!navigator.onLine) return false;
   try { await fetchLimite(`${FB.base()}.json?shallow=true`, {}, 4000); return true; } catch (e) { return false; }  // n'importe quelle réponse du serveur (même un refus) = en ligne
-}
-async function mdjHorsLigne(coupe = false) {
-  const t = coupe ? "Le mot du jour est coupé. Tes essais et ton temps sont gardés, tu reprendras quand la connexion reviendra."
-    : "Le mot du jour se joue en ligne. Vérifie ta connexion puis réessaie.";
-  if (await dialogue(coupe ? "Connexion perdue" : "Pas de connexion", t, [["Accueil", false, "discret"], ["Réessayer", true]])) solo("mdj"); else accueil();
 }
 async function demanderCompteMdj() {
   if (await dialogue("Mot du jour", "Le mot du jour se joue avec un compte : ton résultat compte dans le classement de la semaine et te suit sur tous tes appareils.",
