@@ -173,9 +173,11 @@ function serieMotDuJour() {
   if (!c.mdj_dernier_gagne || ![aujourdhui(), hier()].includes(c.mdj_dernier_gagne)) serie = 0;
   return [serie, joue];
 }
-function enregistrerResultatMdj(victoire) {
+// 11.12 : jour = jour du mot joué (un mot du jour commencé avant minuit et fini après compte pour son jour, pas pour le lendemain)
+const veilleDe = j => { const d = new Date(j + "T12:00:00"); d.setDate(d.getDate() - 1); return dateIso(d); };
+function enregistrerResultatMdj(victoire, jour = aujourdhui()) {
   const c = lireConfig();
-  if (victoire) majConfig({ mdj_serie: c.mdj_dernier_gagne === hier() ? (c.mdj_serie || 0) + 1 : 1, mdj_dernier_gagne: aujourdhui() });
+  if (victoire) majConfig({ mdj_serie: c.mdj_dernier_gagne === veilleDe(jour) ? (c.mdj_serie || 0) + 1 : 1, mdj_dernier_gagne: jour });
   else majConfig({ mdj_serie: 0 });
 }
 function configSolo() {
@@ -433,7 +435,7 @@ const SVG = {
   rafraichir: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', moins: '<path d="M5 12h14"/>',
   engrenage: '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', jouer: '<path d="M8 5l11 7-11 7z"/>', infini: '<path d="M5 12c0-2.5 1.8-4 3.8-4 3.5 0 3.5 8 7.2 8 2 0 3-1.7 3-4s-1-4-3-4c-3.7 0-3.7 8-7.2 8-2 0-3.8-1.5-3.8-4z"/>',
-  chevron: '<path d="M9 6l6 6-6 6"/>', check: '<path d="M5 12l5 5 9-10"/>', deconnexion: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 16l4-4-4-4"/><path d="M19 12H9"/>',
+  chevron: '<path d="M9 6l6 6-6 6"/>', bas: '<path d="M6 9l6 6 6-6"/>', drapeau: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>', check: '<path d="M5 12l5 5 9-10"/>', deconnexion: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 16l4-4-4-4"/><path d="M19 12H9"/>',
   couronne: '<path d="M3 18h18l-2-10-5 5-2-7-2 7-5-5z"/>',
   cloche: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', fermer: '<path d="M6 6l12 12M18 6L6 18"/>',
   amis: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.3 5 2.7 5 5.8"/>',
@@ -689,7 +691,8 @@ function menuSolo() {
   const carte = (cls, icone, t, sub, f) => h("button.carte-menu" + cls, { onclick: f }, h("span.ico", { html: svg(icone) }), h("div", {}, h("div.t", {}, t), h("div.s", {}, sub)));
   const taille = Math.min(60, Math.floor((window.innerWidth - 80) / 4.8));
   const titre = h("div.logo.titre-solo", {}, [..."SOLO"].map((ch, i) => { const t = tuile(taille); t.maj(ch, ["bien", "mal", "bien", "mal"][i]); t.style.boxShadow = "none"; return t; }));
-  const marathon = carte(".marathon", "infini", "Marathon", rec ? `Record ${nombre(rec)} pts` : "Jusqu'à l'erreur", () => solo("marathon"));
+  const enCours = (lireConfig().marathon_en_cours || {}).etat;  // 11.12 : série interrompue, reprise au même mot
+  const marathon = carte(".marathon", "infini", "Marathon", enCours ? `En cours · ${enCours.mots || 0} mot${(enCours.mots || 0) > 1 ? "s" : ""} · ${nombre(enCours.score || 0)} pts` : rec ? `Record ${nombre(rec)} pts` : "Jusqu'à l'erreur", () => solo("marathon"));
   marathon.style.setProperty("--mc", COULEUR_MARATHON); marathon.style.setProperty("--mc-t", teinteLisible(COULEUR_MARATHON));
   ecran(entete("", accueil),
     h("div.centre", { style: { flex: 1, justifyContent: "safe center", gap: "12px", padding: "0 0 40px" } },
@@ -718,22 +721,29 @@ async function solo(mode = "libre") {
   if (mode === true) mode = "mdj"; if (mode === false) mode = "libre";
   if (mode === "mdj" && !Compte.email() && !window.MDJ_SANS_COMPTE) return demanderCompteMdj();  // (MDJ_SANS_COMPTE : certains tests hors ligne)  // 10.1 : le mot du jour se joue avec un compte
   await MOTS.pret;
-  if (mode === "marathon" && !marathon) marathon = { mots: 0, score: 0, temps: 0, detail: [] };
+  // 11.12 : Marathon gardé sur l'appareil (appli tuée en arrière-plan, autre écran) : on reprend la série au même mot, avec ses essais et son temps
+  let repM = null;
+  if (mode === "marathon" && !marathon) {
+    const sv = lireConfig().marathon_en_cours;
+    if (sv && sv.etat && typeof sv.etat === "object" && Number.isFinite(sv.etat.score)) { marathon = Object.assign({ mots: 0, score: 0, temps: 0, detail: [] }, sv.etat); if (typeof sv.mot === "string" && MOTS.liste.includes(sv.mot)) repM = sv; }
+    else marathon = { mots: 0, score: 0, temps: 0, detail: [] };
+  }
   if (mode !== "marathon") marathon = null;
-  if (mode === "mdj" && Compte.email()) { try { await Compte.tirer(); } catch (e) {} }  // 9.17 : déjà joué sur un autre appareil du compte ?
+  if (mode === "mdj" && Compte.email() && navigator.onLine) { try { await Compte.tirer(); } catch (e) {} }  // 9.17 : déjà joué sur un autre appareil du compte ?
   const conf = configSolo(); const auj = aujourdhui();
-  const difficile = !!conf.difficile && mode !== "mdj";
+  const difficile = repM ? !!repM.difficile : !!conf.difficile && mode !== "mdj";
   if (mode === "mdj" && conf.last_mdj === auj) { mdjDejaJoue(); return; }  // 10.0 : résultat du jour, compte à rebours, classement
   let mot, essais;
   if (mode === "mdj") { mot = await motGraine(trier(MOTS.liste), "mdj:" + auj); essais = 7; }  // la journée ne compte comme jouée que lorsque le mot est vu (victoire, défaite ou abandon) : en quittant avant, on reprend avec ses essais
   else {
     const f = MOTS.liste.filter(m => m.length >= conf.nb_lettres_min && m.length <= conf.nb_lettres_max);
     const l = f.length ? f : MOTS.liste; mot = l[Math.floor(Math.random() * l.length)]; essais = conf.nb_essais;
+    if (repM) { mot = repM.mot; essais = Number(repM.essais) || essais; }
   }
   const S = { mot, essais, ligne: 0, tape: [mot[0]], penalite: 0, inconnus: 0, historique: [], lignes: [], temps: [], fini: false, statut: {}, debut: Date.now() };  // 10.9 : temps = secondes écoulées à chaque essai validé
   const score = ec => scoreMot(mot.length, essais, S.ligne + 1, difficile, ec, S.inconnus);  // 9.7 : points si le mot est trouvé à cet essai
   const kh = hauteurFenetre() >= 760 ? 50 : 40;
-  const taille = () => Math.floor(Math.max(24, Math.min(80, Math.min(58, (hauteurFenetre() - 300 - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom())));
+  const taille = () => Math.floor(Math.max(hauteurFenetre() < 600 ? 18 : 24, Math.min(80, Math.min(58, (hauteurFenetre() - 300 - (mode === "marathon" && innerWidth < 1180 ? 36 : 0) - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom())));
   let aide = null;
   const sT = stat("Temps", "00:00"), sS = stat("Score", "0", "var(--mal-t)"), sE = stat("Essai", "1");
   sE.set("1", null, ` / ${essais}`);
@@ -742,45 +752,92 @@ async function solo(mode = "libre") {
   const msg = h("div.msg", { style: { color: "var(--danger)", margin: "8px 0 4px", textAlign: "center" } });
   const kb = clavier(ajouter, effacer, valider, kh);
   // 10.10 : « Abandonner » demande confirmation (un appui de trop dévoilait le mot)
-  const abandon = h("button.lien", { onclick: async () => { if (S.fini || S.confirme) return; S.confirme = true;
+  const abandon = h("button.lien.abandonner", { onclick: async () => { if (S.fini || S.confirme) return; S.confirme = true;
     const ok = await confirmer("Abandonner ?", TEXTE_ABANDON[mode], "Abandonner", "Continuer"); S.confirme = false; if (ok && !S.fini) fin(false); } }, "Abandonner");
+  abandon.classList.add("gros"); abandon.innerHTML = svg("drapeau") + "<span>Abandonner</span>";  // 11.12 : bien visible (encadré, couleur du thème) dans tous les modes solo
   const titre = TITRES[mode] + (mode === "marathon" ? ` · mot ${marathon.mots + 1}` : "") + ` · ${mot.length} lettres` + (difficile ? " · difficile" : "");
   // taille de la grille (− 100 % +) et aide
   const zm = h("span.t2", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round(lireZoom() * 100)} %`);
   const zoom = d => { const z = Math.round(Math.max(0.6, Math.min(1.6, lireZoom() + d)) * 100) / 100; majConfig({ user_zoom: z }); zm.textContent = `${Math.round(z * 100)} %`; g.cases.flat().forEach(t => t.taille(taille())); kb.zoom(z); };
-  ecran(entete(titre, quitter, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide")), mode === "mdj" ? "Accueil" : "Solo"),
+  // 11.12 : Solo et Marathon : pas de flèche de retour (elle quittait sans confirmation ni statistiques) ; on sort par « Abandonner ».
+  // Le mot du jour garde sa flèche : on peut partir et reprendre plus tard
+  ecran(entete(titre, mode === "mdj" ? quitter : null, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide")), mode === "mdj" ? "Accueil" : "Solo"),
     h("div.centre.jeu-solo", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sTot), h("div.zone-grille", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));  // 10.0 : sur téléphone, grille centrée et clavier en bas
   enJeu = true;
   if (mode === "marathon") {  // 9.4 : classement en direct (colonne à gauche sur grand écran ; une ligne sous les stats sinon)
     const b = classementBloc("marathon", { valeur: marathon.score });
     if (window.innerWidth >= 1180) placerClassement(b, "gauche", true);
-    else { const lg = h("div.cl-l.moi.cl-direct", { style: { justifyContent: "center", width: "fit-content", margin: "4px auto 0", padding: "0 12px", cursor: "default" } }, h("span", { html: svg("infini", 16) }), h("span.n", {}, "Classement : …"), h("span.t2", { style: { fontSize: "12px" } }));
+    else { const lg = h("div.cl-l.moi.cl-direct", { style: { justifyContent: "center", width: "fit-content", margin: "4px auto 0", padding: "0 12px", cursor: "pointer" }, onclick: () => panneauClassement(b) }, h("span", { html: svg("infini", 16) }), h("span.n", {}, "Classement : …"), h("span.t2", { style: { fontSize: "12px" } }), h("span", { html: svg("bas", 16) }));
       document.querySelector(".stats")?.after(lg);
       b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - marathon.score + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
   }
   aide = fenetreAide();  // après ecran() : sinon le nettoyage de l'écran la supprimerait
-  const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
-  nettoyageEcran.push(() => clearInterval(minuteur));
+  const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); if (mode === "marathon") sauverMarathon(ec); }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
+  // 11.12 : mot du jour sur plusieurs appareils du compte. En quittant l'appli (arrière-plan, autre fenêtre), le temps et les essais partent au compte :
+  // l'autre appareil reprend au bon temps (avant, seul le temps du dernier essai validé partait : changer d'appareil faisait perdre le temps passé depuis
+  // et le temps enregistré était trop court). En revenant, l'appareil relit le compte : partie avancée ou finie ailleurs → l'écran est refait.
+  let relecture = false;
+  const partir = () => { if (mode === "mdj" && !S.fini && Compte.email()) { sauverMdj(); Compte.pousser(); } };
+  // 11.12 : autre onglet du même appareil (appli installée + navigateur partagent leurs données) : mot du jour fini ou plus avancé là-bas → écran refait
+  // (avant, on pouvait finir le mot dans un onglet puis le retaper dans l'autre : partie comptée deux fois)
+  const autreOnglet = () => {
+    if (mode !== "mdj" || S.fini) return false;
+    const c = lireConfig(), e = c.mdj_en_cours;
+    if (c.last_mdj !== auj && !(e && e.date === auj && Array.isArray(e.lignes) && e.lignes.length > S.lignes.length)) return false;
+    S.fini = true; solo("mdj"); return true;
+  };
+  let attente = null; const stockage = e => { if (e.key === "smout_config" && !attente) attente = setTimeout(() => { attente = null; autreOnglet(); }, 400); };  // la fin d'une partie écrit en plusieurs fois : on attend la dernière
+  const revenir = () => {
+    if (autreOnglet() || mode !== "mdj" || S.fini || relecture || !Compte.email()) return; relecture = true;
+    Compte.tirer().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
+  };
+  // 11.12 : mot du jour : un essai n'est coloré qu'après une réponse du serveur (rien à gagner à couper le réseau). Sans connexion, l'essai reste en attente
+  // (vérification toutes les 5 s) jusqu'à ce qu'une vérification réussisse : on ne déconnecte personne, on peut même lancer le mot hors ligne
+  let ecran_quitte = false;
+  const verifierCo = async () => { for (;;) { if (S.fini || ecran_quitte) return false; if (await enLigne()) return true; await new Promise(r => setTimeout(r, 5000)); } };
+  const vue = () => document.hidden ? partir() : revenir();
+  document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
+  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); ecran_quitte = true; });
   sS.set(nombre(score(0)));
   if (mode === "mdj") reprendreMdj();
+  if (mode === "marathon") { reprendreMarathon(); sauverMarathon(); }
   document.onkeydown = e => {
     if (S.fini || S.confirme || e.ctrlKey || e.metaKey || e.altKey || !aide.classList.contains("cache")) return;
-    const c = e.key.length === 1 ? e.key.toUpperCase() : "";
+    const c = e.key.length === 1 ? e.key.normalize("NFD")[0].toUpperCase() : "";  // 11.12 : é, è, à, ç… → E, E, A, C (clavier d'ordinateur)
     if (c && ALPHABET.includes(c)) ajouter(c); else if (e.key === "Backspace") effacer(); else if (e.key === "Enter") valider(); else return;
     e.preventDefault();
   };
-  function quitter() { S.fini = true; marathon = null; if (mode === "mdj") accueil(); else menuSolo(); }
+  // 11.12 : un appui sur la ligne du classement ouvre le classement complet, centré sur moi (le clavier est bloqué le temps de la lecture)
+  function panneauClassement(b) {
+    if (S.fini || S.confirme || !b.liste) return; S.confirme = true;
+    const lignes = b.liste.map((e, k) => h("div.cl-l" + (e.vivant ? ".moi" : ""), { style: { position: "static", cursor: "default" } }, h("span.r", {}, String(b.rangs[k])), avatar(e.pseudo, 24, k), h("span.n", {}, e.vivant ? "Toi" : capitaliser(e.pseudo)), h("span.v", {}, nombre(e.valeur))));
+    const fermer = () => { o.remove(); S.confirme = false; };
+    const ok = bouton("Fermer", fermer, { largeur: 120 }); ok.classList.add("dlg-oui");
+    const o = superposition(h("div.col", {}, h("div.titre", { style: { fontSize: "22px", marginBottom: "10px" } }, "Classement du marathon"), h("div.cl-liste", { style: { maxHeight: "60vh", overflowY: "auto" } }, lignes), h("div.ligne", { style: { justifyContent: "flex-end", marginTop: "14px" } }, ok)), 380);
+    o.classList.add("voile-resume"); o.addEventListener("click", e => { if (e.target === o) fermer(); }); o.montrer();
+    const moi = lignes.find(x => x.classList.contains("moi")); if (moi) moi.scrollIntoView({ block: "center" });
+  }
+  function quitter() { if (mode === "mdj" && !S.fini) sauverMdj(); S.fini = true; marathon = null; if (mode === "mdj") accueil(); else menuSolo(); }
   function maj() {
     if (S.fini) return;
     g.cases[S.ligne].forEach((t, i) => t.maj(i < S.tape.length ? S.tape[i] : "", i === 0 ? "bien" : "", i === S.tape.length));
   }
   function message(t, coul, duree = 1600) { msg.textContent = t; msg.style.color = coul || "var(--danger)"; setTimeout(() => { if (!S.fini && msg.textContent === t) msg.textContent = ""; }, duree); }
-  function ajouter(c) { if (S.tape.length < mot.length && !S.fini) { S.tape.push(c); maj(); } }
-  function effacer() { if (S.fini) return; if (S.tape.length > 1) S.tape.pop(); maj(); }
+  function ajouter(c) { if (S.tape.length < mot.length && !S.fini && !S.verif) { S.tape.push(c); maj(); } }
+  function effacer() { if (S.fini || S.verif) return; if (S.tape.length > 1) S.tape.pop(); maj(); }
   function valider() {
-    if (S.tape.length !== mot.length || S.fini) return;
+    if (S.tape.length !== mot.length || S.fini || S.verif || autreOnglet()) return;
+    // 11.12 : mot du jour : la connexion est vérifiée AVANT de dévoiler les couleurs d'un essai (hors ligne, l'essai n'est pas joué : rien à gagner à couper le réseau)
+    if (mode === "mdj") {
+      S.verif = true; const veille = setTimeout(() => { if (S.verif) message("Pas de connexion : essai en attente…", "var(--texte2)", 3600000); }, 1500);  // message seulement si la réponse tarde
+      verifierCo().then(ok => { clearTimeout(veille); S.verif = false; msg.textContent = ""; if (ok && !S.fini) jouerEssai(); }); return;
+    }
+    jouerEssai();
+  }
+  function jouerEssai() {
+    const cle = S.ligne + ":" + S.tape.join(""); if (S.fini || S.derniere === cle) return; S.derniere = cle;  // un même essai ne se joue qu'une fois (deux validations rapprochées)
     const t = S.tape.join("");
-    if (!MOTS.banque.has(t) && t !== mot) { if (mode === "mdj") return message("Mot inconnu"); S.inconnus++; sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); return message("Mot inconnu  ·  −5 %"); }  // 9.6 : mot du jour sans points
+    if (!MOTS.banque.has(t) && t !== mot) { if (mode === "mdj") return message("Mot inconnu"); S.inconnus++; sauverMarathon(); sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); return message("Mot inconnu  ·  −5 %"); }  // 9.6 : mot du jour sans points
     if (difficile) { const err = verifierDifficile(S.tape, S.lignes); if (err) return message(err, null, 2200); }
     const res = evaluer(S.tape, mot);
     majStatuts(S.statut, S.tape, res); for (const ch of ALPHABET) kb.setCouleur(ch, S.statut[ch]);
@@ -788,7 +845,22 @@ async function solo(mode = "libre") {
     g.cases[S.ligne].forEach((c, i) => c.maj(S.tape[i], res[i], false));
     if (t === mot) fin(true);
     else if (S.ligne + 1 >= essais) fin(false);
-    else { S.ligne++; S.tape = [mot[0]]; sE.set(String(S.ligne + 1)); if (mode !== "mdj") sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); maj(); if (mode === "mdj") sauverMdj(); }
+    else { S.ligne++; S.tape = [mot[0]]; sE.set(String(S.ligne + 1)); if (mode !== "mdj") sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); maj(); if (mode === "mdj") { sauverMdj(); Compte.pousser(); } sauverMarathon(); }  // 11.12 : chaque essai part aussitôt au compte (pas seulement sur l'appareil)
+  }
+  function sauverMarathon(ec = Math.floor((Date.now() - S.debut) / 1000)) {
+    if (mode === "marathon" && marathon && !S.fini) majConfig({ marathon_en_cours: { etat: marathon, mot, essais, difficile, lignes: S.lignes.map(([t]) => t), tc: S.temps, inconnus: S.inconnus, ecoule: ec } });
+  }
+  function reprendreMarathon() {
+    const sv = repM; if (!sv) return;
+    const ec = Math.max(0, Number(sv.ecoule) || 0); S.debut = Date.now() - ec * 1000; sT.set(mmss(ec)); S.inconnus = Number(sv.inconnus) || 0;
+    for (const [k, t] of (Array.isArray(sv.lignes) ? sv.lignes : []).slice(0, essais - 1).entries()) {
+      if (typeof t !== "string" || t.length !== mot.length) continue;
+      S.tape = [...t]; const res = evaluer(S.tape, mot);
+      majStatuts(S.statut, S.tape, res); S.historique.push(res); S.lignes.push([t, res]); S.temps.push(Array.isArray(sv.tc) && Number.isFinite(sv.tc[k]) ? sv.tc[k] : null);
+      g.cases[S.ligne].forEach((c, i) => c.maj(S.tape[i], res[i], false)); S.ligne++;
+    }
+    for (const ch of ALPHABET) kb.setCouleur(ch, S.statut[ch]);
+    S.tape = [mot[0]]; sE.set(String(S.ligne + 1)); sS.set(nombre(score(ec))); maj();
   }
   // Mot du jour en cours : essais validés, pénalités et temps écoulé (relus par reprendreMdj)
   function sauverMdj() { majConfig({ mdj_en_cours: { date: auj, lignes: S.lignes.map(([t]) => t), tc: S.temps, penalite: S.penalite, ecoule: Math.floor((Date.now() - S.debut) / 1000) } }); }
@@ -819,23 +891,25 @@ async function solo(mode = "libre") {
       marathon.temps += ec; marathon.detail = [...(marathon.detail || []), Object.assign({ m: mot, v: !!victoire, e: nEssais, s: Math.trunc(sc) }, detail)].slice(-60);
       if (victoire) {
         marathon.mots++; marathon.score += sc; sTot.set(nombre(marathon.score));
+        majConfig({ marathon_en_cours: { etat: marathon } });  // 11.12 : mot trouvé gardé (appli tuée avant le mot suivant : un nouveau mot, pas le même)
         message(`Trouvé ! +${nombre(sc)} pts · mot suivant…`, "var(--succes)", 5000);
         setTimeout(() => { if (marathon && document.body.contains(msg)) solo("marathon"); }, 1300); return;
       }
+      majConfig({ marathon_en_cours: null });
       const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, { essais: conf.nb_essais, lmin: conf.nb_lettres_min, lmax: conf.nb_lettres_max, difficile: !!difficile }, { t: m.temps, w: m.detail });
       note = record && m.score ? "Nouveau record !" : `Record : ${nombre(Math.max(ancien, m.score))} pts`;
       titreFin = "Marathon terminé"; stats = [["Mots trouvés", String(m.mots)], ["Score total", nombre(m.score), "var(--mal-t)"], ["Temps", mmss(m.temps)]];
       partage = `SMOUT · Marathon · ${m.mots} mot${m.mots > 1 ? "s" : ""} · ${nombre(m.score)} pts` + (difficile ? " · difficile" : "") + `\n${D.url_web}`;
       rejouer = () => { marathon = null; solo("marathon"); }; marathon = null;
     } else {
-      if (mode === "mdj") { majConfig({ last_mdj: aujourdhui(), mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire); Notifs.publierJoue(); }
+      if (mode === "mdj") { majConfig({ last_mdj: auj, mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire, auj); Notifs.publierJoue(); }  // 11.12 : auj = jour du mot (pas l'heure de la fin)
       const essaisTxt = victoire ? `${nEssais} / ${essais}` : `– / ${essais}`;
-      enregistrerPartie({ libre: "solo", mdj: "mdj" }[mode], victoire, nEssais, sc, mot, "", ec, detail);
+      enregistrerPartie({ libre: "solo", mdj: "mdj" }[mode], victoire, nEssais, sc, mot, "", ec, detail, mode === "mdj" ? auj : aujourdhui());
       if (mode === "mdj") {
-        const d = new Date(); const t = `Mot du jour ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}` + (difficile ? " (difficile)" : "");
+        const d = new Date(auj + "T12:00:00"); const t = `Mot du jour ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}` + (difficile ? " (difficile)" : "");
         partage = textePartage(t, S.historique, essaisTxt.replace(/ /g, ""), null, D.url_web);
         // 10.0 : grille du jour gardée pour la page « déjà joué » (lettres masquées tant qu'on ne demande pas à les voir)
-        majConfig({ mdj_resultat: { d: auj, v: !!victoire, e: nEssais, max: essais, t: ec, partage, lignes: detail.l, tl: detail.tl } });
+        majConfig({ mdj_resultat: { d: auj, v: !!victoire, e: nEssais, max: essais, t: ec, partage, lignes: detail.l, tl: detail.tl } }); Compte.pousser();  // 11.12 : résultat envoyé aussitôt
       }
       titreFin = victoire ? (mode === "mdj" ? "Bravo, mot du jour trouvé !" : "Bravo, mot trouvé !") : "Perdu…";
       stats = mode === "mdj" ? [["Temps", mmss(ec)], ["Essais", essaisTxt]] : [["Temps", mmss(ec)], ["Score", nombre(sc), "var(--mal-t)"], ["Essais", essaisTxt]];
@@ -938,19 +1012,19 @@ function reparerDoublonsMdj() {
   }
   majConfig(maj); return retirer.length;
 }
-function enregistrerPartie(genre, victoire, essais = 0, score = 0, mot = "", detail = "", temps = 0, plus = null) {
+function enregistrerPartie(genre, victoire, essais = 0, score = 0, mot = "", detail = "", temps = 0, plus = null, jour = aujourdhui()) {
   const st = lireStats(), s = st[genre];
   s.parties++;
   if (victoire && temps > 0) { s.temps_total = (s.temps_total || 0) + Math.trunc(temps); s.temps_nb = (s.temps_nb || 0) + 1; }  // 9.24
   if (victoire) { s.victoires++; s.serie++; s.repartition[essais] = (s.repartition[essais] || 0) + 1; s.meilleur_score = Math.max(s.meilleur_score, Math.trunc(score)); } else s.serie = 0;
   s.meilleure_serie = Math.max(s.meilleure_serie, s.serie);
-  if (genre === "mdj") {  // 9.25 : classement de la semaine
+  if (genre === "mdj" && lundiDe(new Date(jour + "T12:00:00")) === lundiDe()) {  // 9.25 : classement de la semaine (11.12 : un mot du dimanche fini lundi après minuit ne compte pas dans la nouvelle semaine)
     synchroSemaine(st); const w = st.mdj_sem; w.parties++; w.essais_total += victoire ? Number(essais) || 8 : 8;
     if (victoire) { w.mots++; if (temps > 0) { w.temps_total += Math.trunc(temps); w.temps_nb++; } }
     // 10.2 : résultat de chaque jour (trouvé, essais, temps) : permet de corriger un jour précis (outil corriger-jour-mdj.yml)
-    const j = aujourdhui(); w.jours = w.jours || {}; if (!w.jours[j]) w.jours[j] = { v: !!victoire, e: victoire ? Number(essais) || 0 : 0, t: victoire && temps > 0 ? Math.trunc(temps) : 0 };
+    const j = jour; w.jours = w.jours || {}; if (!w.jours[j]) w.jours[j] = { v: !!victoire, e: victoire ? Number(essais) || 0 : 0, t: victoire && temps > 0 ? Math.trunc(temps) : 0 };
   }
-  st.historique = [Object.assign({ d: aujourdhui(), g: genre, m: mot, v: !!victoire, e: essais, s: Math.trunc(score), x: detail }, plus || {}), ...st.historique].slice(0, 30);
+  st.historique = [Object.assign({ d: jour, g: genre, m: mot, v: !!victoire, e: essais, s: Math.trunc(score), x: detail }, plus || {}), ...st.historique].slice(0, 30);
   majConfig({ stats: st }); return st;
 }
 /* 9.7 : score d'un mot (solo et marathon ; identique à score_mot de design.py)
@@ -992,8 +1066,12 @@ function mdjDejaJoue() {
   const r = lireConfig().mdj_resultat, [serie] = serieMotDuJour(), ok = r && r.d === aujourdhui() && Array.isArray(r.lignes);
   const carte = h("div.rg-carte.mdj-fini"), msg = h("div.gras.msg-copie");
   const compte = h("b"), prochain = h("div.t2.prochain", {}, "Prochain mot dans ", compte);
-  const majCompte = () => { compte.textContent = tempsAvantDemain(); if (enAccueil === false && !document.body.contains(compte)) clearInterval(minuteur); };
-  const minuteur = setInterval(majCompte, 20000); nettoyageEcran.push(() => clearInterval(minuteur)); majCompte();
+  const jourPage = aujourdhui();
+  const majCompte = () => {  // (11.12 : avant, le minuteur s'arrêtait dès le 1er appel, la page n'étant pas encore affichée : le compte à rebours restait figé ; l'écran suivant l'arrête)
+    if (aujourdhui() !== jourPage) { clearInterval(minuteur); prochain.replaceChildren(bouton("Jouer le nouveau mot", () => solo("mdj"), { largeur: 240 })); return; }  // 11.12 : page restée ouverte après minuit
+    compte.textContent = tempsAvantDemain();
+  };
+  let minuteur = null; majCompte();
   const stats = h("div.stats", {}, ...(ok ? [stat("Temps", mmss(r.t || 0), null, 26), stat("Essais", r.v ? `${r.e} / ${r.max}` : `– / ${r.max}`, null, 26)] : []), stat("Série", `🔥 ${serie || 0}`, null, 26));
   if (ok) {
     const grille = h("div.mdj-grille"); let montre = false;
@@ -1004,6 +1082,7 @@ function mdjDejaJoue() {
       msg);
   } else carte.append(h("div.gras.mdj-titre", {}, "Déjà joué aujourd'hui"), stats, prochain);
   ecran(entete("", accueil), h("div.rg.page-mdj-fini", {}, h("div.rg-titre", {}, "Mot du jour"), carte), h("div.centre", { style: { padding: "0 0 30px" } }, h("div.cl-place")));
+  minuteur = setInterval(majCompte, 20000); nettoyageEcran.push(() => clearInterval(minuteur));  // après ecran() : sinon le changement d'écran l'arrête aussitôt
   placerClassement(classementBloc("mdj"), "droite");  // même place et même largeur que sur l'accueil
 }
 
@@ -1047,6 +1126,11 @@ function resumePartie(x) {
   o = superposition(h("div.resume-partie", {}, ...corps), largeur); o.classList.add("voile-resume"); o.onclick = e => { if (e.target === o) o.remove(); }; o.montrer();
 }
 // 10.1 : mot du jour réservé aux comptes (un joueur qui jouait sans être connecté restait bloqué pour la journée en se connectant)
+// 11.12 : vérification de la connexion (n'importe quelle réponse du serveur = en ligne)
+async function enLigne() {
+  if (!navigator.onLine) return false;
+  try { await fetchLimite(`${FB.base()}.json?shallow=true`, {}, 4000); return true; } catch (e) { return false; }  // n'importe quelle réponse du serveur (même un refus) = en ligne
+}
 async function demanderCompteMdj() {
   if (await dialogue("Mot du jour", "Le mot du jour se joue avec un compte : ton résultat compte dans le classement de la semaine et te suit sur tous tes appareils.",
     [["Annuler", false, "discret"], ["Se connecter", true]])) ouvrirCompte(() => (Compte.email() ? solo("mdj") : accueil()));
@@ -1369,6 +1453,13 @@ function fusionnerCompte(local, donnees) {
   if (!maj.mdj_resultat && rl && rl.d && rl.d === (maj.last_mdj || jour)) maj.mdj_resultat = rl;
   if (debloque) { maj.mdj_debloque_vu = donnees.mdj_deblocage; maj.mdj_resultat = null; maj.mdj_en_cours = null; maj.mdj_temps = null; }
   if (plusRecent) { maj.last_mdj = jour; maj.mdj_en_cours = null; }
+  // 11.12 : mot du jour en cours le même jour sur l'appareil et dans le compte : le temps ne recule jamais (le plus grand des deux), les essais les plus nombreux sont gardés
+  const ec = maj.mdj_en_cours, el = local.mdj_en_cours, tl = local.mdj_temps;
+  if (!debloque && !plusRecent && ec && ec.date && ec.date !== maj.last_mdj) {
+    const t = Math.max(Number(ec.ecoule) || 0, el && el.date === ec.date ? Number(el.ecoule) || 0 : 0, tl && tl.date === ec.date ? Number(tl.ecoule) || 0 : 0);
+    const base = el && el.date === ec.date && Array.isArray(el.lignes) && el.lignes.length > (Array.isArray(ec.lignes) ? ec.lignes.length : 0) ? el : ec;
+    maj.mdj_en_cours = Object.assign({}, base, { ecoule: t });
+  }
   return maj;  // (le socle renvoie ensuite le résultat au compte)
 }
 let envoiCompte = null;
@@ -1516,6 +1607,8 @@ const Classements = {
   async premieres() { const p = await this.places(), n = {}; for (const [u, v] of Object.entries(p)) if (v[0]) n[u] = v[0]; return n; },
   async pousser() {  // nos valeurs (compte seulement), quand elles ont changé
     if (!Compte.email() || !FB.uid) return;
+    // 11.12 : mot du jour fini sans réseau : la marque « déjà joué » (pas de rappel du soir) n'était jamais renvoyée
+    { const j = lireConfig().last_mdj; if (j === aujourdhui() && this.envoye["joue:" + j] !== 1 && await Notifs.publierJoue()) this.envoye["joue:" + j] = 1; }
     reparerDoublonsMdj();  // 9.21 : mots du jour comptés en double
     { const st0 = lireStats(), a = synchroSemaine(st0), b = rattraperTemps(st0); if (a || b) majConfig({ stats: st0 }); }  // 9.25 : nouvelle semaine → compteurs de la semaine à zéro ; 9.26 : temps déjà enregistrés
     const st = lireStats(), serie = serieMotDuJour()[0], m = Math.max(st.mdj.meilleure_serie || 0, serie);
@@ -1606,7 +1699,7 @@ function classementBloc(type, live = null) {
     if (ro) ro.disconnect();
     if (window.ResizeObserver) { ro = new ResizeObserver(() => ajuster()); lignes.slice(0, 5).forEach(x => ro.observe(x)); const r0 = ro; nettoyageEcran.push(() => r0.disconnect()); }
     if (live) { const devant = i > 0 ? l[i - 1] : null; note.textContent = devant ? `Encore ${nombre(devant.valeur - live.valeur + 1)} pts pour dépasser ${capitaliser(devant.pseudo)}` : "Tu es en tête !";
-      b.rang = i + 1; b.devant = devant; setTimeout(() => b.dispatchEvent(new Event("pret")), 0); }  // 11.3 : après coup (le dessin depuis la mémoire se fait avant que l'appelant écoute)
+      b.rang = i + 1; b.devant = devant; b.liste = l; b.rangs = l.map((_, k) => rangDe(k)); setTimeout(() => b.dispatchEvent(new Event("pret")), 0); }  // 11.3 : après coup (le dessin depuis la mémoire se fait avant que l'appelant écoute)
     else if (!Compte.email()) note.textContent = "Crée un compte pour apparaître dans le classement.";
     else note.textContent = "";  // 9.6 : « Ta série en cours » et « Ton record » retirés (doublons avec le tableau)
   };
@@ -1771,8 +1864,8 @@ const Notifs = {
     } catch (e) { return { erreur: PAS_DE_RESEAU }; }
   },
   publierJoue() {  // pas de rappel du mot du jour s'il est déjà joué aujourd'hui (sur n'importe quel appareil)
-    const c = lireConfig(); if (!Compte.email() || !FB.uid || !c.last_mdj) return;
-    FB.ok("PUT", `push/${FB.uid}/joue`, { date: c.last_mdj, serie: Math.max(0, Number(c.mdj_serie) || 0) });
+    const c = lireConfig(); if (!Compte.email() || !FB.uid || !c.last_mdj) return Promise.resolve(false);
+    return FB.ok("PUT", `push/${FB.uid}/joue`, { date: c.last_mdj, serie: Math.max(0, Number(c.mdj_serie) || 0) });
   },
   // notification touchée : ouvre la bonne page (sauf en pleine partie, le bandeau suffit)
   ouvrir(lien) {
@@ -1881,6 +1974,9 @@ const MULTI = {
 };
 
 /* ---------- partie */
+// 11.12 : score mémorisé pour « Reprendre » dès qu'il change (avant : toutes les 5 s seulement ; appli tuée juste après un point → ancien score
+// remis à la reprise, y compris celui de la partie précédente)
+function noterScore() { try { if (M.lobby && !M.spectateur) M.memoriser(); } catch (e) {} }
 async function partie() {
   const gen = ++M.gen;
   await MOTS.pret;
@@ -1898,8 +1994,12 @@ async function partie() {
   M.dernierMot = piege ? "" : G.mot;
   G.tape = mode === "MYSTERE" ? [] : [G.mot[0]];
   const reprise = M.reprise; M.reprise = false;
-  if (G.round === 1 && !reprise) { M.score = 0; G.scoresBlast = new Set(); FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: 0 }); }
+  if (G.round === 1 && !reprise) { M.score = 0; G.scoresBlast = new Set(); FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: 0 }); noterScore(); }
   M._scoresBlast = G.scoresBlast;
+  if (reprise && mode === "BLAST") {  // 11.12 : page rechargée (appli tuée) puis « Reprendre » : les points Blast de la manche déjà gagnée sont dans le score repris, on ne les recompte pas
+    const rw = (dm || {}).round_wins || {}, r = (!Array.isArray(rw) && (rw[`r${G.round}`] || rw[String(G.round)])) || {};
+    if (FB.uid in r) G.scoresBlast.add(G.round);
+  }
   // 9.20 : en reprenant une partie quittée, on retrouve où on en était (mot en cours, essais, manche finie) : plus de mot remis à zéro ni de point regagné
   const dejaMoi = (((dm || {}).players || {})[FB.uid]) || {}, dejaFini = !!(((dm || {}).fini_states || {})[FB.uid]);
   if (RUSHS.includes(mode)) {
@@ -1909,7 +2009,7 @@ async function partie() {
     else FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { rush_index: 0 });
   }
   G.elimine = mode === "ELIMINATION" && (conf.elimines || []).includes(FB.uid);
-  if (mode === "ELIMINATION" && G.round > 1 && !G.elimine) { M.score = G.round - 1; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: M.score }); }  // 1 point par manche survécue
+  if (mode === "ELIMINATION" && G.round > 1 && !G.elimine) { M.score = G.round - 1; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: M.score }); noterScore(); }  // 1 point par manche survécue
   G.coopN = 0; G.coopAttente = []; G.coopMd = {}; G.coopSig = "";
   if (piege) {  // Mot piégé : chacun choisit le mot de sa cible, puis devine celui qu'on lui a choisi
     G.piegeDe = Object.assign({}, conf.piege_de || {}); G.piegeId = conf.piege_id || ""; G.piegeFin = Number(conf.piege_fin_choix || PIEGE_FIN_INFINIE) / 1000;
@@ -2047,7 +2147,7 @@ async function partie() {
   info.textContent = "";  // 9.0 : plus de « mode · n lettres » (doublon avec le salon et la grille)
   document.onkeydown = e => {
     if (spect || G.fini || e.ctrlKey || e.metaKey || e.altKey) return;  // le spectateur ne joue pas
-    const c = e.key.length === 1 ? e.key.toUpperCase() : "";
+    const c = e.key.length === 1 ? e.key.normalize("NFD")[0].toUpperCase() : "";  // 11.12 : é, è, à, ç… → E, E, A, C (clavier d'ordinateur)
     if (c && ALPHABET.includes(c)) ajouter(c); else if (e.key === "Backspace") effacer(); else if (e.key === "Enter") valider(); else return;
     e.preventDefault();
   };
@@ -2133,7 +2233,7 @@ async function partie() {
     if (RUSHS.includes(mode)) payload.w_idx = G.rush;
     if (!(RUSHS.includes(mode) && t === G.mot)) FB.put(`lobbies/${M.lobby}/partie/match_data/${FB.uid}/${G.ligne}`, payload);
     if (t === G.mot) {
-      if (RUSHS.includes(mode)) { M.score++; FB.patch(pj, { score: M.score, rush_index: G.rush + 1 }); sS.set(nombre(M.score)); motSuivantRush(); messageTemp("+1 point · mot suivant !", "var(--succes)"); }
+      if (RUSHS.includes(mode)) { M.score++; FB.patch(pj, { score: M.score, rush_index: G.rush + 1 }); noterScore(); sS.set(nombre(M.score)); motSuivantRush(); messageTemp("+1 point · mot suivant !", "var(--succes)"); }
       else finirRound(true);
     } else if (G.ligne >= essais - 1) {
       if (RUSHS.includes(mode)) {
@@ -2405,7 +2505,7 @@ async function partie() {
     const mien = recapR[FB.uid];
     if (mien && typeof mien === "object" && typeof mien.mot === "string" && !G.motReel) G.motReel = G.mot = M.dernierMot = mien.mot;
     const total = piegePoints(d.piege_recap, FB.uid, essaisMax);
-    if (total !== M.score) { M.score = total; sS.set(nombre(total)); FB.patch(pj, { score: total }); }
+    if (total !== M.score) { M.score = total; sS.set(nombre(total)); FB.patch(pj, { score: total }); noterScore(); }
   }
   // la manche ne se clôt qu'une fois chaque mot révélé (8 s de délai au plus, si un évaluateur manque)
   function piegeRecapsComplets(d, actifs) {
@@ -2422,7 +2522,7 @@ async function partie() {
     const saCible = Object.keys(G.piegeDe).find(t => G.piegeDe[t] === pid);
     if (saCible && !(saCible in pret)) return "Choisit un mot…";
     if (!(pid in pret)) return "Attend son mot…";
-    return `Essai ${Math.min(nbEssais + 1, conf.essais || 6)}`;
+    return "";  // 11.12 : plus de « Essai n » sous les adversaires
   }
   function motSuivantRush() {
     G.rush++; G.mot = motsRush[G.rush] || fList[Math.floor(Math.random() * fList.length)]; M.dernierMot = G.mot;
@@ -2432,12 +2532,13 @@ async function partie() {
     const ng = grille(conf.essais || 6, G.mot.length, tailleMoi()); gMoi.replaceWith(ng); gMoi = ng;
     for (const ch of ALPHABET) kb.setCouleur(ch, null);
     info.textContent = `Mot n° ${G.rush + 1}`; maj();
+    noterScore();  // 11.12 : mot en cours mémorisé tout de suite (appli tuée juste après : on ne revient plus au mot déjà trouvé)
   }
   function finirRound(vic) {
     G.fini = true; (gMoi.cases[Math.min(G.ligne, gMoi.cases.length - 1)] || []).forEach(t => t.classList.remove("curseur"));
     if (vic) {
-      if (mode === "CLASSIQUE" || mode === "MYSTERE" || mode === "COOP") { M.score++; FB.patch(pj, { score: M.score }); }
-      else if (mode === "PRECISION") { const base = Math.max(1, (conf.essais || 6) - G.ligne); M.score += G.ligne === 0 ? base * 2 : base; FB.patch(pj, { score: M.score }); }
+      if (mode === "CLASSIQUE" || mode === "MYSTERE" || mode === "COOP") { M.score++; FB.patch(pj, { score: M.score }); noterScore(); }
+      else if (mode === "PRECISION") { const base = Math.max(1, (conf.essais || 6) - G.ligne); M.score += G.ligne === 0 ? base * 2 : base; FB.patch(pj, { score: M.score }); noterScore(); }
       else if (mode === "BLAST" || mode === "ELIMINATION") FB.put(`lobbies/${M.lobby}/partie/round_wins/r${G.round}/${FB.uid}`, SV);
     }
     sS.set(nombre(M.score));
@@ -2465,7 +2566,7 @@ async function partie() {
     let actifsP = [];
     if (piege && Number(s.current_round) < Number(s.rounds)) {
       const pl = d.players || {}, maxMs = Math.max(0, ...Object.values(pl).map(v => v.last_seen || 0));
-      actifsP = Object.keys(pl).filter(pid => maxMs - (pl[pid].last_seen || 0) <= 15000);
+      actifsP = Object.keys(pl).filter(pid => maxMs - (pl[pid].last_seen || 0) <= 90000);
       if (actifsP.length < 2) { M.statut = "finished"; FB.patch(`lobbies/${M.lobby}`, fin); return; }  // plus assez de joueurs pour former des paires
     }
     if (Number(s.current_round) < Number(s.rounds)) {
@@ -2486,7 +2587,7 @@ async function partie() {
     if (d.status === "waiting") { G.minuteur = false; M.salon(); return false; }
     if (d.status === "finished") {
       const sf = d.settings || {};
-      if (sf.game_mode === "ELIMINATION" && !(sf.elimines || []).includes(FB.uid)) { M.score = Number(sf.current_round || 1); FB.patch(pj, { score: M.score }); }  // a survécu jusqu'au bout
+      if (sf.game_mode === "ELIMINATION" && !(sf.elimines || []).includes(FB.uid)) { M.score = Number(sf.current_round || 1); FB.patch(pj, { score: M.score }); noterScore(); }  // a survécu jusqu'au bout
       G.minuteur = false; resultats(); return false;
     }
     const s = d.settings || {}, p = d.players || {};
@@ -2496,7 +2597,7 @@ async function partie() {
       adopterReglages(s); M.reglages.round_num = Number(s.current_round || 1); partie(); return false;
     }
     let hid = s.host_id;
-    let actifs = Object.keys(p).filter(pid => serverNow === 0 || (serverNow - (p[pid].last_seen || 0)) / 1000 <= 15);
+    let actifs = Object.keys(p).filter(pid => serverNow === 0 || (serverNow - (p[pid].last_seen || 0)) / 1000 <= 90);
     if (!actifs.length) actifs = Object.keys(p);
     if (actifs.length && !actifs.includes(hid)) { const nh = successeur(p, null, actifs); if (nh === FB.uid) FB.patch(`lobbies/${M.lobby}/settings`, { host_id: nh }); hid = nh; }
     M.estHote = s.host_id === FB.uid; M.nbJoueurs = Object.keys(p).length; M._dernierSalon = d;
@@ -2522,7 +2623,8 @@ async function partie() {
     if (roundFini) G.minuteur = false;
     if (G.fini && !G.agrandi && !spect) agrandirAdv();  // 9.3, téléphone : manche finie → les grilles des autres prennent la place
     for (const [pid, a] of Object.entries(adv)) {
-      const pd = p[pid] || {}; const deco = !(p[pid] && (serverNow === 0 || (serverNow - (pd.last_seen || 0)) / 1000 <= 12));
+      const pd = p[pid] || {}; const deco = !(p[pid] && (serverNow === 0 || (serverNow - (pd.last_seen || 0)) / 1000 <= 90));
+      const absent = !deco && serverNow !== 0 && (serverNow - (pd.last_seen || 0)) / 1000 > 12;  // 11.12 : a quitté la page SMOUT (verrouillage, autre appli) mais n'est pas encore déconnecté
       a.nm.textContent = capitaliser(pd.name || a.nm.textContent) + (pid === hid ? " ♛" : "");
       themeAdv(a, pd.theme);  // sa grille garde SES couleurs
       a.sc.textContent = mode === "COOP" ? "" : nombre(typeof pd.score === "number" ? pd.score : 0);  // 10.3 : pas de score individuel en Coopératif
@@ -2534,12 +2636,13 @@ async function partie() {
       const trouve = lignes.some(([, v]) => { const c = (v.c || []).slice(mode === "MYSTERE" ? 1 : 0); return c.length > 0 && c.every(x => x === "B"); });  // Mystère : la case 0 (lettre cachée) est toujours "A"
       let etat, coul = "var(--texte2)";
       if (deco) { etat = "Déconnecté"; coul = "var(--danger)"; }
+      else if (absent) { etat = "A quitté la page"; coul = "var(--mal-t)"; }
       else if (mode === "ELIMINATION" && (s.elimines || []).includes(pid)) etat = "Éliminé";
       else if (mode === "COOP") etat = `${lignes.length} proposition${lignes.length > 1 ? "s" : ""}`;
       else if (piege && !fs[pid]) etat = piegeEtatAdv(pid, d, lignes.length);
       else if (RUSHS.includes(mode)) etat = `Mot n° ${advIdx + 1}` + (!omni && advIdx < G.rush ? ` · ${motsRush[advIdx]}` : "");
-      else if (fs[pid]) { etat = trouve ? `Trouvé en ${lignes.length}` : "Pas trouvé"; if (trouve) coul = "var(--succes)"; }
-      else etat = `Essai ${Math.min(lignes.length + 1, conf.essais || 6)}`;
+      else if (fs[pid]) etat = "";  // 11.12 : « Trouvé en n » / « Pas trouvé » retirés (la grille le montre)
+      else etat = "";
       a.et.textContent = etat; a.et.style.color = coul;
       if (omni && RUSHS.includes(mode)) { const t = (denseAdv || !large ? "Mot : " : "Mot à trouver : ") + (motsRush[advIdx] || ""); if (a.mm.textContent !== t) a.mm.textContent = t; }  // 9.18 : vue omnisciente, le mot en cours
       const voir = omni || (RUSHS.includes(mode) ? advIdx < G.rush : (G.fini || mode === "COOP" || piege));  // le spectateur voit tout  // Mot piégé : on voit les lettres de tout le monde
@@ -2557,7 +2660,7 @@ async function partie() {
     }
     if (mode === "BLAST" && !G.scoresBlast.has(G.round)) {
       const sw = pointsBlast(d);
-      if (sw.length) { const rang = sw.findIndex(([pid]) => pid === FB.uid); if (rang >= 0 && rang < 4) { M.score += [4, 3, 2, 1][rang]; FB.patch(pj, { score: M.score }); G.scoresBlast.add(G.round); } }
+      if (sw.length) { const rang = sw.findIndex(([pid]) => pid === FB.uid); if (rang >= 0 && rang < 4) { M.score += [4, 3, 2, 1][rang]; FB.patch(pj, { score: M.score }); noterScore(); G.scoresBlast.add(G.round); } }
       else if (roundFini) G.scoresBlast.add(G.round);
     }
     if (G.fini) {
@@ -2664,7 +2767,7 @@ async function resultats() {
     if (dd && (dd.settings || {}).game_mode === "PIEGE") {  // dernier mot révélé après la fin : récapitulatif et score à jour
       majRecap(dd);
       const total = piegePoints(dd.piege_recap, FB.uid, Number((dd.settings || {}).essais || 8));
-      if (total !== M.score) { M.score = total; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: total }); }
+      if (total !== M.score) { M.score = total; FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { score: total }); noterScore(); }
     } else if (dd) { majRecap(dd); if (coop) majCoop(dd); }  // le récapitulatif de la dernière manche peut arriver juste après
   }
 }
@@ -2683,6 +2786,8 @@ async function resultats() {
     armer();
     if (ouvert) { const d = ouvert.querySelector(".dlg-non") || ouvert.querySelector(".dlg-oui"); if (d) d.click(); else ouvert.classList.add("cache"); return; }  // une fenêtre ouverte : on la ferme d'abord
     const b = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]');
+    const ab = !b && document.querySelector("button.abandonner");  // 11.12 : marathon (pas de flèche) : « Abandonner », confirmé et compté
+    if (ab) { ab.click(); return; }
     const suite = () => { if (b) b.click(); else accueil(); };
     if (enJeu && !(b && b.dataset.dialogue)) { confirmer("Quitter la partie ?", "La partie en cours sera perdue.", "Quitter").then(ok => ok && suite()); return; }  // multijoueur : la fenêtre « Quitter la partie ? » s'en charge
     suite();

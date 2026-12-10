@@ -85,6 +85,32 @@ const avancement = async uid => { const c = ((((await db()).socle || {}).comptes
   ok("ancienne session de smout_config importée dans le socle (toujours connecté, même joueur), puis retirée", cF.s.compte_email === "elise@test.fr" && cF.s.pseudo === "ELISE" && cF.uid === uidE && !("auth_refresh" in cF.c) && !("compte_email" in cF.c) && !("pseudo" in cF.c), JSON.stringify(cF.s));
   const dF = await db();
   ok("avancement de /smout/comptes repris (appliqué, copié sous /socle, ancien gardé)", cF.c.mdj_serie === 42 && !!((((dF.socle || {}).comptes || {})[uidE] || {}).smout) && !!((dF.smout.comptes || {})[uidE]), String(cF.c.mdj_serie));
+  // 11.12 : mot du jour commencé sur un appareil, continué sur un autre (retour d'un joueur : le chrono reprenait au temps du dernier essai validé,
+  // le temps passé depuis était perdu et le temps enregistré trop court)
+  {
+    const mailM = `mdj${Date.now()}@test.fr`, taper = async (p, m) => { await p.keyboard.type(m.slice(1).toLowerCase(), { delay: 5 }); await p.keyboard.press("Enter"); await sleep(300); };
+    const lignes = p => ev(p, () => [...document.querySelector(".grille").cases].filter(l => l[1].textContent).length);
+    const chrono = p => ev(p, () => { const [m, s] = document.querySelector(".stats").innerText.match(/(\d\d):(\d\d)/).slice(1); return +m * 60 + +s; });
+    const g = await appareil("G", {}); await ev(g, async m => { await FB.jeton(); await Compte.creer(m, "secret1"); }, mailM);
+    await ev(g, () => solo(true)); await sleep(500);
+    const motM = await ev(g, () => motGraine(trier(MOTS.liste), "mdj:" + aujourdhui()));
+    const essM = await ev(g, m => [...MOTS.banque].filter(x => x.length === m.length && x[0] === m[0] && x !== m).sort().slice(0, 2), motM);
+    await sleep(2000); await taper(g, essM[0]); await sleep(6000);
+    const tG = await chrono(g); await ev(g, () => window.dispatchEvent(new Event("blur"))); await sleep(1500);  // on passe à l'autre appareil
+    const hh = await appareil("H", {}); await ev(hh, async m => { await FB.jeton(); return Compte.connecter(m, "secret1"); }, mailM);
+    await ev(hh, () => solo(true)); await sleep(1200);
+    const tH = await chrono(hh);
+    ok("mot du jour sur un 2e appareil : essais repris et chrono au temps quitté (pas au temps du dernier essai)", (await lignes(hh)) === 1 && tH >= tG, `G ${tG} s, H ${tH} s`);
+    await taper(hh, essM[1]); await sleep(2000); await ev(hh, () => window.dispatchEvent(new Event("blur"))); await sleep(1500);
+    await ev(g, () => window.dispatchEvent(new Event("focus"))); await sleep(2000);
+    ok("retour sur le 1er appareil : l'essai joué ailleurs apparaît", (await lignes(g)) === 2, String(await lignes(g)));
+    await ev(g, () => window.dispatchEvent(new Event("blur"))); await sleep(1500); await ev(hh, () => window.dispatchEvent(new Event("focus"))); await sleep(1500);
+    await taper(hh, motM); await sleep(3500);
+    const tFin = await ev(hh, () => lireStats().mdj.temps_total);
+    ok("mot trouvé sur le 2e appareil : temps enregistré = temps total joué", tFin >= tG + 3, `${tFin} s (quitté à ${tG} s)`);
+    await ev(g, () => window.dispatchEvent(new Event("focus"))); await sleep(2500);
+    ok("retour sur le 1er appareil après la fin : mot du jour déjà joué", await ev(g, () => /Prochain mot/.test(document.body.innerText)));
+  }
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);
 })().catch(e => { console.log("EXCEPTION", e); process.exit(1); });
