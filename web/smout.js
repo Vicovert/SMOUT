@@ -2568,7 +2568,7 @@ async function partie() {
     let actifsP = [];
     if (piege && Number(s.current_round) < Number(s.rounds)) {
       const pl = d.players || {}, maxMs = Math.max(0, ...Object.values(pl).map(v => v.last_seen || 0));
-      actifsP = Object.keys(pl).filter(pid => maxMs - (pl[pid].last_seen || 0) <= 15000);
+      actifsP = Object.keys(pl).filter(pid => maxMs - (pl[pid].last_seen || 0) <= 90000);
       if (actifsP.length < 2) { M.statut = "finished"; FB.patch(`lobbies/${M.lobby}`, fin); return; }  // plus assez de joueurs pour former des paires
     }
     if (Number(s.current_round) < Number(s.rounds)) {
@@ -2599,7 +2599,7 @@ async function partie() {
       adopterReglages(s); M.reglages.round_num = Number(s.current_round || 1); partie(); return false;
     }
     let hid = s.host_id;
-    let actifs = Object.keys(p).filter(pid => serverNow === 0 || (serverNow - (p[pid].last_seen || 0)) / 1000 <= 15);
+    let actifs = Object.keys(p).filter(pid => serverNow === 0 || (serverNow - (p[pid].last_seen || 0)) / 1000 <= 90);
     if (!actifs.length) actifs = Object.keys(p);
     if (actifs.length && !actifs.includes(hid)) { const nh = successeur(p, null, actifs); if (nh === FB.uid) FB.patch(`lobbies/${M.lobby}/settings`, { host_id: nh }); hid = nh; }
     M.estHote = s.host_id === FB.uid; M.nbJoueurs = Object.keys(p).length; M._dernierSalon = d;
@@ -2625,7 +2625,7 @@ async function partie() {
     if (roundFini) G.minuteur = false;
     if (G.fini && !G.agrandi && !spect) agrandirAdv();  // 9.3, téléphone : manche finie → les grilles des autres prennent la place
     for (const [pid, a] of Object.entries(adv)) {
-      const pd = p[pid] || {}; const deco = !(p[pid] && (serverNow === 0 || (serverNow - (pd.last_seen || 0)) / 1000 <= 12));
+      const pd = p[pid] || {}; const deco = !(p[pid] && (serverNow === 0 || (serverNow - (pd.last_seen || 0)) / 1000 <= 90));
       a.nm.textContent = capitaliser(pd.name || a.nm.textContent) + (pid === hid ? " ♛" : "");
       themeAdv(a, pd.theme);  // sa grille garde SES couleurs
       a.sc.textContent = mode === "COOP" ? "" : nombre(typeof pd.score === "number" ? pd.score : 0);  // 10.3 : pas de score individuel en Coopératif
