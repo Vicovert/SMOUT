@@ -764,6 +764,7 @@ async function solo(mode = "libre") {
   ecran(entete(titre, mode === "mdj" || mode === "marathon" ? quitter : null, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide")), mode === "mdj" ? "Accueil" : "Solo"),
     h("div.centre.jeu-solo", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sTot), h("div.zone-grille", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));  // 10.0 : sur téléphone, grille centrée et clavier en bas
   enJeu = true;
+  if (mode === "mdj" || mode === "marathon") { const r = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]'); if (r) r.dataset.dialogue = "1"; }  // 11.14 : retour du téléphone sans « partie perdue » : la partie est gardée
   if (mode === "marathon") {  // 9.4 : classement en direct (colonne à gauche sur grand écran ; une ligne sous les stats sinon)
     const b = classementBloc("marathon", { valeur: marathon.score });
     if (window.innerWidth >= 1180) placerClassement(b, "gauche", true);
