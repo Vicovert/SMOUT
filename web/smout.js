@@ -744,7 +744,7 @@ async function solo(mode = "libre") {
   // 10.10 : « Abandonner » demande confirmation (un appui de trop dévoilait le mot)
   const abandon = h("button.lien.abandonner", { onclick: async () => { if (S.fini || S.confirme) return; S.confirme = true;
     const ok = await confirmer("Abandonner ?", TEXTE_ABANDON[mode], "Abandonner", "Continuer"); S.confirme = false; if (ok && !S.fini) fin(false); } }, "Abandonner");
-  if (mode === "marathon") { abandon.classList.add("gros"); abandon.innerHTML = svg("drapeau") + "<span>Abandonner</span>"; }  // 11.12 : bien visible (encadré, couleur du thème)
+  abandon.classList.add("gros"); abandon.innerHTML = svg("drapeau") + "<span>Abandonner</span>";  // 11.12 : bien visible (encadré, couleur du thème) dans tous les modes solo
   const titre = TITRES[mode] + (mode === "marathon" ? ` · mot ${marathon.mots + 1}` : "") + ` · ${mot.length} lettres` + (difficile ? " · difficile" : "");
   // taille de la grille (− 100 % +) et aide
   const zm = h("span.t2", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round(lireZoom() * 100)} %`);
