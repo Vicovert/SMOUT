@@ -2626,6 +2626,7 @@ async function partie() {
     if (G.fini && !G.agrandi && !spect) agrandirAdv();  // 9.3, téléphone : manche finie → les grilles des autres prennent la place
     for (const [pid, a] of Object.entries(adv)) {
       const pd = p[pid] || {}; const deco = !(p[pid] && (serverNow === 0 || (serverNow - (pd.last_seen || 0)) / 1000 <= 90));
+      const absent = !deco && serverNow !== 0 && (serverNow - (pd.last_seen || 0)) / 1000 > 12;  // 11.12 : a quitté la page SMOUT (verrouillage, autre appli) mais n'est pas encore déconnecté
       a.nm.textContent = capitaliser(pd.name || a.nm.textContent) + (pid === hid ? " ♛" : "");
       themeAdv(a, pd.theme);  // sa grille garde SES couleurs
       a.sc.textContent = mode === "COOP" ? "" : nombre(typeof pd.score === "number" ? pd.score : 0);  // 10.3 : pas de score individuel en Coopératif
@@ -2637,6 +2638,7 @@ async function partie() {
       const trouve = lignes.some(([, v]) => { const c = (v.c || []).slice(mode === "MYSTERE" ? 1 : 0); return c.length > 0 && c.every(x => x === "B"); });  // Mystère : la case 0 (lettre cachée) est toujours "A"
       let etat, coul = "var(--texte2)";
       if (deco) { etat = "Déconnecté"; coul = "var(--danger)"; }
+      else if (absent) { etat = "A quitté la page"; coul = "var(--mal-t)"; }
       else if (mode === "ELIMINATION" && (s.elimines || []).includes(pid)) etat = "Éliminé";
       else if (mode === "COOP") etat = `${lignes.length} proposition${lignes.length > 1 ? "s" : ""}`;
       else if (piege && !fs[pid]) etat = piegeEtatAdv(pid, d, lignes.length);
