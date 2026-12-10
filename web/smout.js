@@ -691,7 +691,8 @@ function menuSolo() {
   const carte = (cls, icone, t, sub, f) => h("button.carte-menu" + cls, { onclick: f }, h("span.ico", { html: svg(icone) }), h("div", {}, h("div.t", {}, t), h("div.s", {}, sub)));
   const taille = Math.min(60, Math.floor((window.innerWidth - 80) / 4.8));
   const titre = h("div.logo.titre-solo", {}, [..."SOLO"].map((ch, i) => { const t = tuile(taille); t.maj(ch, ["bien", "mal", "bien", "mal"][i]); t.style.boxShadow = "none"; return t; }));
-  const marathon = carte(".marathon", "infini", "Marathon", rec ? `Record ${nombre(rec)} pts` : "Jusqu'à l'erreur", () => solo("marathon"));
+  const enCours = (lireConfig().marathon_en_cours || {}).etat;  // 11.12 : série interrompue, reprise au même mot
+  const marathon = carte(".marathon", "infini", "Marathon", enCours ? `En cours · ${enCours.mots || 0} mot${(enCours.mots || 0) > 1 ? "s" : ""} · ${nombre(enCours.score || 0)} pts` : rec ? `Record ${nombre(rec)} pts` : "Jusqu'à l'erreur", () => solo("marathon"));
   marathon.style.setProperty("--mc", COULEUR_MARATHON); marathon.style.setProperty("--mc-t", teinteLisible(COULEUR_MARATHON));
   ecran(entete("", accueil),
     h("div.centre", { style: { flex: 1, justifyContent: "safe center", gap: "12px", padding: "0 0 40px" } },
@@ -720,18 +721,25 @@ async function solo(mode = "libre") {
   if (mode === true) mode = "mdj"; if (mode === false) mode = "libre";
   if (mode === "mdj" && !Compte.email() && !window.MDJ_SANS_COMPTE) return demanderCompteMdj();  // (MDJ_SANS_COMPTE : certains tests hors ligne)  // 10.1 : le mot du jour se joue avec un compte
   await MOTS.pret;
-  if (mode === "marathon" && !marathon) marathon = { mots: 0, score: 0, temps: 0, detail: [] };
+  // 11.12 : Marathon gardé sur l'appareil (appli tuée en arrière-plan, autre écran) : on reprend la série au même mot, avec ses essais et son temps
+  let repM = null;
+  if (mode === "marathon" && !marathon) {
+    const sv = lireConfig().marathon_en_cours;
+    if (sv && sv.etat && typeof sv.etat === "object" && Number.isFinite(sv.etat.score)) { marathon = Object.assign({ mots: 0, score: 0, temps: 0, detail: [] }, sv.etat); if (typeof sv.mot === "string" && MOTS.liste.includes(sv.mot)) repM = sv; }
+    else marathon = { mots: 0, score: 0, temps: 0, detail: [] };
+  }
   if (mode !== "marathon") marathon = null;
   if (mode === "mdj" && !(await enLigne()) && !(await enLigne())) return mdjHorsLigne();  // 11.12 : pas de mot du jour hors ligne
   if (mode === "mdj" && Compte.email()) { try { await Compte.tirer(); } catch (e) {} }  // 9.17 : déjà joué sur un autre appareil du compte ?
   const conf = configSolo(); const auj = aujourdhui();
-  const difficile = !!conf.difficile && mode !== "mdj";
+  const difficile = repM ? !!repM.difficile : !!conf.difficile && mode !== "mdj";
   if (mode === "mdj" && conf.last_mdj === auj) { mdjDejaJoue(); return; }  // 10.0 : résultat du jour, compte à rebours, classement
   let mot, essais;
   if (mode === "mdj") { mot = await motGraine(trier(MOTS.liste), "mdj:" + auj); essais = 7; }  // la journée ne compte comme jouée que lorsque le mot est vu (victoire, défaite ou abandon) : en quittant avant, on reprend avec ses essais
   else {
     const f = MOTS.liste.filter(m => m.length >= conf.nb_lettres_min && m.length <= conf.nb_lettres_max);
     const l = f.length ? f : MOTS.liste; mot = l[Math.floor(Math.random() * l.length)]; essais = conf.nb_essais;
+    if (repM) { mot = repM.mot; essais = Number(repM.essais) || essais; }
   }
   const S = { mot, essais, ligne: 0, tape: [mot[0]], penalite: 0, inconnus: 0, historique: [], lignes: [], temps: [], fini: false, statut: {}, debut: Date.now() };  // 10.9 : temps = secondes écoulées à chaque essai validé
   const score = ec => scoreMot(mot.length, essais, S.ligne + 1, difficile, ec, S.inconnus);  // 9.7 : points si le mot est trouvé à cet essai
@@ -765,7 +773,7 @@ async function solo(mode = "libre") {
       b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - marathon.score + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
   }
   aide = fenetreAide();  // après ecran() : sinon le nettoyage de l'écran la supprimerait
-  const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
+  const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); if (mode === "marathon") sauverMarathon(ec); }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
   // 11.12 : mot du jour sur plusieurs appareils du compte. En quittant l'appli (arrière-plan, autre fenêtre), le temps et les essais partent au compte :
   // l'autre appareil reprend au bon temps (avant, seul le temps du dernier essai validé partait : changer d'appareil faisait perdre le temps passé depuis
   // et le temps enregistré était trop court). En revenant, l'appareil relit le compte : partie avancée ou finie ailleurs → l'écran est refait.
@@ -792,6 +800,7 @@ async function solo(mode = "libre") {
   nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); window.removeEventListener("offline", horsLigne); clearInterval(sonde); });
   sS.set(nombre(score(0)));
   if (mode === "mdj") reprendreMdj();
+  if (mode === "marathon") { reprendreMarathon(); sauverMarathon(); }
   document.onkeydown = e => {
     if (S.fini || S.confirme || e.ctrlKey || e.metaKey || e.altKey || !aide.classList.contains("cache")) return;
     const c = e.key.length === 1 ? e.key.normalize("NFD")[0].toUpperCase() : "";  // 11.12 : é, è, à, ç… → E, E, A, C (clavier d'ordinateur)
@@ -824,7 +833,7 @@ async function solo(mode = "libre") {
   }
   function jouerEssai() {
     const t = S.tape.join("");
-    if (!MOTS.banque.has(t) && t !== mot) { if (mode === "mdj") return message("Mot inconnu"); S.inconnus++; sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); return message("Mot inconnu  ·  −5 %"); }  // 9.6 : mot du jour sans points
+    if (!MOTS.banque.has(t) && t !== mot) { if (mode === "mdj") return message("Mot inconnu"); S.inconnus++; sauverMarathon(); sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); return message("Mot inconnu  ·  −5 %"); }  // 9.6 : mot du jour sans points
     if (difficile) { const err = verifierDifficile(S.tape, S.lignes); if (err) return message(err, null, 2200); }
     const res = evaluer(S.tape, mot);
     majStatuts(S.statut, S.tape, res); for (const ch of ALPHABET) kb.setCouleur(ch, S.statut[ch]);
@@ -832,7 +841,22 @@ async function solo(mode = "libre") {
     g.cases[S.ligne].forEach((c, i) => c.maj(S.tape[i], res[i], false));
     if (t === mot) fin(true);
     else if (S.ligne + 1 >= essais) fin(false);
-    else { S.ligne++; S.tape = [mot[0]]; sE.set(String(S.ligne + 1)); if (mode !== "mdj") sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); maj(); if (mode === "mdj") { sauverMdj(); Compte.pousser(); } }  // 11.12 : chaque essai part aussitôt au compte (pas seulement sur l'appareil)
+    else { S.ligne++; S.tape = [mot[0]]; sE.set(String(S.ligne + 1)); if (mode !== "mdj") sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); maj(); if (mode === "mdj") { sauverMdj(); Compte.pousser(); } sauverMarathon(); }  // 11.12 : chaque essai part aussitôt au compte (pas seulement sur l'appareil)
+  }
+  function sauverMarathon(ec = Math.floor((Date.now() - S.debut) / 1000)) {
+    if (mode === "marathon" && marathon && !S.fini) majConfig({ marathon_en_cours: { etat: marathon, mot, essais, difficile, lignes: S.lignes.map(([t]) => t), tc: S.temps, inconnus: S.inconnus, ecoule: ec } });
+  }
+  function reprendreMarathon() {
+    const sv = repM; if (!sv) return;
+    const ec = Math.max(0, Number(sv.ecoule) || 0); S.debut = Date.now() - ec * 1000; sT.set(mmss(ec)); S.inconnus = Number(sv.inconnus) || 0;
+    for (const [k, t] of (Array.isArray(sv.lignes) ? sv.lignes : []).slice(0, essais - 1).entries()) {
+      if (typeof t !== "string" || t.length !== mot.length) continue;
+      S.tape = [...t]; const res = evaluer(S.tape, mot);
+      majStatuts(S.statut, S.tape, res); S.historique.push(res); S.lignes.push([t, res]); S.temps.push(Array.isArray(sv.tc) && Number.isFinite(sv.tc[k]) ? sv.tc[k] : null);
+      g.cases[S.ligne].forEach((c, i) => c.maj(S.tape[i], res[i], false)); S.ligne++;
+    }
+    for (const ch of ALPHABET) kb.setCouleur(ch, S.statut[ch]);
+    S.tape = [mot[0]]; sE.set(String(S.ligne + 1)); sS.set(nombre(score(ec))); maj();
   }
   // Mot du jour en cours : essais validés, pénalités et temps écoulé (relus par reprendreMdj)
   function sauverMdj() { majConfig({ mdj_en_cours: { date: auj, lignes: S.lignes.map(([t]) => t), tc: S.temps, penalite: S.penalite, ecoule: Math.floor((Date.now() - S.debut) / 1000) } }); }
@@ -863,9 +887,11 @@ async function solo(mode = "libre") {
       marathon.temps += ec; marathon.detail = [...(marathon.detail || []), Object.assign({ m: mot, v: !!victoire, e: nEssais, s: Math.trunc(sc) }, detail)].slice(-60);
       if (victoire) {
         marathon.mots++; marathon.score += sc; sTot.set(nombre(marathon.score));
+        majConfig({ marathon_en_cours: { etat: marathon } });  // 11.12 : mot trouvé gardé (appli tuée avant le mot suivant : un nouveau mot, pas le même)
         message(`Trouvé ! +${nombre(sc)} pts · mot suivant…`, "var(--succes)", 5000);
         setTimeout(() => { if (marathon && document.body.contains(msg)) solo("marathon"); }, 1300); return;
       }
+      majConfig({ marathon_en_cours: null });
       const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, { essais: conf.nb_essais, lmin: conf.nb_lettres_min, lmax: conf.nb_lettres_max, difficile: !!difficile }, { t: m.temps, w: m.detail });
       note = record && m.score ? "Nouveau record !" : `Record : ${nombre(Math.max(ancien, m.score))} pts`;
       titreFin = "Marathon terminé"; stats = [["Mots trouvés", String(m.mots)], ["Score total", nombre(m.score), "var(--mal-t)"], ["Temps", mmss(m.temps)]];
