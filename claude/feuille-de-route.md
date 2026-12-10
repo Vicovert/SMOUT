@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.14 (10/12/2026)
+- Retour du téléphone en mot du jour et en Marathon : plus de « La partie en cours sera perdue » (la partie est gardée et reprise).
+
 ## 11.13
 - Marathon : flèche de retour rendue (demandé par Victor : on ne pouvait plus quitter sans abandonner). Elle ne perd plus rien depuis la 11.12 : la série est gardée sur l'appareil et reprise au même mot (carte « En cours » du menu Solo). Le Solo libre reste sans flèche (« Abandonner »). Test adapté dans `parcours_solo_web.js`.
 - Classement du Marathon en jeu : ma ligne repartait de 0 (rang et « pts pour dépasser » faux) ; elle garde maintenant mon score déjà établi (record) tant que la série en cours ne l'a pas dépassé.
