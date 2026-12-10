@@ -786,7 +786,7 @@ async function solo(mode = "libre") {
   };
   const coupure = () => { if (mode !== "mdj" || S.fini) return; sauverMdj(); S.fini = true; enJeu = false; mdjHorsLigne(true); };  // 11.12 : connexion perdue
   const horsLigne = () => coupure();
-  const sonde = mode === "mdj" ? setInterval(async () => { if (!S.fini && !document.hidden && !(await enLigne()) && !(await enLigne())) coupure(); }, 15000) : null;
+  const sonde = mode === "mdj" ? setInterval(async () => { if (!S.fini && !document.hidden && !(await enLigne()) && !(await enLigne())) coupure(); }, 5000) : null;
   const vue = () => document.hidden ? partir() : revenir();
   document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage); window.addEventListener("offline", horsLigne);
   nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); window.removeEventListener("offline", horsLigne); clearInterval(sonde); });
@@ -1096,7 +1096,7 @@ function resumePartie(x) {
 // et il est coupé si la connexion tombe en cours de partie (essais et temps gardés : il reprend quand le réseau revient)
 async function enLigne() {
   if (!navigator.onLine) return false;
-  try { await fetchLimite(`${FB.base()}.json?shallow=true`, {}, 6000); return true; } catch (e) { return false; }  // n'importe quelle réponse du serveur (même un refus) = en ligne
+  try { await fetchLimite(`${FB.base()}.json?shallow=true`, {}, 4000); return true; } catch (e) { return false; }  // n'importe quelle réponse du serveur (même un refus) = en ligne
 }
 async function mdjHorsLigne(coupe = false) {
   const t = coupe ? "Le mot du jour est coupé. Tes essais et ton temps sont gardés, tu reprendras quand la connexion reviendra."
