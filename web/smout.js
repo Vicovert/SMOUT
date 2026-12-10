@@ -2524,7 +2524,7 @@ async function partie() {
     const saCible = Object.keys(G.piegeDe).find(t => G.piegeDe[t] === pid);
     if (saCible && !(saCible in pret)) return "Choisit un mot…";
     if (!(pid in pret)) return "Attend son mot…";
-    return `Essai ${Math.min(nbEssais + 1, conf.essais || 6)}`;
+    return "";  // 11.12 : plus de « Essai n » sous les adversaires
   }
   function motSuivantRush() {
     G.rush++; G.mot = motsRush[G.rush] || fList[Math.floor(Math.random() * fList.length)]; M.dernierMot = G.mot;
@@ -2644,7 +2644,7 @@ async function partie() {
       else if (piege && !fs[pid]) etat = piegeEtatAdv(pid, d, lignes.length);
       else if (RUSHS.includes(mode)) etat = `Mot n° ${advIdx + 1}` + (!omni && advIdx < G.rush ? ` · ${motsRush[advIdx]}` : "");
       else if (fs[pid]) { etat = trouve ? `Trouvé en ${lignes.length}` : "Pas trouvé"; if (trouve) coul = "var(--succes)"; }
-      else etat = `Essai ${Math.min(lignes.length + 1, conf.essais || 6)}`;
+      else etat = "";
       a.et.textContent = etat; a.et.style.color = coul;
       if (omni && RUSHS.includes(mode)) { const t = (denseAdv || !large ? "Mot : " : "Mot à trouver : ") + (motsRush[advIdx] || ""); if (a.mm.textContent !== t) a.mm.textContent = t; }  // 9.18 : vue omnisciente, le mot en cours
       const voir = omni || (RUSHS.includes(mode) ? advIdx < G.rush : (G.fini || mode === "COOP" || piege));  // le spectateur voit tout  // Mot piégé : on voit les lettres de tout le monde
