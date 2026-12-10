@@ -793,11 +793,13 @@ async function solo(mode = "libre") {
     Compte.tirer().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
   };
   const coupure = () => { if (mode !== "mdj" || S.fini) return; sauverMdj(); S.fini = true; enJeu = false; mdjHorsLigne(true); };  // 11.12 : connexion perdue
-  const horsLigne = () => coupure();
-  const sonde = mode === "mdj" ? setInterval(async () => { if (!S.fini && !document.hidden && !(await enLigne()) && !(await enLigne())) coupure(); }, 5000) : null;
+  // 11.12 : hors connexion = 4 vérifications ratées, espacées de 5 s (une seule coupure brève ne gêne pas) ; un essai envoyé entre-temps reste non coloré tant qu'une vérification n'a pas réussi
+  let echecs = 0;
+  const verifierCo = async () => { for (let i = 0; i < 4; i++) { if (await enLigne()) { echecs = 0; return true; } if (S.fini) return false; if (i < 3) await new Promise(r => setTimeout(r, 5000)); if (S.fini) return false; } return false; };
+  const sonde = mode === "mdj" ? setInterval(async () => { if (S.fini || document.hidden || S.verif) return; if (await enLigne()) echecs = 0; else if (++echecs >= 4 && !S.fini) coupure(); }, 5000) : null;
   const vue = () => document.hidden ? partir() : revenir();
-  document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage); window.addEventListener("offline", horsLigne);
-  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); window.removeEventListener("offline", horsLigne); clearInterval(sonde); });
+  document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
+  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); clearInterval(sonde); });
   sS.set(nombre(score(0)));
   if (mode === "mdj") reprendreMdj();
   if (mode === "marathon") { reprendreMarathon(); sauverMarathon(); }
@@ -828,7 +830,7 @@ async function solo(mode = "libre") {
   function valider() {
     if (S.tape.length !== mot.length || S.fini || S.verif || autreOnglet()) return;
     // 11.12 : mot du jour : la connexion est vérifiée AVANT de dévoiler les couleurs d'un essai (hors ligne, l'essai n'est pas joué : rien à gagner à couper le réseau)
-    if (mode === "mdj") { if (!navigator.onLine) return coupure(); S.verif = true; enLigne().then(ok => { S.verif = false; if (S.fini) return; if (ok) jouerEssai(); else coupure(); }); return; }
+    if (mode === "mdj") { S.verif = true; message("Vérification de la connexion…", "var(--texte2)", 25000); verifierCo().then(ok => { S.verif = false; if (S.fini) return; msg.textContent = ""; if (ok) jouerEssai(); else coupure(); }); return; }
     jouerEssai();
   }
   function jouerEssai() {
@@ -2643,7 +2645,7 @@ async function partie() {
       else if (mode === "COOP") etat = `${lignes.length} proposition${lignes.length > 1 ? "s" : ""}`;
       else if (piege && !fs[pid]) etat = piegeEtatAdv(pid, d, lignes.length);
       else if (RUSHS.includes(mode)) etat = `Mot n° ${advIdx + 1}` + (!omni && advIdx < G.rush ? ` · ${motsRush[advIdx]}` : "");
-      else if (fs[pid]) { etat = trouve ? `Trouvé en ${lignes.length}` : "Pas trouvé"; if (trouve) coul = "var(--succes)"; }
+      else if (fs[pid]) etat = "";  // 11.12 : « Trouvé en n » / « Pas trouvé » retirés (la grille le montre)
       else etat = "";
       a.et.textContent = etat; a.et.style.color = coul;
       if (omni && RUSHS.includes(mode)) { const t = (denseAdv || !large ? "Mot : " : "Mot à trouver : ") + (motsRush[advIdx] || ""); if (a.mm.textContent !== t) a.mm.textContent = t; }  // 9.18 : vue omnisciente, le mot en cours
