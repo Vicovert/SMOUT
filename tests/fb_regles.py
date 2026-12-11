@@ -262,7 +262,8 @@ def valider(N, cible):
     if len(cible) >= 4 and cible[1] == "mdj_grilles":  # 10.6
         n = lire(N, cible[:4])
         if existe(n):
-            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", cible[2]) or not isinstance(n, dict) or set(n) != {"v", "e", "l"}: return False
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", cible[2]) or not isinstance(n, dict) or not {"v", "e", "l"} <= set(n) or set(n) - {"v", "e", "l", "t"}: return False
+            if "t" in n and not (isinstance(n["t"], str) and len(n["t"]) <= 80): return False  # 11.16 : temps de chaque essai
             if not isinstance(n["v"], bool) or not (isinstance(n["e"], (int, float)) and not isinstance(n["e"], bool) and 0 <= n["e"] <= 8) or not (isinstance(n["l"], str) and len(n["l"]) <= 300): return False
     if len(cible) >= 3 and cible[1] == "podiums":  # 9.25
         n = lire(N, cible[:3])

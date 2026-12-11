@@ -2,6 +2,10 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.16 (11/12/2026)
+- Grille du mot du jour d'un ami : le temps de chaque essai s'affiche à droite (champ `t` de `mdj_grilles`, règle ajoutée ; seulement pour les grilles envoyées à partir de cette version).
+- Fiche joueur : sa propre fiche montre aussi la grille du jour ; une seule fiche à la fois (clics rapides) ; présentée en fenêtre voilée sur la page, fermée par un appui à côté.
+
 ## 11.15 (11/12/2026)
 - Classements remis à jour quand on revient sur le jeu (accueil et menu Solo, après 15 s d'absence).
 - Nouvelle version prête pendant qu'on est dans un menu : plus de retour forcé à l'accueil, le rechargement attend le prochain passage par l'accueil.

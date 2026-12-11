@@ -266,6 +266,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .grille-temps .gt-t { color: var(--texte2); text-align: left; flex: none; }
 .grille-temps .gt-s { flex: none; }
 .voile-resume { background: rgba(5, 8, 20, .6); }
+.fiche-joueur .panneau { max-height: 88vh; overflow-y: auto; }  /* 11.16 */
 .resume-partie { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
 .resume-partie .rp-ancien { font-size: 14px; }
 .rp-mots { display: flex; flex-direction: column; gap: 14px; max-height: 52vh; overflow-y: auto; width: 100%; padding: 2px 0; }

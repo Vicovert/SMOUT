@@ -1092,6 +1092,9 @@
             "l": {
               ".validate": "newData.isString() && newData.val().length <= 300"
             },
+            "t": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
             "$autre": {
               ".validate": false
             }
