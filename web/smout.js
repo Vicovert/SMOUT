@@ -1634,7 +1634,7 @@ const Classements = {
     // 10.7 : grille absente de l'appareil (effacée par la synchro d'une ancienne version) mais mot du jour joué : on envoie au moins le résultat
     const hj = !(rg && rg.d === auj && Array.isArray(rg.lignes)) && lireConfig().last_mdj === auj ? st.historique.find(x => x.g === "mdj" && x.d === auj) : null;
     if ((rg && rg.d === auj && Array.isArray(rg.lignes)) || hj) {
-      const g = hj ? { v: !!hj.v, e: Math.max(0, Math.min(8, Number(hj.e) || 0)), l: "" } : { v: !!rg.v, e: Math.max(0, Math.min(8, Number(rg.e) || 0)), l: rg.lignes.map(([m, e]) => `${m}:${e}`).join(",").slice(0, 300) }, sig = JSON.stringify(g), cle = "grille:" + auj;
+      const g = hj ? { v: !!hj.v, e: Math.max(0, Math.min(8, Number(hj.e) || 0)), l: "" } : { v: !!rg.v, e: Math.max(0, Math.min(8, Number(rg.e) || 0)), l: rg.lignes.map(([m, e]) => `${m}:${e}`).join(",").slice(0, 300) }, sig = JSON.stringify(!hj && Array.isArray(rg.tl) && rg.tl.some(x => x != null) ? Object.assign(g, { t: rg.tl.map(x => x == null ? "" : Math.round(x)).join(",").slice(0, 80) }) : g), cle = "grille:" + auj;
       if (this.envoye[cle] !== sig && await FB.ok("PUT", `mdj_grilles/${auj}/${FB.uid}`, g)) this.envoye[cle] = sig;
     }
     for (const [type, l] of Object.entries(lignes)) {
@@ -1738,7 +1738,8 @@ function statPodium(n) {
 function blocGrilleAmi(g) {
   const lignes = g.l.split(",").map(x => x.split(":")).filter(x => x.length === 2);
   const grille = h("div.mdj-grille.grille-ami"); let montre = false;
-  const dessiner = () => grille.replaceChildren(...lignes.map(([m, e]) => h("div.ligne", {}, [...e].map((c, i) => { const t = tuile(24, true); t.maj(montre ? (m[i] || "") : "", { b: "bien", m: "mal" }[c] || "absent"); return t; }))));
+  const tl = typeof g.t === "string" && g.t ? g.t.split(",").map(x => x === "" ? null : Number(x)) : [];  // 11.16 : temps de chaque essai
+  const dessiner = () => grille.replaceChildren(grilleTemps(lignes, tl, { taille: 24, lettres: montre, largeur: Math.min(innerWidth, 560) - 70 }));
   const voir = bouton("Afficher les lettres", () => { montre = !montre; dessiner(); voir.textContent = montre ? "Masquer les lettres" : "Afficher les lettres"; }, { variante: "discret", largeur: 200 });
   dessiner();
   return h("div.bloc-grille-ami", {}, h("div.caps", {}, "Sa grille du jour"), h("div.gras", {}, g.v ? `Trouvé en ${g.e} essai${g.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"),
