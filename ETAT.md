@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 09/12/2026**
 
 ## En ligne
-- Version : **11.15** (11/12/2026) : classements remis à jour au retour sur le jeu ; plus de renvoi à l'accueil quand une mise à jour arrive dans un menu ; invitation à activer les notifications (« Ne plus me demander »). Avant : 11.14.
+- Version : **11.16** (11/12/2026) : temps de chaque essai dans la grille d'un ami (mot du jour) ; fiche joueur en fenêtre, une seule à la fois, avec sa propre grille. Avant : 11.15.
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
