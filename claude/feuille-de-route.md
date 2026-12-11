@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.15 (11/12/2026)
+- Classements remis à jour quand on revient sur le jeu (accueil et menu Solo, après 15 s d'absence).
+- Nouvelle version prête pendant qu'on est dans un menu : plus de retour forcé à l'accueil, le rechargement attend le prochain passage par l'accueil.
+- Invitation à activer les notifications (accueil, une fois par lancement, au plus tous les 7 jours) avec interrupteur « Ne plus me demander » ; « Activer » mène aux Réglages.
+
 ## 11.14 (10/12/2026)
 - Retour du téléphone en mot du jour et en Marathon : plus de « La partie en cours sera perdue » (la partie est gardée et reprise).
 

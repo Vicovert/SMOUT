@@ -419,6 +419,7 @@ function h(tag, attrs, ...enfants) {
 const APP = () => document.getElementById("app");
 // 11.9 : nettoyages d'écran rangés dans la liste du socle : ses écrans (salon, multijoueur) les lancent aussi en remplaçant un écran de SMOUT
 const nettoyageEcran = { push: f => Socle.dom.ajouterNettoyage(f) };
+let rafraichir = null;  // 11.15 : écran (accueil, menu Solo) redessiné au retour sur le jeu pour remettre les classements à jour
 let enAccueil = false, enJeu = false;  // enAccueil : le retour du téléphone y quitte la page ; enJeu : partie en cours (le retour demande confirmation)
 function ecran(...enfants) {
   Socle.dom.ecran();  // 11.8 : ferme aussi les fenêtres du socle (panneau Profil / Amis, Mon compte) ; 11.9 : lance les nettoyages
@@ -663,6 +664,7 @@ const nettoyerPseudo = p => Socle.nettoyerPseudo(p);
 const pseudo = () => Socle.pseudo();
 const pseudoAnonyme = () => Socle.pseudoAnonyme();
 function accueil() {
+  if (window.majEnAttente && !sessionStorage.getItem("sw_recharge")) { sessionStorage.setItem("sw_recharge", "1"); location.reload(); return; }  // 11.15 : nouvelle version arrivée pendant un menu : rechargée ici, pas sous les doigts du joueur
   setTimeout(() => Socle.exigerPseudo(), 400);  // 10.8 : compte sans pseudo : on en choisit un (fenêtre du socle)
   const [serie, joue] = serieMotDuJour();
   const badge = (serie || joue) ? [serie ? `Série ${serie}` : "", joue ? "Joué ✓" : ""].filter(Boolean).join(" · ") : null;
@@ -677,7 +679,7 @@ function accueil() {
       // Solo et Multijoueur côte à côte, chacun de sa couleur ; le Mot du jour, à part, dessous, d'une troisième couleur
       h("div.menu-ligne", {}, carte("Solo", "Normal, marathon, réglages", menuSolo, null, ".solo"), carte("Multijoueur", "Salons publics ou entre amis", multiAccueil, null, ".multi")),
       h("div.menu-ligne.mdj", {}, carte("Mot du jour", "Un mot, une partie par jour", () => solo("mdj"), badge, ".mdj")), h("div.cl-place")));
-  enAccueil = true; nettoyageEcran.push(() => { enAccueil = false; }); setTimeout(() => MiseAJour.proposer(), 300); majPastilleAmis();
+  enAccueil = true; rafraichir = accueil; nettoyageEcran.push(() => { enAccueil = false; rafraichir = null; }); setTimeout(() => MiseAJour.proposer(), 300); majPastilleAmis();
   placerClassement(classementBloc("mdj"), "droite");  // 9.4
 }
 /* page intermédiaire du solo : titre en tuiles, grand bouton « Jouer », puis Marathon et Paramètres (chacun avec son icône) */
@@ -700,6 +702,7 @@ function menuSolo() {
       h("div.t2", { style: { fontSize: "18px", margin: "6px 0 14px", textAlign: "center" } }, "À votre rythme"),
       h("div.menu-ligne", {}, carte(".hero", "jouer", "Jouer", "Partie normale · un mot, à votre rythme", () => solo("libre"))),
       h("div.menu-ligne.petites", {}, marathon, carte(".params", "engrenage", "Paramètres", resumeReglages(c), parametres)), h("div.cl-place")));
+  rafraichir = menuSolo; nettoyageEcran.push(() => { rafraichir = null; });  // 11.15
   placerClassement(classementBloc("marathon"), "gauche");  // 9.4
 }
 // 9.9 : menus (accueil, Solo) : le classement sous les cartes, centré ; en partie (marathon), colonne sur le côté sur grand écran
@@ -1841,6 +1844,28 @@ const Notifs = {
     if (abo) d.abo = String(abo).slice(0, 12); if (err) d.err = String(err).slice(0, 120);
     FB.ok("PUT", `push/${FB.uid}/diag/${app}`, d);
   },
+  /* 11.15 : invitation à activer les notifications (accueil, une fois par lancement, au plus tous les 7 jours) : la fenêtre mène aux Réglages ;
+     l'interrupteur « Ne plus me demander » la supprime pour de bon. Pas pour qui les a coupées lui-même, ni si le navigateur les bloque. */
+  async inviter() {
+    if (this.invitee || !enAccueil || document.querySelector(".voile:not(.cache)")) return;
+    if (/[?&]test=1/.test(location.search) && !/[?&]invite=1/.test(location.search)) return;  // les robots de test ne sont pas dérangés
+    const c = lireConfig(); if (c.notifs_invite_non || c.notifs_voulues === false || Date.now() - (Number(c.notifs_invite_t) || 0) < 7 * 864e5) return;
+    if (!(this.possible() || this.iosNavigateur()) || this.bloquees() || await this.actives()) return;
+    if (!enAccueil || document.querySelector(".voile:not(.cache)")) return;
+    this.invitee = true; majConfig({ notifs_invite_t: Date.now() });
+    let jamais = false;
+    const v = await new Promise(fin => {
+      const fermer = x => { o.remove(); fin(x); };
+      const o = superposition(h("div.col.dialogue", {}, h("div.titre", { style: { fontSize: "25px" } }, "Activer les notifications ?"),
+        h("div.t2", { style: { margin: "6px 0 14px" } }, "Reçois une alerte pour le mot du jour, les invitations et les demandes d'amis."),
+        ligneReglage("cloche", "Ne plus me demander", interrupteur(false, x => { jamais = x; })),
+        h("div.ligne", { style: { gap: "10px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "16px" } },
+          bouton("Plus tard", () => fermer(false), { variante: "discret", largeur: 130 }), bouton("Activer", () => fermer(true), { largeur: 130 }))), 480);
+      nettoyageEcran.push(() => fermer(false)); o.montrer();
+    });
+    if (jamais) majConfig({ notifs_invite_non: true });
+    if (v) reglages();
+  },
   async desactiver() {
     majConfig({ notifs_voulues: false });
     const a = await this.abonnement(); if (!a) return;
@@ -2832,7 +2857,10 @@ const MiseAJour = {
     sessionStorage.setItem("sw_recharge", "1"); location.replace(location.pathname + "?maj=" + Date.now());
   },
 };
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { MiseAJour.verifier(); if (!Notifs.repare) Notifs.reparer("retour"); } });  // appli restée ouverte en arrière-plan ; 11.11 : notifications réessayées au retour
+let masqueDepuis = 0;
+document.addEventListener("visibilitychange", () => { if (document.hidden) { masqueDepuis = Date.now(); return; }
+  if (rafraichir && masqueDepuis && Date.now() - masqueDepuis > 15000 && !document.querySelector(".voile:not(.cache)")) rafraichir();  // 11.15 : classement remis à jour au retour
+  { MiseAJour.verifier(); if (!Notifs.repare) Notifs.reparer("retour"); } });  // appli restée ouverte en arrière-plan ; 11.11 : notifications réessayées au retour
 
 /* ------------------------------------------------------------------ démarrage */
 chargerTheme();
@@ -2846,7 +2874,7 @@ chargerTheme();
     reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
     apresSynchro: () => { chargerTheme(); if (enAccueil) accueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
   Taches.demarrer();  // classements et corrections de l'administrateur (comptes seulement)
-  setTimeout(() => Notifs.reparer(), 2500);  // 10.10 : abonnement aux notifications perdu → refait
+  setTimeout(() => Notifs.reparer(), 2500); setTimeout(() => Notifs.inviter(), 4000);  // 11.15 : invitation (jamais avant que l'accueil soit prêt)  // 10.10 : abonnement aux notifications perdu → refait
   if (/[?&](ouvrir|salon)=/.test(location.search)) { const l = location.search; setTimeout(() => Notifs.ouvrir(l), 600); }  // 10.0 : ouvert depuis une notification
   if (/[?&](maj|ouvrir|salon)=/.test(location.search)) { const q = new URLSearchParams(location.search), fb = q.get("test") === "1" && q.get("fb"); history.replaceState(null, "", location.pathname + (fb ? "?test=1&fb=" + encodeURIComponent(fb) : "")); }  // (11.8 : tests : faux serveur gardé)  // adresse propre après une mise à jour
   MiseAJour.verifier();  // 9.5 : version obsolète → proposer de charger la nouvelle
