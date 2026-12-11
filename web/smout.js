@@ -1735,19 +1735,22 @@ function statPodium(n) {
   return h("div.stat", {}, h("div.caps", {}, "Podium"), col);
 }
 // 10.6 : grille du jour d'un ami dans sa fiche : les couleurs, les lettres sur demande
-function blocGrilleAmi(g) {
+function blocGrilleAmi(g, moi = false) {
   const lignes = g.l.split(",").map(x => x.split(":")).filter(x => x.length === 2);
   const grille = h("div.mdj-grille.grille-ami"); let montre = false;
   const tl = typeof g.t === "string" && g.t ? g.t.split(",").map(x => x === "" ? null : Number(x)) : [];  // 11.16 : temps de chaque essai
   const dessiner = () => grille.replaceChildren(grilleTemps(lignes, tl, { taille: 24, lettres: montre, largeur: Math.min(innerWidth, 560) - 70 }));
   const voir = bouton("Afficher les lettres", () => { montre = !montre; dessiner(); voir.textContent = montre ? "Masquer les lettres" : "Afficher les lettres"; }, { variante: "discret", largeur: 200 });
   dessiner();
-  return h("div.bloc-grille-ami", {}, h("div.caps", {}, "Sa grille du jour"), h("div.gras", {}, g.v ? `Trouvé en ${g.e} essai${g.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"),
+  return h("div.bloc-grille-ami", {}, h("div.caps", {}, moi ? "Ta grille du jour" : "Sa grille du jour"), h("div.gras", {}, g.v ? `Trouvé en ${g.e} essai${g.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"),
     ...(lignes.length ? [grille, voir] : [h("div.t2", {}, "Grille non enregistrée (jouée sur une ancienne version)")]));
 }
 // fiche joueur : ancienneté, meilleure série, record marathon ; « Ajouter en ami »
+let ficheJeton = 0, ficheOuverte = null;  // 11.16 : une seule fiche à la fois (plusieurs clics de suite : la dernière gagne)
 async function ficheJoueur(uid) {
+  const mon = ++ficheJeton; if (ficheOuverte) { ficheOuverte.remove(); ficheOuverte = null; }
   const [pr, cm, cr, places] = await Promise.all([FB.get(`${SOCLE}profils/${uid}`).then(x => x || FB.get(`${V7}profils/${uid}`)), FB.get(`classements/mdj/${uid}`), FB.get(`classements/marathon/${uid}`), Classements.places().catch(() => ({}))]);
+  if (mon !== ficheJeton) return;
   const p = pr || {}, nom = capitaliser(p.pseudo || (cm || {}).pseudo || (cr || {}).pseudo || "?");
   const depuis = p.cree ? new Date(p.cree).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : null;
   const moi = uid === FB.uid, msg = h("div.gras", { style: { fontSize: "14px", minHeight: "18px", color: "var(--succes)" } });
@@ -1755,16 +1758,18 @@ async function ficheJoueur(uid) {
   const [ami, envoyee] = moi || !Compte.email() ? [false, false] : await Promise.all([FB.get(`${SOCLE}amis/${FB.uid}/${uid}`), FB.get(`${SOCLE}amis_demandes/${uid}/${FB.uid}`)]);
   // 10.6 : grille du jour d'un ami, visible seulement quand j'ai moi aussi fini le mot du jour (vérifié par la base)
   let grilleAmi = null;
-  if (ami && !moi) {
+  if (ami || moi) {  // 11.16 : sa propre fiche montre aussi la grille du jour
     const auj = aujourdhui(), fini = lireConfig().last_mdj === auj;  // 10.7 : « fini » = mot du jour joué aujourd'hui (toujours synchronisé), plus seulement la grille gardée sur l'appareil
     if (fini) await Classements.pousser().catch(() => {});
     const g = fini ? await FB.get(`mdj_grilles/${auj}/${uid}`).catch(() => null) : null;
-    if (g && typeof g.l === "string") grilleAmi = blocGrilleAmi(g);
+    if (g && typeof g.l === "string") grilleAmi = blocGrilleAmi(g, moi);
+    else if (moi) grilleAmi = h("div.t2.grille-ami-verrou", {}, fini ? "Ta grille apparaîtra dans un instant" : "Tu n'as pas encore joué le mot du jour");
     else if (!fini && (cm || {}).jour === auj) grilleAmi = h("div.t2.grille-ami-verrou", {}, "🔒 Finis le mot du jour pour voir sa grille");
     else if (fini && (cm || {}).jour === auj) grilleAmi = h("div.t2.grille-ami-verrou", {}, "Sa grille apparaîtra à sa prochaine connexion");
   }
+  if (mon !== ficheJeton) return;
   let o;
-  const btns = [bouton("Fermer", () => o.remove(), { variante: "discret", largeur: 120 })];
+  const btns = [bouton("Fermer", () => { o.remove(); if (ficheOuverte === o) ficheOuverte = null; }, { variante: "discret", largeur: 120 })];
   if (ami) msg.textContent = "Vous êtes amis ✓";
   else if (envoyee) msg.textContent = "Demande d'ami envoyée ✓";
   else if (!moi && Compte.email()) { const b = bouton("Ajouter en ami", async () => { const e = await Amis.demander(uid);
@@ -1772,7 +1777,8 @@ async function ficheJoueur(uid) {
   o = superposition(h("div.fiche", {}, avatar(nom, 64, 3), h("div.titre", { style: { fontSize: "26px" } }, nom, flamme(serieEnCours(cm), ".grande")), h("div.t2", {}, depuis ? `Joueur depuis ${depuis}` : "Ancienneté inconnue"),
     h("div.stats2", {}, stat("Total de mots du jour trouvés", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), statPodium(places[uid] || [0, 0, 0]), stat("Record marathon", nombre((cr || {}).score || 0), "var(--mal-t)", 28)), grilleAmi, msg,
     h("div.ligne", { style: { gap: "10px", justifyContent: "center" } }, btns)), 420);
-  o.classList.add("fiche-joueur"); o.montrer();
+  o.classList.add("fiche-joueur", "voile-resume"); o.montrer(); ficheOuverte = o;  // 11.16 : fenêtre sur la page (fond voilé), un appui à côté la ferme
+  o.addEventListener("click", ev => { if (ev.target === o) { o.remove(); if (ficheOuverte === o) ficheOuverte = null; } });
 }
 /* 10.0 : vraies notifications (Web Push), même appli fermée : demande d'ami, ami accepté, invitation, rappel du mot du jour.
    L'appareil s'abonne (push/<uid>/abos) ; après une demande, une acceptation ou une invitation, l'expéditeur prévient le serveur
