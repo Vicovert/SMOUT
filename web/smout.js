@@ -803,6 +803,7 @@ async function solo(mode = "libre") {
   document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
   nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); ecran_quitte = true; });
   sS.set(nombre(score(0)));
+  if (mode === "mdj" || mode === "marathon") { try { sessionStorage.setItem("smout_partie", mode); } catch (e) {} nettoyageEcran.push(() => { try { sessionStorage.removeItem("smout_partie"); } catch (e) {} }); }  // 11.17 : F5 / tirer la page : on revient dans la partie (sessionStorage survit au rechargement, pas à la fermeture)
   if (mode === "mdj") reprendreMdj();
   if (mode === "marathon") { reprendreMarathon(); sauverMarathon(); }
   document.onkeydown = e => {
@@ -2880,6 +2881,7 @@ chargerTheme();
   Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte,
     reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
     apresSynchro: () => { chargerTheme(); if (enAccueil) accueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
+  { let m = null; try { m = sessionStorage.getItem("smout_partie"); } catch (e) {} if (m === "mdj" || m === "marathon") solo(m); }  // 11.17 : page rechargée en pleine partie : on y retourne
   Taches.demarrer();  // classements et corrections de l'administrateur (comptes seulement)
   setTimeout(() => Notifs.reparer(), 2500); setTimeout(() => Notifs.inviter(), 4000);  // 11.15 : invitation (jamais avant que l'accueil soit prêt)  // 10.10 : abonnement aux notifications perdu → refait
   if (/[?&](ouvrir|salon)=/.test(location.search)) { const l = location.search; setTimeout(() => Notifs.ouvrir(l), 600); }  // 10.0 : ouvert depuis une notification

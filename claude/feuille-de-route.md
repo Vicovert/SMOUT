@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.17 (11/12/2026)
+- Rechargement de la page (F5, tirer vers le bas sur téléphone) en plein mot du jour ou Marathon : on revient dans la partie (clé `smout_partie` du sessionStorage) au lieu du menu. Solo libre et multijoueur inchangés (le multijoueur propose déjà « Reprendre »).
+
 ## 11.16 (11/12/2026)
 - Grille du mot du jour d'un ami : le temps de chaque essai s'affiche à droite (champ `t` de `mdj_grilles`, règle ajoutée ; seulement pour les grilles envoyées à partir de cette version).
 - Fiche joueur : sa propre fiche montre aussi la grille du jour ; une seule fiche à la fois (clics rapides) ; présentée en fenêtre voilée sur la page, fermée par un appui à côté.
