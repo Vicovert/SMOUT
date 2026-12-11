@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 09/12/2026**
 
 ## En ligne
-- Version : **11.14** (10/12/2026) : retour du téléphone sans « partie perdue » en mot du jour et Marathon. Avant : 11.13 (flèche de retour du Marathon, classement en jeu avec ton record).
+- Version : **11.15** (11/12/2026) : classements remis à jour au retour sur le jeu ; plus de renvoi à l'accueil quand une mise à jour arrive dans un menu ; invitation à activer les notifications (« Ne plus me demander »). Avant : 11.14.
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
