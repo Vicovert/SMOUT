@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 09/12/2026**
 
 ## En ligne
-- Version : **11.16** (11/12/2026) : temps de chaque essai dans la grille d'un ami (mot du jour) ; fiche joueur en fenêtre, une seule à la fois, avec sa propre grille. Avant : 11.15.
+- Version : **11.17** (13/12/2026) : rechargement de la page en plein mot du jour ou Marathon : retour dans la partie ; réglages des notifications affichés sans attendre la base. Avant : 11.16.
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
