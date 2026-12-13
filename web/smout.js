@@ -1268,12 +1268,16 @@ function reglages() {
     })), ...(on ? [ligneTest()] : []));
   };
   dessinerAppareil();
-  Notifs.lirePrefs().then(p => {
+  // 11.17 : les choix s'affichent aussitôt (valeurs par défaut) puis se mettent à jour quand la base répond : plus de zone vide si elle tarde ou échoue
+  let touche = false;
+  const dessinerPrefs = p => {
     p.heure = Math.max(8, Math.min(22, Math.round(Number(p.heure) || 19)));
-    let attente = null; const sauver = () => { clearTimeout(attente); attente = setTimeout(() => Notifs.enregistrerPrefs(p), 300); };
+    let attente = null; const sauver = () => { touche = true; clearTimeout(attente); attente = setTimeout(() => Notifs.enregistrerPrefs(p), 300); };
     prevenir.replaceChildren(...TYPES_NOTIFS.map(([k, t, ic]) => ligneReglage(ic, t, interrupteur(p[k] !== false, v => { p[k] = v; sauver(); }))),
       ligneReglage("horloge", "Heure du rappel", choixHeure(p.heure, v => { p.heure = v; sauver(); })));
-  });
+  };
+  dessinerPrefs(Object.assign({}, PREFS_NOTIFS));
+  Notifs.lirePrefs().then(p => { if (!touche && document.body.contains(prevenir)) dessinerPrefs(p); }).catch(() => {});
 }
 // taille de la grille choisie par le joueur (commune au solo et au multijoueur)
 function lireZoom() { const z = +lireConfig().user_zoom; return z ? Math.max(0.6, Math.min(1.6, z)) : 1; }
