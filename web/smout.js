@@ -803,6 +803,7 @@ async function solo(mode = "libre") {
   document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
   nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); ecran_quitte = true; });
   sS.set(nombre(score(0)));
+  if (mode === "mdj" || mode === "marathon") { try { sessionStorage.setItem("smout_partie", mode); } catch (e) {} nettoyageEcran.push(() => { try { sessionStorage.removeItem("smout_partie"); } catch (e) {} }); }  // 11.17 : F5 / tirer la page : on revient dans la partie (sessionStorage survit au rechargement, pas à la fermeture)
   if (mode === "mdj") reprendreMdj();
   if (mode === "marathon") { reprendreMarathon(); sauverMarathon(); }
   document.onkeydown = e => {
@@ -1267,12 +1268,16 @@ function reglages() {
     })), ...(on ? [ligneTest()] : []));
   };
   dessinerAppareil();
-  Notifs.lirePrefs().then(p => {
+  // 11.17 : les choix s'affichent aussitôt (valeurs par défaut) puis se mettent à jour quand la base répond : plus de zone vide si elle tarde ou échoue
+  let touche = false;
+  const dessinerPrefs = p => {
     p.heure = Math.max(8, Math.min(22, Math.round(Number(p.heure) || 19)));
-    let attente = null; const sauver = () => { clearTimeout(attente); attente = setTimeout(() => Notifs.enregistrerPrefs(p), 300); };
+    let attente = null; const sauver = () => { touche = true; clearTimeout(attente); attente = setTimeout(() => Notifs.enregistrerPrefs(p), 300); };
     prevenir.replaceChildren(...TYPES_NOTIFS.map(([k, t, ic]) => ligneReglage(ic, t, interrupteur(p[k] !== false, v => { p[k] = v; sauver(); }))),
       ligneReglage("horloge", "Heure du rappel", choixHeure(p.heure, v => { p.heure = v; sauver(); })));
-  });
+  };
+  dessinerPrefs(Object.assign({}, PREFS_NOTIFS));
+  Notifs.lirePrefs().then(p => { if (!touche && document.body.contains(prevenir)) dessinerPrefs(p); }).catch(() => {});
 }
 // taille de la grille choisie par le joueur (commune au solo et au multijoueur)
 function lireZoom() { const z = +lireConfig().user_zoom; return z ? Math.max(0.6, Math.min(1.6, z)) : 1; }
@@ -2880,6 +2885,7 @@ chargerTheme();
   Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte,
     reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
     apresSynchro: () => { chargerTheme(); if (enAccueil) accueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
+  { let m = null; try { m = sessionStorage.getItem("smout_partie"); } catch (e) {} if (m === "mdj" || m === "marathon") solo(m); }  // 11.17 : page rechargée en pleine partie : on y retourne
   Taches.demarrer();  // classements et corrections de l'administrateur (comptes seulement)
   setTimeout(() => Notifs.reparer(), 2500); setTimeout(() => Notifs.inviter(), 4000);  // 11.15 : invitation (jamais avant que l'accueil soit prêt)  // 10.10 : abonnement aux notifications perdu → refait
   if (/[?&](ouvrir|salon)=/.test(location.search)) { const l = location.search; setTimeout(() => Notifs.ouvrir(l), 600); }  // 10.0 : ouvert depuis une notification
