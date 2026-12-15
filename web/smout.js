@@ -425,12 +425,14 @@ const nettoyageEcran = { push: f => Socle.dom.ajouterNettoyage(f) };
 let pageActuelle = null;
 const noterPage = p => { pageActuelle = p; };
 addEventListener("pagehide", () => { try { sessionStorage.setItem("smout_page", JSON.stringify({ p: M.lobby && !M.spectateur ? "multi" : pageActuelle, t: Date.now() })); } catch (e) {} });
+let pageARestaurer = null;  // lu une fois au démarrage : si une page est à retrouver, l'accueil n'est pas dessiné d'abord (sinon il apparaît une fraction de seconde)
+{ let x = null; try { x = JSON.parse(sessionStorage.getItem("smout_page") || "null"); sessionStorage.removeItem("smout_page"); } catch (e) {}
+  if (x && x.p && Date.now() - x.t <= 300000 && !/[?&](ouvrir|salon)=/.test(location.search)) pageARestaurer = x; }
 function restaurerPage() {
-  let x = null; try { x = JSON.parse(sessionStorage.getItem("smout_page") || "null"); sessionStorage.removeItem("smout_page"); } catch (e) {}
-  if (!x || !x.p || Date.now() - x.t > 300000 || /[?&](ouvrir|salon)=/.test(location.search)) return;
+  const x = pageARestaurer; if (!x) return;
   const pages = { menuSolo, statistiques, parametres, reglages, themes, mdj: () => solo("mdj"), marathon: () => solo("marathon"),
     multi: () => { multiAccueil(); setTimeout(() => { const b = document.querySelector(".reprise button"); if (b) b.click(); }, 600); } };
-  if (pages[x.p]) pages[x.p]();
+  try { if (pages[x.p]) pages[x.p](); else accueil(); } catch (e) { accueil(); }
 }
 let rafraichir = null;  // 11.15 : écran (accueil, menu Solo) redessiné au retour sur le jeu pour remettre les classements à jour
 let enAccueil = false, enJeu = false;  // enAccueil : le retour du téléphone y quitte la page ; enJeu : partie en cours (le retour demande confirmation)
@@ -2920,7 +2922,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { mas
 /* ------------------------------------------------------------------ démarrage */
 chargerTheme();
 {
-  accueil();
+  if (!pageARestaurer) accueil();
   // 11.8 : socle branché (compte, pseudo, amis, synchronisation) ; SMOUT garde ses écrans, son thème, son accueil et le retour du téléphone
   Object.defineProperty(Socle, "enAccueil", { get: () => enAccueil, set() {}, configurable: true });
   Object.defineProperty(Socle, "enJeu", { get: () => enJeu, set() {}, configurable: true });

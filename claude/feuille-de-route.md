@@ -4,6 +4,7 @@ Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la pro
 
 ## 11.18 (15/12/2026)
 - Rechargement (F5, tirer vers le bas) : retour sur la page où l'on était (menu Solo, Paramètres, Statistiques, Réglages, Thèmes), dans la partie (mot du jour, Marathon : temps et essais sauvegardés à la sortie de la page, pas de gain de temps possible) et dans le salon multijoueur (« Reprendre » automatique). Valable moins de 5 minutes ; Solo libre : retour au menu Solo.
+- Au rechargement, l'accueil n'est plus dessiné une fraction de seconde avant la page retrouvée.
 - Marathon : le score de la série en cours apparaît dans le classement (nouveau dossier `classements/marathon_live`, règle ajoutée) avec la mention « ● en cours » ; envoyé à chaque mot trouvé et chaque minute, effacé à la défaite ou l'abandon, ignoré après 3 minutes sans nouvelle.
 
 ## 11.17 (11/12/2026)
