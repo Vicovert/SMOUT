@@ -665,3 +665,5 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
     position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center;
     background: var(--fond); color: var(--texte); font-family: var(--f-texte); font-size: 22px; font-weight: 600; }
 }
+
+.cl-direct-tag { margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--bien-t); white-space: nowrap; }  /* 11.18 : score de Marathon en cours */

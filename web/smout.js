@@ -419,6 +419,21 @@ function h(tag, attrs, ...enfants) {
 const APP = () => document.getElementById("app");
 // 11.9 : nettoyages d'écran rangés dans la liste du socle : ses écrans (salon, multijoueur) les lancent aussi en remplaçant un écran de SMOUT
 const nettoyageEcran = { push: f => Socle.dom.ajouterNettoyage(f) };
+/* 11.18 : page à retrouver après un rechargement (F5, tirer vers le bas sur téléphone). À la sortie de la page on note où l'on était
+   (sessionStorage : survit au rechargement, pas à la fermeture de l'onglet) ; au démarrage on y retourne si c'était il y a moins de 5 minutes.
+   Mot du jour et Marathon reprennent leur partie sauvegardée (temps compris), le multijoueur rejoint son salon par « Reprendre ». */
+let pageActuelle = null;
+const noterPage = p => { pageActuelle = p; };
+addEventListener("pagehide", () => { try { sessionStorage.setItem("smout_page", JSON.stringify({ p: M.lobby && !M.spectateur ? "multi" : pageActuelle, t: Date.now() })); } catch (e) {} });
+let pageARestaurer = null;  // lu une fois au démarrage : si une page est à retrouver, l'accueil n'est pas dessiné d'abord (sinon il apparaît une fraction de seconde)
+{ let x = null; try { x = JSON.parse(sessionStorage.getItem("smout_page") || "null"); sessionStorage.removeItem("smout_page"); } catch (e) {}
+  if (x && x.p && Date.now() - x.t <= 300000 && !/[?&](ouvrir|salon)=/.test(location.search)) pageARestaurer = x; }
+function restaurerPage() {
+  const x = pageARestaurer; if (!x) return;
+  const pages = { menuSolo, statistiques, parametres, reglages, themes, mdj: () => solo("mdj"), marathon: () => solo("marathon"),
+    multi: () => { multiAccueil(); setTimeout(() => { const b = document.querySelector(".reprise button"); if (b) b.click(); }, 600); } };
+  try { if (pages[x.p]) pages[x.p](); else accueil(); } catch (e) { accueil(); }
+}
 let rafraichir = null;  // 11.15 : écran (accueil, menu Solo) redessiné au retour sur le jeu pour remettre les classements à jour
 let enAccueil = false, enJeu = false;  // enAccueil : le retour du téléphone y quitte la page ; enJeu : partie en cours (le retour demande confirmation)
 function ecran(...enfants) {
@@ -664,6 +679,7 @@ const nettoyerPseudo = p => Socle.nettoyerPseudo(p);
 const pseudo = () => Socle.pseudo();
 const pseudoAnonyme = () => Socle.pseudoAnonyme();
 function accueil() {
+  noterPage(null);
   if (window.majEnAttente && !sessionStorage.getItem("sw_recharge")) { sessionStorage.setItem("sw_recharge", "1"); location.reload(); return; }  // 11.15 : nouvelle version arrivée pendant un menu : rechargée ici, pas sous les doigts du joueur
   setTimeout(() => Socle.exigerPseudo(), 400);  // 10.8 : compte sans pseudo : on en choisit un (fenêtre du socle)
   const [serie, joue] = serieMotDuJour();
@@ -689,6 +705,7 @@ function resumeReglages(c) {
   return `${c.nb_essais} essais · ${l}` + (c.difficile ? " · difficile" : "");
 }
 function menuSolo() {
+  noterPage("menuSolo");
   const rec = lireStats().marathon.meilleur_points || 0, c = configSolo();
   const carte = (cls, icone, t, sub, f) => h("button.carte-menu" + cls, { onclick: f }, h("span.ico", { html: svg(icone) }), h("div", {}, h("div.t", {}, t), h("div.s", {}, sub)));
   const taille = Math.min(60, Math.floor((window.innerWidth - 80) / 4.8));
@@ -776,7 +793,7 @@ async function solo(mode = "libre") {
       b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - b.moi + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
   }
   aide = fenetreAide();  // après ecran() : sinon le nettoyage de l'écran la supprimerait
-  const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); if (mode === "marathon") sauverMarathon(ec); }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
+  const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); if (mode === "marathon") { sauverMarathon(ec); if (ec > 0 && ec % 60 === 0 && marathon && marathon.mots > 0) Classements.direct(marathon.score, marathon.mots); } }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
   // 11.12 : mot du jour sur plusieurs appareils du compte. En quittant l'appli (arrière-plan, autre fenêtre), le temps et les essais partent au compte :
   // l'autre appareil reprend au bon temps (avant, seul le temps du dernier essai validé partait : changer d'appareil faisait perdre le temps passé depuis
   // et le temps enregistré était trop court). En revenant, l'appareil relit le compte : partie avancée ou finie ailleurs → l'écran est refait.
@@ -803,7 +820,10 @@ async function solo(mode = "libre") {
   document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
   nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); ecran_quitte = true; });
   sS.set(nombre(score(0)));
-  if (mode === "mdj" || mode === "marathon") { try { sessionStorage.setItem("smout_partie", mode); } catch (e) {} nettoyageEcran.push(() => { try { sessionStorage.removeItem("smout_partie"); } catch (e) {} }); }  // 11.17 : F5 / tirer la page : on revient dans la partie (sessionStorage survit au rechargement, pas à la fermeture)
+  if (mode === "marathon" && marathon && marathon.mots > 0) Classements.direct(marathon.score, marathon.mots);  // série reprise (rechargement, retour) : « en cours » à nouveau
+  noterPage(mode === "libre" ? "menuSolo" : mode);  // 11.18 : page à retrouver après un rechargement
+  { const sortie = () => { if (!S.fini) { if (mode === "mdj") sauverMdj(); if (mode === "marathon") sauverMarathon(); } };  // rechargement (F5, tirer la page) : temps et essais gardés, sinon on gagnerait le temps de réflexion en cours
+    addEventListener("pagehide", sortie); nettoyageEcran.push(() => removeEventListener("pagehide", sortie)); }
   if (mode === "mdj") reprendreMdj();
   if (mode === "marathon") { reprendreMarathon(); sauverMarathon(); }
   document.onkeydown = e => {
@@ -895,12 +915,12 @@ async function solo(mode = "libre") {
     if (mode === "marathon") {
       marathon.temps += ec; marathon.detail = [...(marathon.detail || []), Object.assign({ m: mot, v: !!victoire, e: nEssais, s: Math.trunc(sc) }, detail)].slice(-60);
       if (victoire) {
-        marathon.mots++; marathon.score += sc; sTot.set(nombre(marathon.score));
+        marathon.mots++; marathon.score += sc; sTot.set(nombre(marathon.score)); Classements.direct(marathon.score, marathon.mots);  // 11.18 : score en cours visible dans le classement
         majConfig({ marathon_en_cours: { etat: marathon } });  // 11.12 : mot trouvé gardé (appli tuée avant le mot suivant : un nouveau mot, pas le même)
         message(`Trouvé ! +${nombre(sc)} pts · mot suivant…`, "var(--succes)", 5000);
         setTimeout(() => { if (marathon && document.body.contains(msg)) solo("marathon"); }, 1300); return;
       }
-      majConfig({ marathon_en_cours: null });
+      majConfig({ marathon_en_cours: null }); Classements.finDirect();
       const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, { essais: conf.nb_essais, lmin: conf.nb_lettres_min, lmax: conf.nb_lettres_max, difficile: !!difficile }, { t: m.temps, w: m.detail });
       note = record && m.score ? "Nouveau record !" : `Record : ${nombre(Math.max(ancien, m.score))} pts`;
       titreFin = "Marathon terminé"; stats = [["Mots trouvés", String(m.mots)], ["Score total", nombre(m.score), "var(--mal-t)"], ["Temps", mmss(m.temps)]];
@@ -1144,6 +1164,7 @@ async function demanderCompteMdj() {
 /* ------------------------------------------------------------------ statistiques */
 // 11.2 : page en liste, comme les Réglages (titre de groupe, cartes, une ligne par statistique : icône, intitulé, valeur à droite)
 function statistiques() {
+  noterPage("statistiques");
   const st = lireStats();
   const val = t => h("div.st-v.chiffres", {}, t);
   const ligne = (ic, nom, v, desc) => ligneReglage(ic, nom, val(v), desc ? { desc } : {});
@@ -1223,6 +1244,7 @@ function ligneReglage(ic, nom, controle, o = {}) {  // o.desc : texte (ou élém
 const groupeReglages = (titre, ...lignes) => [h("div.rg-gt", {}, titre), h("div.rg-carte", {}, ...lignes.filter(Boolean))];
 
 function parametres() {  // Paramètres du solo (la taille de la grille se règle en jeu : − 100 % +)
+  noterPage("parametres");
   const c = configSolo();
   if (lireConfig().daltonien) { majConfig({ daltonien: false }); appliquerTheme(themeActuel); }  // 9.14 : plus de mode daltonien
   ecran(entete("", menuSolo), h("div.rg.page-parametres", {}, h("div.rg-titre", {}, "Paramètres"),
@@ -1236,6 +1258,7 @@ function parametres() {  // Paramètres du solo (la taille de la grille se règl
 // 10.0 : page Réglages (engrenage de l'accueil) : pour l'instant les notifications (préférences du compte, communes au PC)
 const TYPES_NOTIFS = [["ami", "Demandes d'ami", "amis"], ["invitation", "Invitations à une partie", "enveloppe"], ["accepte", "Ami accepté", "ami_ok"], ["rappel", "Rappel du mot du jour", "calendrier"]];
 function reglages() {
+  noterPage("reglages");
   const page = h("div.rg.page-reglages", {}, h("div.rg-titre", {}, "Réglages"));
   ecran(entete("", accueil), page);
   if (!Compte.email()) {
@@ -1306,6 +1329,7 @@ function dessinerApercu(cv, p, x0, y0, taille, ecart) {
   }
 }
 function themes(choix) {
+  noterPage("themes");
   const yAvant = document.querySelector(".carte-theme") ? window.scrollY : 0;  // choisir un thème ne ramène pas en haut de page
   if (typeof choix !== "string" || !THEMES[choix]) choix = themeActuel;  // appelée aussi comme gestionnaire de clic
   const t = THEMES[choix], p = calculerPalette(t);
@@ -1561,7 +1585,7 @@ function avecTempsMarathon(st) {
   const x = (st.historique || []).find(x => x.g === "marathon" && x.s === st.marathon.meilleur_points && Number.isFinite(x.t));
   return x ? Object.assign({}, d, { temps: x.t }) : d;
 }
-const texteReglages = d => !d ? "" : `${d.essais} essais · ${d.lmin === d.lmax ? d.lmin : d.lmin + "–" + d.lmax} lettres` + (d.difficile ? " · difficile" : "");
+const texteReglages = d => !d || !d.essais ? "" : `${d.essais} essais · ${d.lmin === d.lmax ? d.lmin : d.lmin + "–" + d.lmax} lettres` + (d.difficile ? " · difficile" : "");
 // 9.12 : série actuelle du mot du jour en petite pastille 🔥, à droite d'un pseudo (classement, fiche joueur, avatar de l'accueil)
 const flamme = (n, cls = "") => h("span.flamme" + cls + (n ? "" : ".zero"), {}, n ? "🔥 " + n : "0");
 /* 9.14 : pseudos uniques. pseudos/<PSEUDO> = uid de celui qui l'a réservé (en l'enregistrant dans le profil) ;
@@ -1579,6 +1603,27 @@ const Pseudos = {
 const Classements = {
   envoye: {},
   async lire(type) {
+    const [l, lv] = await Promise.all([this.lireBase(type), type === "marathon" ? FB.get("classements/marathon_live").catch(() => null) : null]);
+    return type === "marathon" ? this.fusionnerDirect(l, lv) : l;
+  },
+  /* 11.18 : Marathon en cours : le score de la série (classements/marathon_live/<uid>, envoyé à chaque mot trouvé et chaque minute, effacé à la défaite ou
+     à l'abandon) remplace le record dans le classement tant qu'il le dépasse, signalé « en cours » ; périmé après 3 minutes sans nouvelle (appli fermée). */
+  fusionnerDirect(l, lv) {
+    const maintenant = FB.maintenant() * 1000;
+    for (const [uid, v] of Object.entries(lv || {})) {
+      if (!v || typeof v !== "object" || maintenant - (Number(v.maj) || 0) > 180000) continue;
+      const sc = Number(v.score) || 0, mots = Number(v.mots) || 0, e = l.find(x => x.uid === uid);
+      if (e) { if (sc > e.valeur) { e.valeur = sc; e.enCours = true; e.det = Object.assign({}, e.det || {}, { mots, temps: null }); } }
+      else if (sc > 0) l.push({ uid, pseudo: v.pseudo || "?", valeur: sc, enCours: true, det: { mots, temps: null } });
+    }
+    return l.sort((a, b) => b.valeur - a.valeur || String(a.pseudo).localeCompare(String(b.pseudo)));
+  },
+  async direct(score, mots) {  // mon score de série en cours (compte seulement)
+    if (!Compte.email() || !FB.uid) return;
+    await FB.ok("PUT", `classements/marathon_live/${FB.uid}`, { pseudo: pseudo(), score: Math.min(10000000, Math.max(0, Math.trunc(score))), mots: Math.min(500, Math.max(0, Math.trunc(mots))), maj: SV });
+  },
+  finDirect() { if (Compte.email() && FB.uid) FB.del(`classements/marathon_live/${FB.uid}`); },
+  async lireBase(type) {
     const d = await FB.get(`classements/${type}`) || {};
     return Object.entries(d).filter(([, v]) => v && typeof v === "object").map(([uid, v]) => ({ uid, pseudo: v.pseudo || "?", valeur: Number(type === "mdj" ? v.trouves : v.score) || 0, actuelle: serieEnCours(v),  // 9.11 : mot du jour classé par mots trouvés
       jour: v.jour === aujourdhui() ? Math.max(0, Number(v.essais) || 0) : null, moy: typeof v.moyenne === "number" && v.moyenne > 0 ? v.moyenne : null, temps: typeof v.temps === "number" && v.temps > 0 ? v.temps : null,
@@ -1665,14 +1710,14 @@ function classementBloc(type, live = null) {
   const mdj = type === "mdj" && !live;  // 9.6 : deux colonnes, meilleure série (pastille 🔥) et résultat du jour (pastille de couleur)
   const jourTxt = e => e.jour === null || e.jour === undefined ? ["pas joué", "pas"] : e.jour > 0 ? [`${e.jour} essai${e.jour > 1 ? "s" : ""}`, "ok"] : ["raté", "rate"];
   const ligneMarathon = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 9.10 : 2 lignes, réglages sous le pseudo
-    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo)), h("span.det", {}, texteReglages(e.det))),
+    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo), e.enCours ? h("span.cl-direct-tag", {}, "● en cours") : null), h("span.det", {}, texteReglages(e.det))),
     h("span.cl-meil", {}, h("span.puce.p-serie", {}, nombre(e.valeur))), h("span.cl-mots", {}, h("span.puce.p-neutre", {}, e.det ? String(e.det.mots) : "–")), h("span.cl-tps", {}, h("span.puce.p-temps", {}, texteTemps(e.det ? e.det.temps : null))));
   const ligneMdj = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 9.11 : « Aujourd'hui » sous le pseudo
     h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, h("span.pn", {}, capitaliser(e.pseudo)), flamme(e.actuelle), e.coupes ? h("span.coupe", { title: "Semaines gagnées" }, "🏆 " + e.coupes) : null), h("span.det.j-" + jourTxt(e)[1], {}, "Aujourd'hui : " + jourTxt(e)[0])),
     h("span.cl-sp", {}, e.prec && e.prec <= 3 ? h("span.med", {}, ["🥇", "🥈", "🥉"][e.prec - 1]) : null, e.prec ? (e.prec === 1 ? "1er" : e.prec + "e") : "–"),  // 9.25 : médaille pour les 3 premiers
     h("span.cl-tr", {}, h("span.puce.p-mots", {}, String(e.valeur))), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-ct", {}, h("span.puce.p-temps", {}, texteTemps(e.temps))));  // 9.12 : série 🔥 à droite du pseudo
   const ligne = (e, rang, moi) => mdj ? ligneMdj(e, rang, moi) : type === "marathon" && !live ? ligneMarathon(e, rang, moi) : h("div.cl-l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },
-    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("span.n", {}, moi && live ? "Toi" : capitaliser(e.pseudo)),
+    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("span.n", {}, moi && live ? "Toi" : capitaliser(e.pseudo), e.enCours && !(moi && live) ? h("span.cl-direct-tag", {}, "● en cours") : null),
     ...(mdj ? [h("span.cl-c1", {}, h("span.puce.p-serie", {}, "🔥 " + e.valeur)), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-c2", {}, h("span.puce.p-" + jourTxt(e)[1], {}, jourTxt(e)[0]))] : [h("span.v", {}, nombre(e.valeur))]));
   // 11.3 : la dernière version reçue s'affiche tout de suite (plus de « Chargement… » à chaque passage sur la page) ;
   // le classement à jour est relu en arrière-plan et la remplace dès qu'il arrive
@@ -2877,7 +2922,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { mas
 /* ------------------------------------------------------------------ démarrage */
 chargerTheme();
 {
-  accueil();
+  if (!pageARestaurer) accueil();
   // 11.8 : socle branché (compte, pseudo, amis, synchronisation) ; SMOUT garde ses écrans, son thème, son accueil et le retour du téléphone
   Object.defineProperty(Socle, "enAccueil", { get: () => enAccueil, set() {}, configurable: true });
   Object.defineProperty(Socle, "enJeu", { get: () => enJeu, set() {}, configurable: true });
@@ -2885,7 +2930,7 @@ chargerTheme();
   Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte,
     reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
     apresSynchro: () => { chargerTheme(); if (enAccueil) accueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
-  { let m = null; try { m = sessionStorage.getItem("smout_partie"); } catch (e) {} if (m === "mdj" || m === "marathon") solo(m); }  // 11.17 : page rechargée en pleine partie : on y retourne
+  restaurerPage();  // 11.18 : page rechargée (F5, tirer vers le bas) : on y retourne
   Taches.demarrer();  // classements et corrections de l'administrateur (comptes seulement)
   setTimeout(() => Notifs.reparer(), 2500); setTimeout(() => Notifs.inviter(), 4000);  // 11.15 : invitation (jamais avant que l'accueil soit prêt)  // 10.10 : abonnement aux notifications perdu → refait
   if (/[?&](ouvrir|salon)=/.test(location.search)) { const l = location.search; setTimeout(() => Notifs.ouvrir(l), 600); }  // 10.0 : ouvert depuis une notification
