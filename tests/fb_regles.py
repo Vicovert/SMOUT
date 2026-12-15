@@ -171,7 +171,7 @@ def regle_ecriture(uid, niveau, D, N):
         if len(sous) == 2 and sous[0] == "donnees": return uid == sous[1] and joueur  # 11.9 (modèle du socle) : données d'un joueur, écrites par lui
         if sous[:1] == ["partie"]:  # 11.9 : règles de la partie SMOUT (regles/partie.json)
             sous = sous[1:]; d_par = d_lob.get("partie") or {}
-            if len(sous) == 2 and sous[0] in ("match_data", "fini_states", "appareils"): return uid == sous[1] and joueur
+            if len(sous) == 2 and sous[0] in ("match_data", "fini_states"): return uid == sous[1] and joueur
             if len(sous) == 3 and sous[0] == "round_wins": return uid == sous[2] and joueur
             if len(sous) == 2 and sous[0] == "piege_pret": return uid != sous[1] and participant(D, code, uid)
             if len(sous) == 3 and sous[0] == "piege_essais": return uid == sous[1] and not existe(lire(d_par, sous))
@@ -200,6 +200,7 @@ def valider(N, cible):
             for pid, p in (lob.get("players") or {}).items():
                 if not isinstance(p, dict) or not isinstance(p.get("name"), str) or len(p["name"]) > 30: return False
                 if "score" in p and not isinstance(p["score"], (int, float)): return False
+                if "appareil" in p and not (isinstance(p["appareil"], str) and len(p["appareil"]) <= 16): return False  # 11.21 : socle 1.15
                 if "theme" in p and not (isinstance(p["theme"], dict) and all(isinstance(v, str) and len(v) <= 9 for v in p["theme"].values())): return False  # 11.10 : socle 1.9
             for pid, sp in (lob.get("spectateurs") or {}).items():
                 if not isinstance(sp, dict) or not isinstance(sp.get("name"), str) or len(sp["name"]) > 30: return False
