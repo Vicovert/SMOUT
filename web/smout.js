@@ -768,6 +768,7 @@ async function solo(mode = "libre") {
   const sT = stat("Temps", "00:00"), sS = stat("Score", "0", "var(--mal-t)"), sE = stat("Essai", "1");
   sE.set("1", null, ` / ${essais}`);
   const sTot = mode === "marathon" ? stat("Total", nombre(marathon.score), "var(--bien-t)") : null;
+  const sMots = mode === "marathon" ? stat("Mots", String(marathon.mots)) : null;  // 11.21 : mots déjà trouvés dans la série (le titre était trop petit sur téléphone)
   const g = grille(essais, mot.length, taille());
   const msg = h("div.msg", { style: { color: "var(--danger)", margin: "8px 0 4px", textAlign: "center" } });
   const kb = clavier(ajouter, effacer, valider, kh);
@@ -782,7 +783,7 @@ async function solo(mode = "libre") {
   // 11.12 : Solo et Marathon : pas de flèche de retour (elle quittait sans confirmation ni statistiques) ; on sort par « Abandonner ».
   // Le mot du jour garde sa flèche : on peut partir et reprendre plus tard
   ecran(entete(titre, mode === "mdj" || mode === "marathon" ? quitter : null, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide")), mode === "mdj" ? "Accueil" : "Solo"),
-    h("div.centre.jeu-solo", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sTot), h("div.zone-grille", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));  // 10.0 : sur téléphone, grille centrée et clavier en bas
+    h("div.centre.jeu-solo", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sMots, sTot), h("div.zone-grille", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));  // 10.0 : sur téléphone, grille centrée et clavier en bas
   enJeu = true;
   if (mode === "mdj" || mode === "marathon") { const r = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]'); if (r) r.dataset.dialogue = "1"; }  // 11.14 : retour du téléphone sans « partie perdue » : la partie est gardée
   if (mode === "marathon") {  // 9.4 : classement en direct (colonne à gauche sur grand écran ; une ligne sous les stats sinon)
@@ -920,7 +921,7 @@ async function solo(mode = "libre") {
         message(`Trouvé ! +${nombre(sc)} pts · mot suivant…`, "var(--succes)", 5000);
         setTimeout(() => { if (marathon && document.body.contains(msg)) solo("marathon"); }, 1300); return;
       }
-      majConfig({ marathon_en_cours: null }); Classements.finDirect();
+      majConfig({ marathon_en_cours: null }); Classements.finDirect(); setTimeout(() => Classements.pousser().catch(() => {}), 300);  // 11.21 : record envoyé tout de suite (fiche et classement à jour)
       const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, { essais: conf.nb_essais, lmin: conf.nb_lettres_min, lmax: conf.nb_lettres_max, difficile: !!difficile }, { t: m.temps, w: m.detail });
       note = record && m.score ? "Nouveau record !" : `Record : ${nombre(Math.max(ancien, m.score))} pts`;
       titreFin = "Marathon terminé"; stats = [["Mots trouvés", String(m.mots)], ["Score total", nombre(m.score), "var(--mal-t)"], ["Temps", mmss(m.temps)]];
@@ -942,7 +943,7 @@ async function solo(mode = "libre") {
     }
     const tt = Math.max(26, Math.min(56, Math.floor((Math.min(window.innerWidth, 700) - 30) / mot.length) - 8));
     const tl = h("div.ligne", { style: { gap: "8px", margin: "10px 0 20px" } }, [...mot].map(ch => { const t = tuile(tt); t.maj(ch, victoire ? "bien" : ""); return t; }));
-    const hist = grilleTemps(detail.l, detail.tl, { derniers: 8, taille: 22, lettres: false, largeur: Math.min(innerWidth, 560) - 60 });  // 10.9 : temps de chaque essai à droite
+    const hist = grilleTemps(detail.l, detail.tl, { derniers: 8, taille: 22, lettres: true, largeur: Math.min(innerWidth, 560) - 60 });  // 10.9 : temps de chaque essai à droite
     hist.style.marginBottom = "20px";
     const msgCopie = h("div.gras", { style: { color: "var(--succes)", minHeight: "22px", fontSize: "14px", marginBottom: "6px", textAlign: "center" } });
     const v = h("div.voile", {}, h("div.centre", {},
@@ -1512,7 +1513,6 @@ const preuveSalon = M.preuveSalon;
   M.supprimerSalon = async function (code) { const ok = await supprimer.call(this, code); if (ok) FB.ok("DELETE", `pieges/${code}`); return ok; };
 }
 // données de la partie (sous lobbies/<code>/partie) lues comme avant, à la racine du salon
-const APPAREIL = "a" + Math.random().toString(36).slice(2, 12);  // 11.19 : identifiant de cet onglet / appareil pour la partie en cours
 const aplatirPartie = d => { if (d && d.partie && typeof d.partie === "object") for (const [k, v] of Object.entries(d.partie)) if (!(k in d)) d[k] = v; return d; };
 const lirePartie = async () => aplatirPartie(await M.lireSalon());
 const multiAccueil = () => M.accueil();
@@ -1711,14 +1711,14 @@ function classementBloc(type, live = null) {
   const mdj = type === "mdj" && !live;  // 9.6 : deux colonnes, meilleure série (pastille 🔥) et résultat du jour (pastille de couleur)
   const jourTxt = e => e.jour === null || e.jour === undefined ? ["pas joué", "pas"] : e.jour > 0 ? [`${e.jour} essai${e.jour > 1 ? "s" : ""}`, "ok"] : ["raté", "rate"];
   const ligneMarathon = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 9.10 : 2 lignes, réglages sous le pseudo
-    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo), e.enCours ? h("span.cl-direct-tag", {}, "● en cours") : null), h("span.det", {}, texteReglages(e.det))),
+    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo)), h("span.det", {}, e.enCours ? h("span.cl-direct-tag", {}, "● en cours") : null, e.enCours && texteReglages(e.det) ? " · " : null, texteReglages(e.det))),
     h("span.cl-meil", {}, h("span.puce.p-serie", {}, nombre(e.valeur))), h("span.cl-mots", {}, h("span.puce.p-neutre", {}, e.det ? String(e.det.mots) : "–")), h("span.cl-tps", {}, h("span.puce.p-temps", {}, texteTemps(e.det ? e.det.temps : null))));
   const ligneMdj = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 9.11 : « Aujourd'hui » sous le pseudo
     h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, h("span.pn", {}, capitaliser(e.pseudo)), flamme(e.actuelle), e.coupes ? h("span.coupe", { title: "Semaines gagnées" }, "🏆 " + e.coupes) : null), h("span.det.j-" + jourTxt(e)[1], {}, "Aujourd'hui : " + jourTxt(e)[0])),
     h("span.cl-sp", {}, e.prec && e.prec <= 3 ? h("span.med", {}, ["🥇", "🥈", "🥉"][e.prec - 1]) : null, e.prec ? (e.prec === 1 ? "1er" : e.prec + "e") : "–"),  // 9.25 : médaille pour les 3 premiers
     h("span.cl-tr", {}, h("span.puce.p-mots", {}, String(e.valeur))), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-ct", {}, h("span.puce.p-temps", {}, texteTemps(e.temps))));  // 9.12 : série 🔥 à droite du pseudo
   const ligne = (e, rang, moi) => mdj ? ligneMdj(e, rang, moi) : type === "marathon" && !live ? ligneMarathon(e, rang, moi) : h("div.cl-l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },
-    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("span.n", {}, moi && live ? "Toi" : capitaliser(e.pseudo), e.enCours && !(moi && live) ? h("span.cl-direct-tag", {}, "● en cours") : null),
+    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("span.n", {}, moi && live ? "Toi" : capitaliser(e.pseudo), e.enCours && !(moi && live) ? h("span.cl-direct-tag", { title: "Score en cours" }, "●") : null),
     ...(mdj ? [h("span.cl-c1", {}, h("span.puce.p-serie", {}, "🔥 " + e.valeur)), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-c2", {}, h("span.puce.p-" + jourTxt(e)[1], {}, jourTxt(e)[0]))] : [h("span.v", {}, nombre(e.valeur))]));
   // 11.3 : la dernière version reçue s'affiche tout de suite (plus de « Chargement… » à chaque passage sur la page) ;
   // le classement à jour est relu en arrière-plan et la remplace dès qu'il arrive
@@ -1747,8 +1747,9 @@ function classementBloc(type, live = null) {
     // 10.8 : hauteur réelle des 5 premières lignes (lignes de hauteurs différentes, polices chargées après coup, bloc affiché plus tard…), recalculée à chaque changement de taille
     const ajuster = () => {
       if (lignes.length <= 5) { corps.style.maxHeight = "none"; return; }
-      const h0 = lignes[0].getBoundingClientRect(), h4 = lignes[4].offsetTop - lignes[0].offsetTop + lignes[4].offsetHeight;
-      if (h0.height > 0 && h4 > 0) corps.style.maxHeight = `${Math.ceil(h4)}px`;
+      // 11.21 : somme des hauteurs des 5 premières lignes (avant : écart des offsetTop, faussé quand ma ligne collée y figure et que la liste défile → cadre réduit à 2 lignes)
+      const cs = getComputedStyle(corps), ecart = parseFloat(cs.rowGap) || 0, hs = lignes.slice(0, 5).map(x => x.offsetHeight);
+      if (hs.every(x => x > 0)) corps.style.maxHeight = `${Math.ceil(hs.reduce((a, x) => a + x, 0) + 4 * ecart)}px`;
     };
     ajuster(); requestAnimationFrame(ajuster); setTimeout(ajuster, 400); setTimeout(ajuster, 1500);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajuster);
@@ -1826,7 +1827,7 @@ async function ficheJoueur(uid) {
   else if (!moi && Compte.email()) { const b = bouton("Ajouter en ami", async () => { const e = await Amis.demander(uid);
       msg.style.color = e && !e.startsWith("✓") ? "var(--danger)" : "var(--succes)"; msg.textContent = e ? (e.startsWith("✓") ? e.slice(2) + " ✓" : e) : "Demande envoyée ✓"; b.remove(); }, { largeur: 180 }); btns.push(b); }
   o = superposition(h("div.fiche", {}, avatar(nom, 64, 3), h("div.titre", { style: { fontSize: "26px" } }, nom, flamme(serieEnCours(cm), ".grande")), h("div.t2", {}, depuis ? `Joueur depuis ${depuis}` : "Ancienneté inconnue"),
-    h("div.stats2", {}, stat("Total de mots du jour trouvés", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), statPodium(places[uid] || [0, 0, 0]), stat("Record marathon", nombre((cr || {}).score || 0), "var(--mal-t)", 28)), grilleAmi, msg,
+    h("div.stats2", {}, stat("Total de mots du jour trouvés", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), statPodium(places[uid] || [0, 0, 0]), stat("Record marathon", nombre(Math.max(Number((cr || {}).score) || 0, moi ? Number(lireStats().marathon.meilleur_points) || 0 : 0)), "var(--mal-t)", 28)), grilleAmi, msg,
     h("div.ligne", { style: { gap: "10px", justifyContent: "center" } }, btns)), 420);
   o.classList.add("fiche-joueur", "voile-resume"); o.montrer(); ficheOuverte = o;  // 11.16 : fenêtre sur la page (fond voilé), un appui à côté la ferme
   o.addEventListener("click", ev => { if (ev.target === o) { o.remove(); if (ficheOuverte === o) ficheOuverte = null; } });
@@ -2160,7 +2161,6 @@ async function partie() {
   }
   opp.forEach(([pid, p]) => themeAdv(adv[pid], p.theme));
   FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { theme: palettePublique(), frappe: null });  // mon thème, pour les autres joueurs
-  let monClaim = false; if (!spect) FB.ok("PUT", `lobbies/${M.lobby}/partie/appareils/${FB.uid}`, APPAREIL).then(ok => { monClaim = !!ok; });  // 11.19 : cet appareil (ou onglet) joue pour mon compte ; un autre qui rejoint prend la place
   let frappeEnv = null, frappeProg = null, frappeVoulue = "";
   // publie (au plus 5 fois par seconde) la ligne en cours de frappe : Mot piégé (devinette) et, depuis la 9.3, tous les modes
   // sauf Rush/Chaîne (chacun son mot) et Coopératif (grille commune). Les autres ne la voient qu'une fois LEUR manche finie (pas de triche).
@@ -2676,8 +2676,6 @@ async function partie() {
       if (sf.game_mode === "ELIMINATION" && !(sf.elimines || []).includes(FB.uid)) { M.score = Number(sf.current_round || 1); FB.patch(pj, { score: M.score }); noterScore(); }  // a survécu jusqu'au bout
       G.minuteur = false; resultats(); return false;
     }
-    { const c = d.appareils && d.appareils[FB.uid];  // 11.19 : un autre appareil ou onglet du même compte a rejoint la partie : celui-ci la quitte (sinon deux écrans jouent pour un seul joueur)
-      if (!spect && monClaim && c && c !== APPAREIL) { G.minuteur = false; enJeu = false; M.quitter(); accueil(); informer("Tu as rejoint cette partie depuis un autre appareil ou un autre onglet : celui-ci a quitté le salon.", "Connecté ailleurs"); return false; } }
     const s = d.settings || {}, p = d.players || {};
     const serverNow = Math.max(0, ...Object.values(p).map(x => x.last_seen || 0));
     // nouvelle manche, ou nouvelle partie lancée après la manche en cours (une lecture en retard est ignorée)

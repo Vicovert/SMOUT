@@ -10,6 +10,7 @@
 * { box-sizing: border-box; }
 html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font-family: var(--f-texte); font-size: 15px; }
+html, body { overscroll-behavior: none; }  /* 11.21 : ressenti d'appli : pas de rebond ni de défilement « élastique » de la page, pas de page entraînée quand une liste arrive au bout */
 body { overflow-x: hidden; -webkit-font-smoothing: antialiased; }
 /* 11.4 : sur toutes les pages, toucher ou cliquer un texte ne le sélectionne jamais (copie = boutons « Copier ») ; seuls les champs de saisie restent sélectionnables */
 body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -666,4 +667,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
     background: var(--fond); color: var(--texte); font-family: var(--f-texte); font-size: 22px; font-weight: 600; }
 }
 
-.cl-direct-tag { margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--bien-t); white-space: nowrap; }  /* 11.18 : score de Marathon en cours */
+.cl-direct-tag { margin-left: 0; font-size: 11px; font-weight: 700; color: var(--bien-t); white-space: nowrap; }  /* 11.18 : score de Marathon en cours */
+html:has(.voile:not(.cache)), body:has(.voile:not(.cache)) { overflow: hidden; }  /* 11.21 : fenêtre ouverte : la page derrière ne défile plus */
+.voile { overscroll-behavior: contain; }
+.cl-l > .n > .cl-direct-tag { margin-left: 5px; }
