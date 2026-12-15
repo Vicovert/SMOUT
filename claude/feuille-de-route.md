@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.20 (15/12/2026)
+- Socle 1.9 → 1.14 (`socle.lock` = b925380) : étape 1 du passage aux notifications du socle, sans les activer (Socle.Notifs inactif tant que `notifications` n'est pas passé à `Socle.brancher`). Règles inchangées. Nouveautés du socle non utilisées pour l'instant : Socle.Stats (page, courbe), Socle.Salons.resultats, boutonLobby. Étapes suivantes : brancher les notifications du socle, retirer `Notifs` de SMOUT, réabonner les appareils (nouvelle clé), arrêter `smout-notifs`.
+
 ## 11.19 (15/12/2026)
 - Multijoueur : un seul appareil (ou onglet) joue pour un compte. Quand on rejoint ou reprend la partie depuis un autre appareil, le premier quitte le salon (garde sa place) avec le message « Connecté ailleurs ». Claim `partie/appareils/<uid>` (règle ajoutée), vérifié à chaque lecture de la partie, seulement une fois le sien enregistré. Pas de test automatique (deux appareils sur un même compte).
 
