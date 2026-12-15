@@ -768,6 +768,7 @@ async function solo(mode = "libre") {
   const sT = stat("Temps", "00:00"), sS = stat("Score", "0", "var(--mal-t)"), sE = stat("Essai", "1");
   sE.set("1", null, ` / ${essais}`);
   const sTot = mode === "marathon" ? stat("Total", nombre(marathon.score), "var(--bien-t)") : null;
+  const sMots = mode === "marathon" ? stat("Mots", String(marathon.mots)) : null;  // 11.21 : mots déjà trouvés dans la série (le titre était trop petit sur téléphone)
   const g = grille(essais, mot.length, taille());
   const msg = h("div.msg", { style: { color: "var(--danger)", margin: "8px 0 4px", textAlign: "center" } });
   const kb = clavier(ajouter, effacer, valider, kh);
@@ -782,7 +783,7 @@ async function solo(mode = "libre") {
   // 11.12 : Solo et Marathon : pas de flèche de retour (elle quittait sans confirmation ni statistiques) ; on sort par « Abandonner ».
   // Le mot du jour garde sa flèche : on peut partir et reprendre plus tard
   ecran(entete(titre, mode === "mdj" || mode === "marathon" ? quitter : null, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide")), mode === "mdj" ? "Accueil" : "Solo"),
-    h("div.centre.jeu-solo", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sTot), h("div.zone-grille", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));  // 10.0 : sur téléphone, grille centrée et clavier en bas
+    h("div.centre.jeu-solo", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sMots, sTot), h("div.zone-grille", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));  // 10.0 : sur téléphone, grille centrée et clavier en bas
   enJeu = true;
   if (mode === "mdj" || mode === "marathon") { const r = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]'); if (r) r.dataset.dialogue = "1"; }  // 11.14 : retour du téléphone sans « partie perdue » : la partie est gardée
   if (mode === "marathon") {  // 9.4 : classement en direct (colonne à gauche sur grand écran ; une ligne sous les stats sinon)
