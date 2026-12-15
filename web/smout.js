@@ -1746,8 +1746,9 @@ function classementBloc(type, live = null) {
     // 10.8 : hauteur réelle des 5 premières lignes (lignes de hauteurs différentes, polices chargées après coup, bloc affiché plus tard…), recalculée à chaque changement de taille
     const ajuster = () => {
       if (lignes.length <= 5) { corps.style.maxHeight = "none"; return; }
-      const h0 = lignes[0].getBoundingClientRect(), h4 = lignes[4].offsetTop - lignes[0].offsetTop + lignes[4].offsetHeight;
-      if (h0.height > 0 && h4 > 0) corps.style.maxHeight = `${Math.ceil(h4)}px`;
+      // 11.21 : somme des hauteurs des 5 premières lignes (avant : écart des offsetTop, faussé quand ma ligne collée y figure et que la liste défile → cadre réduit à 2 lignes)
+      const cs = getComputedStyle(corps), ecart = parseFloat(cs.rowGap) || 0, hs = lignes.slice(0, 5).map(x => x.offsetHeight);
+      if (hs.every(x => x > 0)) corps.style.maxHeight = `${Math.ceil(hs.reduce((a, x) => a + x, 0) + 4 * ecart)}px`;
     };
     ajuster(); requestAnimationFrame(ajuster); setTimeout(ajuster, 400); setTimeout(ajuster, 1500);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajuster);

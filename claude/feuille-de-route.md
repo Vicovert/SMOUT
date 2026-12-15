@@ -4,6 +4,7 @@ Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la pro
 
 ## 11.21 (15/12/2026)
 - Socle 1.15 (`e591746`) : un seul appareil (ou onglet) par compte dans un salon, géré par le socle (salle d'attente, reprise et partie ; `players/<uid>/appareil`, règle du modèle). Garde de la 11.19 (`partie/appareils`) retiré de SMOUT.
+- Classements : le cadre de 5 lignes se réduisait à 2 en faisant défiler vite (hauteur calculée avec les positions, faussées par ma ligne collée) : calculée maintenant avec la somme des hauteurs. Page sans rebond ni défilement élastique (`overscroll-behavior: none`), ressenti d'appli.
 
 ## 11.20 (15/12/2026)
 - Socle 1.9 → 1.14 (`socle.lock` = b925380) : étape 1 du passage aux notifications du socle, sans les activer (Socle.Notifs inactif tant que `notifications` n'est pas passé à `Socle.brancher`). Règles inchangées. Nouveautés du socle non utilisées pour l'instant : Socle.Stats (page, courbe), Socle.Salons.resultats, boutonLobby. Étapes suivantes : brancher les notifications du socle, retirer `Notifs` de SMOUT, réabonner les appareils (nouvelle clé), arrêter `smout-notifs`.
