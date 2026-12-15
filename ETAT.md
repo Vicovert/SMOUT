@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 09/12/2026**
 
 ## En ligne
-- Version : **11.20** (15/12/2026) : socle 1.14 (notifications du socle pas encore activées) ; un seul appareil par compte en partie multijoueur (11.19, publiée avec). Avant : 11.18. Suite prévue : brancher les notifications du socle (étapes 2-3), puis arrêter `smout-notifs`.
+- Version : **11.21** (15/12/2026) : socle 1.15 (un seul appareil par compte dans un salon) ; case MOTS en Marathon ; classement qui ne se réduit plus ; page sans rebond et figée sous une fenêtre ; lettres en fin de partie. Avant : 11.20. En attente : réponse du socle (réinviter après 15 s, tiroirs fermés en touchant à côté) ; choix de Victor pour le chat de partie ; notifications du socle (étapes 2-3).
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
