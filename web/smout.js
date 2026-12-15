@@ -1512,6 +1512,7 @@ const preuveSalon = M.preuveSalon;
   M.supprimerSalon = async function (code) { const ok = await supprimer.call(this, code); if (ok) FB.ok("DELETE", `pieges/${code}`); return ok; };
 }
 // données de la partie (sous lobbies/<code>/partie) lues comme avant, à la racine du salon
+const APPAREIL = "a" + Math.random().toString(36).slice(2, 12);  // 11.19 : identifiant de cet onglet / appareil pour la partie en cours
 const aplatirPartie = d => { if (d && d.partie && typeof d.partie === "object") for (const [k, v] of Object.entries(d.partie)) if (!(k in d)) d[k] = v; return d; };
 const lirePartie = async () => aplatirPartie(await M.lireSalon());
 const multiAccueil = () => M.accueil();
@@ -2159,6 +2160,7 @@ async function partie() {
   }
   opp.forEach(([pid, p]) => themeAdv(adv[pid], p.theme));
   FB.patch(`lobbies/${M.lobby}/players/${FB.uid}`, { theme: palettePublique(), frappe: null });  // mon thème, pour les autres joueurs
+  let monClaim = false; if (!spect) FB.ok("PUT", `lobbies/${M.lobby}/partie/appareils/${FB.uid}`, APPAREIL).then(ok => { monClaim = !!ok; });  // 11.19 : cet appareil (ou onglet) joue pour mon compte ; un autre qui rejoint prend la place
   let frappeEnv = null, frappeProg = null, frappeVoulue = "";
   // publie (au plus 5 fois par seconde) la ligne en cours de frappe : Mot piégé (devinette) et, depuis la 9.3, tous les modes
   // sauf Rush/Chaîne (chacun son mot) et Coopératif (grille commune). Les autres ne la voient qu'une fois LEUR manche finie (pas de triche).
@@ -2674,6 +2676,8 @@ async function partie() {
       if (sf.game_mode === "ELIMINATION" && !(sf.elimines || []).includes(FB.uid)) { M.score = Number(sf.current_round || 1); FB.patch(pj, { score: M.score }); noterScore(); }  // a survécu jusqu'au bout
       G.minuteur = false; resultats(); return false;
     }
+    { const c = d.appareils && d.appareils[FB.uid];  // 11.19 : un autre appareil ou onglet du même compte a rejoint la partie : celui-ci la quitte (sinon deux écrans jouent pour un seul joueur)
+      if (!spect && monClaim && c && c !== APPAREIL) { G.minuteur = false; enJeu = false; M.quitter(); accueil(); informer("Tu as rejoint cette partie depuis un autre appareil ou un autre onglet : celui-ci a quitté le salon.", "Connecté ailleurs"); return false; } }
     const s = d.settings || {}, p = d.players || {};
     const serverNow = Math.max(0, ...Object.values(p).map(x => x.last_seen || 0));
     // nouvelle manche, ou nouvelle partie lancée après la manche en cours (une lecture en retard est ignorée)

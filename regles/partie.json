@@ -4,6 +4,12 @@
       ".write": "auth != null && auth.uid === $uid && root.child('smout/lobbies/' + $code + '/players/' + auth.uid).exists()"
     }
   },
+  "appareils": {
+    "$uid": {
+      ".write": "auth != null && auth.uid === $uid && root.child('smout/lobbies/' + $code + '/players/' + auth.uid).exists()",
+      ".validate": "newData.isString() && newData.val().length <= 16"
+    }
+  },
   "fini_states": {
     "$uid": {
       ".write": "auth != null && auth.uid === $uid && root.child('smout/lobbies/' + $code + '/players/' + auth.uid).exists()",

@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.19 (15/12/2026)
+- Multijoueur : un seul appareil (ou onglet) joue pour un compte. Quand on rejoint ou reprend la partie depuis un autre appareil, le premier quitte le salon (garde sa place) avec le message « Connecté ailleurs ». Claim `partie/appareils/<uid>` (règle ajoutée), vérifié à chaque lecture de la partie, seulement une fois le sien enregistré. Pas de test automatique (deux appareils sur un même compte).
+
 ## 11.18 (15/12/2026)
 - Rechargement (F5, tirer vers le bas) : retour sur la page où l'on était (menu Solo, Paramètres, Statistiques, Réglages, Thèmes), dans la partie (mot du jour, Marathon : temps et essais sauvegardés à la sortie de la page, pas de gain de temps possible) et dans le salon multijoueur (« Reprendre » automatique). Valable moins de 5 minutes ; Solo libre : retour au menu Solo.
 - Au rechargement, l'accueil n'est plus dessiné une fraction de seconde avant la page retrouvée.

@@ -171,7 +171,7 @@ def regle_ecriture(uid, niveau, D, N):
         if len(sous) == 2 and sous[0] == "donnees": return uid == sous[1] and joueur  # 11.9 (modèle du socle) : données d'un joueur, écrites par lui
         if sous[:1] == ["partie"]:  # 11.9 : règles de la partie SMOUT (regles/partie.json)
             sous = sous[1:]; d_par = d_lob.get("partie") or {}
-            if len(sous) == 2 and sous[0] in ("match_data", "fini_states"): return uid == sous[1] and joueur
+            if len(sous) == 2 and sous[0] in ("match_data", "fini_states", "appareils"): return uid == sous[1] and joueur
             if len(sous) == 3 and sous[0] == "round_wins": return uid == sous[2] and joueur
             if len(sous) == 2 and sous[0] == "piege_pret": return uid != sous[1] and participant(D, code, uid)
             if len(sous) == 3 and sous[0] == "piege_essais": return uid == sous[1] and not existe(lire(d_par, sous))
