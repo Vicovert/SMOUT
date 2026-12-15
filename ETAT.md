@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 09/12/2026**
 
 ## En ligne
-- Version : **11.18** (15/12/2026) : rechargement sur toutes les pages (sans flash) ; score de Marathon en cours dans le classement (« en cours »). Avant : 11.17.
+- Version : **11.20** (15/12/2026) : socle 1.14 (notifications du socle pas encore activées) ; un seul appareil par compte en partie multijoueur (11.19, publiée avec). Avant : 11.18. Suite prévue : brancher les notifications du socle (étapes 2-3), puis arrêter `smout-notifs`.
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
