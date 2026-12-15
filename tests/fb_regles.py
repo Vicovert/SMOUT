@@ -103,7 +103,7 @@ def regle_ecriture(uid, niveau, D, N):
         return (not existe(d) and n == uid and lire(D, ["socle", "pseudos", niveau[2]]) in (None, uid)) or (not existe(n) and d == uid) or (d == uid and n == uid)  # 11.5 : pas déjà pris sous /socle
     if len(niveau) == 3 and niveau[1] == "profils": return niveau[2] == uid
     if len(niveau) == 3 and niveau[1] == "push": return niveau[2] == uid  # 10.0
-    if len(niveau) == 4 and niveau[1] == "classements" and niveau[2] in ("mdj", "marathon"): return niveau[3] == uid  # 9.4
+    if len(niveau) == 4 and niveau[1] == "classements" and niveau[2] in ("mdj", "marathon", "marathon_live"): return niveau[3] == uid  # 9.4
     if len(niveau) == 5 and niveau[1] == "classements" and niveau[2] == "hebdo": return niveau[4] == uid  # 9.25 : ma ligne de la semaine
     if len(niveau) == 4 and niveau[1] == "mdj_grilles": return niveau[3] == uid  # 10.6
     if len(niveau) == 3 and niveau[1] == "podiums": return not existe(lire(D, niveau)) and existe(lire(N, niveau))  # 9.25 : un podium s'écrit une seule fois
@@ -225,14 +225,15 @@ def valider(N, cible):
             if "pseudo" in n and not (isinstance(n["pseudo"], str) and len(n["pseudo"]) <= 30): return False
             if "vu" in n and not (isinstance(n["vu"], (int, float)) and n["vu"] <= maintenant() + 5000): return False
             if "salon" in n and not (isinstance(n["salon"], str) and len(n["salon"]) <= 4): return False
-    if len(cible) >= 4 and cible[1] == "classements" and cible[2] in ("mdj", "marathon"):  # 9.4
+    if len(cible) >= 4 and cible[1] == "classements" and cible[2] in ("mdj", "marathon", "marathon_live"):  # 9.4
         n, d = lire(N, cible[:4]), lire(D := DATA, cible[:4])
         if existe(n):
-            cles = {"mdj": ({"pseudo", "meilleure", "maj"}, {"actuelle", "jour", "gagne", "essais", "moyenne", "trouves", "temps"}), "marathon": ({"pseudo", "record", "maj"}, {"score", "mots", "essais", "lmin", "lmax", "difficile", "temps"})}.get(cible[2])
+            cles = {"mdj": ({"pseudo", "meilleure", "maj"}, {"actuelle", "jour", "gagne", "essais", "moyenne", "trouves", "temps"}), "marathon": ({"pseudo", "record", "maj"}, {"score", "mots", "essais", "lmin", "lmax", "difficile", "temps"}), "marathon_live": ({"pseudo", "score", "mots", "maj"}, set())}.get(cible[2])
             if not cles or not isinstance(n, dict) or not cles[0] <= set(n) or set(n) - cles[0] - cles[1]: return False
             if not isinstance(n["pseudo"], str) or len(n["pseudo"]) > 30 or not isinstance(n["maj"], (int, float)) or n["maj"] > maintenant() + 5000: return False
             if cible[2] == "marathon" and not (isinstance(n["record"], (int, float)) and 0 <= n["record"] <= 500): return False
             if cible[2] == "marathon" and "score" in n and not (isinstance(n["score"], (int, float)) and 0 <= n["score"] <= 10000000): return False  # 9.7
+            if cible[2] == "marathon_live" and not (all(isinstance(n[k], (int, float)) and not isinstance(n[k], bool) for k in ("score", "mots")) and 0 <= n["score"] <= 10000000 and 0 <= n["mots"] <= 500): return False  # 11.18
             if cible[2] == "marathon":  # 9.10 : mots et réglages de la meilleure partie
                 for k, (a, b) in {"mots": (0, 500), "essais": (4, 8), "lmin": (6, 10), "lmax": (6, 10), "temps": (0, 86400)}.items():  # 10.10 : temps
                     if k in n and not (isinstance(n[k], (int, float)) and not isinstance(n[k], bool) and a <= n[k] <= b): return False

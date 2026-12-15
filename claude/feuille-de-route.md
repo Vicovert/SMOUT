@@ -2,6 +2,10 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.18 (15/12/2026)
+- Rechargement (F5, tirer vers le bas) : retour sur la page où l'on était (menu Solo, Paramètres, Statistiques, Réglages, Thèmes), dans la partie (mot du jour, Marathon : temps et essais sauvegardés à la sortie de la page, pas de gain de temps possible) et dans le salon multijoueur (« Reprendre » automatique). Valable moins de 5 minutes ; Solo libre : retour au menu Solo.
+- Marathon : le score de la série en cours apparaît dans le classement (nouveau dossier `classements/marathon_live`, règle ajoutée) avec la mention « ● en cours » ; envoyé à chaque mot trouvé et chaque minute, effacé à la défaite ou l'abandon, ignoré après 3 minutes sans nouvelle.
+
 ## 11.17 (11/12/2026)
 - Rechargement de la page (F5, tirer vers le bas sur téléphone) en plein mot du jour ou Marathon : on revient dans la partie (clé `smout_partie` du sessionStorage) au lieu du menu. Solo libre et multijoueur inchangés (le multijoueur propose déjà « Reprendre »).
 - Réglages > Notifications : la section « Me prévenir pour » s'affiche tout de suite (valeurs par défaut) puis se met à jour quand la base répond ; elle restait vide quand la lecture tardait ou échouait.
