@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 16/12/2026**
 
 ## En ligne
-- Version : **11.22** (16/12/2026) : page « Mot du jour » (déjà joué) supprimée, résumé de la partie depuis la carte de l'accueil. Avant : 11.21. En attente : réponse du socle (réinviter après 15 s, tiroirs fermés en touchant à côté) ; choix de Victor pour le chat de partie ; notifications du socle (étapes 2-3).
+- Version : **11.23** (16/12/2026) : socle 1.17 (réinviter après 15 s, tiroir Inviter fermé en touchant à côté). Avant : 11.22 (page Mot du jour supprimée). En attente : chat de salon (socle), notifications du socle étapes 2-3.
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
