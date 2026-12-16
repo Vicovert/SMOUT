@@ -1523,6 +1523,11 @@ function seriesAJour(ctx) {
   }).catch(() => {});
 }
 // options de SMOUT pour le panneau Amis du socle (Socle.brancher({ amis })) ; le reste (salon de l'ami, invitations) vient du module Salons
+// 11.24 : toucher son nom (en-tête du panneau Profil / Amis du socle) ouvre sa fiche, comme dans le classement (demande faite au socle pour un vrai crochet)
+document.addEventListener("click", e => {
+  const t = e.target.closest && e.target.closest(".tiroir-profil .ti-tete");
+  if (t && !e.target.closest(".ti-x") && FB.uid && Compte.email()) ficheJoueur(FB.uid);
+});
 const OPTIONS_AMIS = {
   statut(p) {  // ami en ligne dans SMOUT : « En ligne » ou « Dans un salon · CODE » (pas « Joue à SMOUT ») ; sinon le statut du socle (autre jeu, hors ligne)
     if (FB.maintenant() * 1000 - (p.vu || 0) >= 75000 || (p.jeu && p.jeu !== "smout")) return null;

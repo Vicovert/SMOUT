@@ -666,3 +666,5 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 html:has(.voile:not(.cache)), body:has(.voile:not(.cache)), html:has(.tiroir:not(.cache)), body:has(.tiroir:not(.cache)) { overflow: hidden; }  /* 11.21 : fenêtre ouverte : la page derrière ne défile plus */
 .voile { overscroll-behavior: contain; }
 .cl-l > .n > .cl-direct-tag { margin-left: 5px; }
+
+.tiroir-profil .ti-tete { cursor: pointer; } .tiroir-profil .ti-tete .ti-x { cursor: default; }  /* 11.24 : son nom ouvre sa fiche */

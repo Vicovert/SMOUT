@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.24 (16/12/2026)
+- Panneau Profil / Amis : toucher son nom ou son avatar en haut du panneau ouvre sa fiche joueur (la même que dans le classement), par-dessus le panneau. Fait côté SMOUT en attendant un crochet du socle (demande `de-smout_pour-socle_fiche-depuis-l-en-tete`).
+
 ## 11.23 (16/12/2026)
 - Socle 1.17 (`b0c051d`) : « Invité ✓ » redevient « Inviter » après 15 s (une invitation par ami toutes les 15 s) ; toucher à côté du tiroir « Inviter » le ferme ; page figée derrière un tiroir ouvert (règle ajoutée aussi à `style.css`, SMOUT ne chargeant pas `socle.css`). Courbes des statistiques du socle : un point par partie.
 
