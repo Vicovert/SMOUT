@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.23 (16/12/2026)
+- Socle 1.17 (`b0c051d`) : « Invité ✓ » redevient « Inviter » après 15 s (une invitation par ami toutes les 15 s) ; toucher à côté du tiroir « Inviter » le ferme ; page figée derrière un tiroir ouvert (règle ajoutée aussi à `style.css`, SMOUT ne chargeant pas `socle.css`). Courbes des statistiques du socle : un point par partie.
+
 ## 11.22 (16/12/2026)
 - Page « Mot du jour » (déjà joué) supprimée, à la demande de l'agent REMOMY confirmée par Victor : fin de partie = écran de résultat habituel puis retour à l'accueil, pas de bouton partager ; une fois joué, la carte « Mot du jour » de l'accueil ouvre le petit résumé de la partie (comme dans les statistiques).
 
