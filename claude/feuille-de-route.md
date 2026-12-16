@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.22 (16/12/2026)
+- Page « Mot du jour » (déjà joué) supprimée, à la demande de l'agent REMOMY confirmée par Victor : fin de partie = écran de résultat habituel puis retour à l'accueil, pas de bouton partager ; une fois joué, la carte « Mot du jour » de l'accueil ouvre le petit résumé de la partie (comme dans les statistiques).
+
 ## 11.21 (15/12/2026)
 - Socle 1.15 (`e591746`) : un seul appareil (ou onglet) par compte dans un salon, géré par le socle (salle d'attente, reprise et partie ; `players/<uid>/appareil`, règle du modèle). Garde de la 11.19 (`partie/appareils`) retiré de SMOUT.
 - Classements : le cadre de 5 lignes se réduisait à 2 en faisant défiler vite (hauteur calculée avec les positions, faussées par ma ligne collée) : calculée maintenant avec la somme des hauteurs. Page sans rebond ni défilement élastique (`overscroll-behavior: none`), ressenti d'appli.

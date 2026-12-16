@@ -109,7 +109,7 @@ const avancement = async uid => { const c = ((((await db()).socle || {}).comptes
     const tFin = await ev(hh, () => lireStats().mdj.temps_total);
     ok("mot trouvé sur le 2e appareil : temps enregistré = temps total joué", tFin >= tG + 3, `${tFin} s (quitté à ${tG} s)`);
     await ev(g, () => window.dispatchEvent(new Event("focus"))); await sleep(2500);
-    ok("retour sur le 1er appareil après la fin : mot du jour déjà joué", await ev(g, () => /Prochain mot/.test(document.body.innerText)));
+    ok("retour sur le 1er appareil après la fin : accueil + résumé du mot du jour (11.22)", await ev(g, () => !!document.querySelector(".menu-ligne.mdj") && /Mot du jour/.test(document.querySelector(".voile-resume:not(.cache) .resume-partie")?.textContent || "")));
   }
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);

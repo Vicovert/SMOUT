@@ -29,7 +29,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   const taper = async (p, m) => { await p.keyboard.type(m, { delay: 25 }); await p.keyboard.press("Enter"); await sleep(700); };
   const motValide = (p, essais) => ev(p, e => { const t = [...document.querySelector(".grille").querySelectorAll(".tuile")], c = t.length / e, i = t[0].textContent; return [...MOTS.banque].find(m => m.length === c && m[0] === i) || null; }, essais);
   const lettres = p => ev(p, () => [...document.querySelector(".grille").querySelectorAll(".tuile")].map(t => t.textContent).join("").length);
-  const dejaJoue = async p => { await ev(p, () => { solo("mdj"); }); return attendre(p, () => !!document.querySelector(".page-mdj-fini") && /Prochain mot dans/.test(document.body.innerText), 6000); };
+  const dejaJoue = async p => { await ev(p, () => { accueil(); solo("mdj"); }); const r = await attendre(p, () => !!document.querySelector(".voile-resume:not(.cache) .resume-partie") && !document.querySelector(".clavier"), 6000); await ev(p, () => document.querySelector(".voile-resume")?.remove()); return r; };  // 11.22 : plus de page « déjà joué », résumé sur l'accueil
   const stats = p => ev(p, () => { const s = lireStats(); return { parties: s.mdj.parties, vic: s.mdj.victoires, hist: s.historique.filter(x => x.g === "mdj").length, last: lireConfig().last_mdj === aujourdhui() }; });
   const classement = async uid => ((await db()).smout.classements?.mdj || {})[uid];
 
@@ -72,7 +72,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   await fetch(`${BASE}/socle/comptes/${uA}/smout.json?auth=tok-${uA}`, { method: "PUT", body: JSON.stringify({ donnees: JSON.stringify({ smout_config: dd }), maj: { ".sv": "timestamp" } }) });
   await A.reload({ waitUntil: "networkidle2" }); await ev(A, () => FB.jeton()); await sleep(1500);
   await ev(A, () => { solo("mdj"); }); 
-  ok("10.1 : mot du jour débloqué par l'administrateur : A peut le rejouer (grille vierge)", await attendre(A, () => !!document.querySelector(".clavier") && !document.querySelector(".page-mdj-fini"), 8000));
+  ok("10.1 : mot du jour débloqué par l'administrateur : A peut le rejouer (grille vierge)", await attendre(A, () => !!document.querySelector(".clavier") && !document.querySelector(".voile-resume"), 8000));
   await ev(A, () => accueil()); await A.reload({ waitUntil: "networkidle2" }); await sleep(1500);
   ok("10.1 : déblocage appliqué une seule fois (noté sur l'appareil), toujours jouable après rechargement", await ev(A, j => lireConfig().mdj_debloque_vu === j && lireConfig().last_mdj !== aujourdhui(), jourA));
   // --- 4b. appareil D (neuf, déconnecté) : quitter le mot du jour puis revenir ne remet pas le chrono à zéro (même sans essai validé, même après un rechargement)

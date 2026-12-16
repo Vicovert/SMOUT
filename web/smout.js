@@ -752,7 +752,11 @@ async function solo(mode = "libre") {
   if (mode === "mdj" && Compte.email() && navigator.onLine) { try { await Compte.tirer(); } catch (e) {} }  // 9.17 : déjà joué sur un autre appareil du compte ?
   const conf = configSolo(); const auj = aujourdhui();
   const difficile = repM ? !!repM.difficile : !!conf.difficile && mode !== "mdj";
-  if (mode === "mdj" && conf.last_mdj === auj) { mdjDejaJoue(); return; }  // 10.0 : résultat du jour, compte à rebours, classement
+  if (mode === "mdj" && conf.last_mdj === auj) {  // 11.22 : plus de page « déjà joué » : le résumé de la partie du jour s'ouvre sur l'accueil
+    const surPage = !!document.querySelector(".page"), x = (lireStats().historique || []).find(x => x.g === "mdj" && x.d === auj);
+    if (!enAccueil) accueil();  // (fini sur un autre appareil pendant la partie, ou rechargement juste après la fin)
+    if (surPage && x) resumePartie(x); return;
+  }
   let mot, essais;
   if (mode === "mdj") { mot = await motGraine(trier(MOTS.liste), "mdj:" + auj); essais = 7; }  // la journée ne compte comme jouée que lorsque le mot est vu (victoire, défaite ou abandon) : en quittant avant, on reprend avec ses essais
   else {
@@ -934,7 +938,7 @@ async function solo(mode = "libre") {
       if (mode === "mdj") {
         const d = new Date(auj + "T12:00:00"); const t = `Mot du jour ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}` + (difficile ? " (difficile)" : "");
         partage = textePartage(t, S.historique, essaisTxt.replace(/ /g, ""), null, D.url_web);
-        // 10.0 : grille du jour gardée pour la page « déjà joué » (lettres masquées tant qu'on ne demande pas à les voir)
+        // 10.0 : grille du jour gardée (lue par les amis dans le classement)
         majConfig({ mdj_resultat: { d: auj, v: !!victoire, e: nEssais, max: essais, t: ec, partage, lignes: detail.l, tl: detail.tl } }); Compte.pousser();  // 11.12 : résultat envoyé aussitôt
       }
       titreFin = victoire ? (mode === "mdj" ? "Bravo, mot du jour trouvé !" : "Bravo, mot trouvé !") : "Perdu…";
@@ -961,11 +965,6 @@ async function solo(mode = "libre") {
 }
 const TEXTE_ABANDON = { libre: "Le mot sera dévoilé et la partie comptée comme perdue.", mdj: "Le mot du jour sera dévoilé et compté comme perdu : tu ne pourras plus le rejouer aujourd'hui.",
   marathon: "Le marathon s'arrête ici et le mot sera dévoilé." };
-async function partager(texte, cible) {
-  try { if (navigator.share && matchMedia("(pointer: coarse)").matches) { await navigator.share({ text: texte }); return; } } catch (e) { if (e.name === "AbortError") return; }
-  try { await navigator.clipboard.writeText(texte); cible.textContent = "Résultat copié ✓ — colle-le à tes amis"; }
-  catch (e) { cible.style.whiteSpace = "pre-line"; cible.textContent = texte; }
-}
 
 /* ------------------------------------------------------------------ mode difficile, défis, statistiques (identiques à design.py) */
 function verifierDifficile(tape, lignes) {
@@ -1080,36 +1079,6 @@ function enregistrerMarathon(nb, score, dernier = "", reglages = null, plus = nu
   if (nouveau) { m.meilleur_points = Math.trunc(score); m.meilleur_detail = Object.assign({ mots: nb }, reglages || {}, plus && Number.isFinite(plus.t) ? { temps: Math.trunc(plus.t) } : {}); }  // 10.10 : temps de la partie  // 9.10 : mots et réglages de cette partie
   st.historique = [Object.assign({ d: aujourdhui(), g: "marathon", m: dernier, v: nb > 0, e: nb, s: Math.trunc(score), x: "" }, plus || {}), ...st.historique].slice(0, 30);
   majConfig({ stats: st }); return nouveau;
-}
-
-/* 10.0 : mot du jour déjà joué : ma grille (lettres cachées par défaut pour ne pas divulgâcher), temps, essais, série,
-   compte à rebours jusqu'au prochain mot, partage et classement de la semaine (comme mdj_deja_joue de page_solo.py) */
-function tempsAvantDemain() {
-  const d = new Date(), m = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d, hh = Math.floor(m / 3600000), mn = Math.floor(m % 3600000 / 60000);
-  return hh ? `${hh} h ${String(mn).padStart(2, "0")}` : `${Math.max(1, mn)} min`;
-}
-function mdjDejaJoue() {
-  const r = lireConfig().mdj_resultat, [serie] = serieMotDuJour(), ok = r && r.d === aujourdhui() && Array.isArray(r.lignes);
-  const carte = h("div.rg-carte.mdj-fini"), msg = h("div.gras.msg-copie");
-  const compte = h("b"), prochain = h("div.t2.prochain", {}, "Prochain mot dans ", compte);
-  const jourPage = aujourdhui();
-  const majCompte = () => {  // (11.12 : avant, le minuteur s'arrêtait dès le 1er appel, la page n'étant pas encore affichée : le compte à rebours restait figé ; l'écran suivant l'arrête)
-    if (aujourdhui() !== jourPage) { clearInterval(minuteur); prochain.replaceChildren(bouton("Jouer le nouveau mot", () => solo("mdj"), { largeur: 240 })); return; }  // 11.12 : page restée ouverte après minuit
-    compte.textContent = tempsAvantDemain();
-  };
-  let minuteur = null; majCompte();
-  const stats = h("div.stats", {}, ...(ok ? [stat("Temps", mmss(r.t || 0), null, 26), stat("Essais", r.v ? `${r.e} / ${r.max}` : `– / ${r.max}`, null, 26)] : []), stat("Série", `🔥 ${serie || 0}`, null, 26));
-  if (ok) {
-    const grille = h("div.mdj-grille"); let montre = false;
-    const dessiner = () => grille.replaceChildren(grilleTemps(r.lignes, r.tl, { taille: 32, lettres: montre, largeur: Math.min(innerWidth, 560) - 70 }));  // 10.9 : temps de chaque essai à droite
-    const voir = bouton("Afficher les lettres", () => { montre = !montre; dessiner(); voir.textContent = montre ? "Masquer les lettres" : "Afficher les lettres"; }, { variante: "discret", largeur: 220 });
-    dessiner();
-    carte.append(h("div.gras.mdj-titre", {}, r.v ? `Trouvé en ${r.e} essai${r.e > 1 ? "s" : ""} ✓` : "Pas trouvé aujourd'hui"), grille, voir, stats, prochain,
-      msg);
-  } else carte.append(h("div.gras.mdj-titre", {}, "Déjà joué aujourd'hui"), stats, prochain);
-  ecran(entete("", accueil), h("div.rg.page-mdj-fini", {}, h("div.rg-titre", {}, "Mot du jour"), carte), h("div.centre", { style: { padding: "0 0 30px" } }, h("div.cl-place")));
-  minuteur = setInterval(majCompte, 20000); nettoyageEcran.push(() => clearInterval(minuteur));  // après ecran() : sinon le changement d'écran l'arrête aussitôt
-  placerClassement(classementBloc("mdj"), "droite");  // même place et même largeur que sur l'accueil
 }
 
 /* 10.9 : grille d'une partie avec le temps de chaque essai à droite (fin de partie, mot du jour déjà joué, résumé des dernières parties).
