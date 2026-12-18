@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.25 (18/12/2026)
+- Mot du jour : plus de vérification de la connexion avant chaque essai pour le joueur « Jo » (demandé par Victor, liste `SANS_VERIF_RESEAU`) ; inchangé pour tous les autres.
+
 ## 11.24 (16/12/2026)
 - Panneau Profil / Amis : toucher son nom ou son avatar en haut du panneau ouvre sa fiche joueur (la même que dans le classement), par-dessus le panneau. Fait côté SMOUT en attendant un crochet du socle (demande `de-smout_pour-socle_fiche-depuis-l-en-tete`).
 
