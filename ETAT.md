@@ -2,10 +2,10 @@
 
 _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travail »). Historique détaillé des versions : `claude/feuille-de-route.md`._
 
-**Dernière mise à jour : 16/12/2026**
+**Dernière mise à jour : 18/12/2026**
 
 ## En ligne
-- Version : **11.24** (16/12/2026) : le nom en haut du panneau Profil ouvre sa fiche joueur (fait côté SMOUT, crochet demandé au socle). Avant : 11.23 (socle 1.17). En attente : chat de salon et fiche depuis l'en-tête (socle), notifications du socle étapes 2-3.
+- Version : **11.25** (18/12/2026) : mot du jour sans vérification de connexion pour Jo (`SANS_VERIF_RESEAU`). Avant : 11.24 (fiche depuis le panneau Profil). En attente : chat de salon et fiche depuis l'en-tête (socle), notifications du socle étapes 2-3 ; résultats de Leila à vérifier par Victor (fiche), faille du mot calculé dans le navigateur (non traitée).
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
