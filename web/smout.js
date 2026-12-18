@@ -737,6 +737,8 @@ function ouvrirCompte(apres) { Socle.ouvrirCompte(typeof apres === "function" ? 
 /* ------------------------------------------------------------------ solo (modes : libre, mdj, marathon) */
 const TITRES = { libre: "Solo", mdj: "Mot du jour", marathon: "Marathon" };
 let marathon = null;
+// 11.25 : joueurs dont le mot du jour ne vérifie pas la connexion avant chaque essai (demandé par Victor pour Jo, qui n'aime pas l'attente ; gardé pour tous les autres)
+const SANS_VERIF_RESEAU = new Set(["jo"]);
 async function solo(mode = "libre") {
   if (mode === true) mode = "mdj"; if (mode === false) mode = "libre";
   if (mode === "mdj" && !Compte.email() && !window.MDJ_SANS_COMPTE) return demanderCompteMdj();  // (MDJ_SANS_COMPTE : certains tests hors ligne)  // 10.1 : le mot du jour se joue avec un compte
@@ -858,7 +860,7 @@ async function solo(mode = "libre") {
   function valider() {
     if (S.tape.length !== mot.length || S.fini || S.verif || autreOnglet()) return;
     // 11.12 : mot du jour : la connexion est vérifiée AVANT de dévoiler les couleurs d'un essai (hors ligne, l'essai n'est pas joué : rien à gagner à couper le réseau)
-    if (mode === "mdj") {
+    if (mode === "mdj" && !SANS_VERIF_RESEAU.has(String(Socle.pseudo() || "").trim().toLowerCase())) {
       S.verif = true; const veille = setTimeout(() => { if (S.verif) message("Pas de connexion : essai en attente…", "var(--texte2)", 3600000); }, 1500);  // message seulement si la réponse tarde
       verifierCo().then(ok => { clearTimeout(veille); S.verif = false; msg.textContent = ""; if (ok && !S.fini) jouerEssai(); }); return;
     }
