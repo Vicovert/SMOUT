@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.26 (20/12/2026)
+- Mot du jour : vérification de la connexion avant chaque essai retirée pour tout le monde (demandé par Victor ; la liste `SANS_VERIF_RESEAU` de la 11.25 n'a plus d'objet). Les couleurs d'un essai s'affichent tout de suite, hors ligne comme en ligne.
+
 ## 11.25 (18/12/2026)
 - Mot du jour : plus de vérification de la connexion avant chaque essai pour le joueur « Jo » (demandé par Victor, liste `SANS_VERIF_RESEAU`) ; inchangé pour tous les autres.
 
