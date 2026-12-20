@@ -737,8 +737,6 @@ function ouvrirCompte(apres) { Socle.ouvrirCompte(typeof apres === "function" ? 
 /* ------------------------------------------------------------------ solo (modes : libre, mdj, marathon) */
 const TITRES = { libre: "Solo", mdj: "Mot du jour", marathon: "Marathon" };
 let marathon = null;
-// 11.25 : joueurs dont le mot du jour ne vérifie pas la connexion avant chaque essai (demandé par Victor pour Jo, qui n'aime pas l'attente ; gardé pour tous les autres)
-const SANS_VERIF_RESEAU = new Set(["jo"]);
 async function solo(mode = "libre") {
   if (mode === true) mode = "mdj"; if (mode === false) mode = "libre";
   if (mode === "mdj" && !Compte.email() && !window.MDJ_SANS_COMPTE) return demanderCompteMdj();  // (MDJ_SANS_COMPTE : certains tests hors ligne)  // 10.1 : le mot du jour se joue avec un compte
@@ -819,10 +817,7 @@ async function solo(mode = "libre") {
     if (autreOnglet() || mode !== "mdj" || S.fini || relecture || !Compte.email()) return; relecture = true;
     Compte.tirer().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
   };
-  // 11.12 : mot du jour : un essai n'est coloré qu'après une réponse du serveur (rien à gagner à couper le réseau). Sans connexion, l'essai reste en attente
-  // (vérification toutes les 5 s) jusqu'à ce qu'une vérification réussisse : on ne déconnecte personne, on peut même lancer le mot hors ligne
-  let ecran_quitte = false;
-  const verifierCo = async () => { for (;;) { if (S.fini || ecran_quitte) return false; if (await enLigne()) return true; await new Promise(r => setTimeout(r, 5000)); } };
+  let ecran_quitte = false;  // 11.26 : plus de vérification de connexion avant chaque essai du mot du jour (demandé par Victor)
   const vue = () => document.hidden ? partir() : revenir();
   document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
   nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); ecran_quitte = true; });
@@ -859,11 +854,6 @@ async function solo(mode = "libre") {
   function effacer() { if (S.fini || S.verif) return; if (S.tape.length > 1) S.tape.pop(); maj(); }
   function valider() {
     if (S.tape.length !== mot.length || S.fini || S.verif || autreOnglet()) return;
-    // 11.12 : mot du jour : la connexion est vérifiée AVANT de dévoiler les couleurs d'un essai (hors ligne, l'essai n'est pas joué : rien à gagner à couper le réseau)
-    if (mode === "mdj" && !SANS_VERIF_RESEAU.has(String(Socle.pseudo() || "").trim().toLowerCase())) {
-      S.verif = true; const veille = setTimeout(() => { if (S.verif) message("Pas de connexion : essai en attente…", "var(--texte2)", 3600000); }, 1500);  // message seulement si la réponse tarde
-      verifierCo().then(ok => { clearTimeout(veille); S.verif = false; msg.textContent = ""; if (ok && !S.fini) jouerEssai(); }); return;
-    }
     jouerEssai();
   }
   function jouerEssai() {
