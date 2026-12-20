@@ -2,10 +2,10 @@
 
 _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travail »). Historique détaillé des versions : `claude/feuille-de-route.md`._
 
-**Dernière mise à jour : 18/12/2026**
+**Dernière mise à jour : 20/12/2026**
 
 ## En ligne
-- Version : **11.25** (18/12/2026) : mot du jour sans vérification de connexion pour Jo (`SANS_VERIF_RESEAU`). Avant : 11.24 (fiche depuis le panneau Profil). En attente : chat de salon et fiche depuis l'en-tête (socle), notifications du socle étapes 2-3 ; résultats de Leila à vérifier par Victor (fiche), faille du mot calculé dans le navigateur (non traitée).
+- Version : **11.26** (20/12/2026) : mot du jour sans vérification de connexion pour tout le monde (demande de retrait équivalente écrite pour REMOMY dans la boîte du socle). Avant : 11.25. En attente : socle 1.18 à 1.20 à intégrer (chat de salon, fiche depuis l'en-tête, page figée, notifications), notifications du socle étapes 2-3 ; résultats de Leila à vérifier par Victor, faille du mot calculé dans le navigateur (non traitée).
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
