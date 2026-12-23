@@ -695,8 +695,15 @@ function changerTheme(nom, sauver = true) { themeActuel = nom; appliquerTheme(no
 const nettoyerPseudo = p => Socle.nettoyerPseudo(p);
 const pseudo = () => Socle.pseudo();
 const pseudoAnonyme = () => Socle.pseudoAnonyme();
+// 11.27 : écran refait (retour sur le jeu, avancement reçu du compte) sans remonter en haut de la page ; l'accueil attend qu'une fenêtre ouverte dessus soit fermée (il la fermait)
+const redessiner = f => { const y = scrollY; f(); scrollTo(0, y); };
+let accueilPlusTard = null;
+function actualiserAccueil() {
+  clearTimeout(accueilPlusTard); if (!enAccueil) return;
+  if (document.querySelector(".voile:not(.cache), .tiroir:not(.cache)")) accueilPlusTard = setTimeout(actualiserAccueil, 700); else redessiner(accueil);
+}
 function accueil() {
-  noterPage(null);
+  clearTimeout(accueilPlusTard); noterPage(null);
   if (window.majEnAttente && !sessionStorage.getItem("sw_recharge")) { sessionStorage.setItem("sw_recharge", "1"); location.reload(); return; }  // 11.15 : nouvelle version arrivée pendant un menu : rechargée ici, pas sous les doigts du joueur
   setTimeout(() => Socle.exigerPseudo(), 400);  // 10.8 : compte sans pseudo : on en choisit un (fenêtre du socle)
   const [serie, joue] = serieMotDuJour();
@@ -1588,6 +1595,7 @@ function fusionnerCompte(local, donnees) {
   }
 }
 let envoiCompte = null;
+const envoyerTout = () => { if (envoiCompte) { clearTimeout(envoiCompte); envoiCompte = null; Compte.pousser(); } };  // 11.27 : appli quittée ou téléphone éteint : l'envoi en attente part tout de suite (sinon il attendait le retour)
 APRES_MAJ_CONFIG.push(cles => {  // envoi automatique, regroupé (au plus un envoi toutes les 2 s ; le socle renvoie aussi toutes les 10 s hors partie)
   if (Compte.bloque || !Compte.email() || !cles.some(k => CLES_SYNCHRO.includes(k)) || envoiCompte) return;
   envoiCompte = setTimeout(() => { envoiCompte = null; Compte.pousser(); }, 2000);
@@ -3019,8 +3027,11 @@ const MiseAJour = {
   },
 };
 let masqueDepuis = 0;
-document.addEventListener("visibilitychange", () => { if (document.hidden) { masqueDepuis = Date.now(); return; }
-  if (rafraichir && masqueDepuis && Date.now() - masqueDepuis > 15000 && !document.querySelector(".voile:not(.cache)")) rafraichir();  // 11.15 : classement remis à jour au retour
+document.addEventListener("visibilitychange", () => { if (document.hidden) { masqueDepuis = Date.now(); envoyerTout(); return; }
+  if (masqueDepuis && Date.now() - masqueDepuis > 15000) {
+    if (rafraichir && !document.querySelector(".voile:not(.cache), .tiroir:not(.cache)")) redessiner(rafraichir);  // 11.15 : classement remis à jour au retour
+    if (!enJeu && Compte.email()) Compte.tirer().catch(() => {});  // 11.27 : avancement d'un autre appareil relu aussitôt (jusqu'à 30 s d'attente avant)
+  }
   { MiseAJour.verifier(); if (!Notifs.repare) Notifs.reparer("retour"); } });  // appli restée ouverte en arrière-plan ; 11.11 : notifications réessayées au retour
 
 /* ------------------------------------------------------------------ démarrage */
@@ -3033,7 +3044,7 @@ chargerTheme();
   Socle.accueil = accueil; Socle.chargerTheme = chargerTheme;
   Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte,
     reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
-    apresSynchro: () => { chargerTheme(); if (enAccueil) accueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
+    apresSynchro: () => { chargerTheme(); actualiserAccueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
   restaurerPage();  // 11.18 : page rechargée (F5, tirer vers le bas) : on y retourne
   Taches.demarrer();  // classements et corrections de l'administrateur (comptes seulement)
   setTimeout(() => Notifs.reparer(), 2500); setTimeout(() => Notifs.inviter(), 4000);  // 11.15 : invitation (jamais avant que l'accueil soit prêt)  // 10.10 : abonnement aux notifications perdu → refait

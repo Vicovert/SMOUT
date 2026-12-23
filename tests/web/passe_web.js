@@ -97,8 +97,18 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       await ev(q, () => document.querySelector(".voile:not(.cache) .dlg-oui")?.click()); coupe = false; await ev(q, () => { solo("libre").catch(() => {}); }); ok("réseau revenu : la partie s'ouvre à l'appui suivant, sans recharger la page", await enJeu(q));
     },
     async "fenêtre ouverte sur l'accueil"() {
-      const p = await ouvrir(); await compte(p); await ev(p, () => { informer("Test", "Fenêtre"); }); await sleep(150); await ev(p, async () => { const o = Compte.donnees(); const d = JSON.parse(o); d.smout_config.user_zoom = 1.3; await FB.ok("PUT", `/socle/comptes/${FB.uid}/smout`, { maj: { ".sv": "timestamp" }, donnees: JSON.stringify(d) }); await Compte.tirer(); }); await sleep(400);
+      const p = await ouvrir(); await compte(p); await ev(p, () => { informer("Test", "Fenêtre"); }); await sleep(150);
+      await ev(p, async () => { const d = JSON.parse(Compte.donnees()); Object.assign(d.smout_config, { user_zoom: 1.3, mdj_serie: 7, mdj_dernier_gagne: aujourdhui() }); await FB.ok("PUT", `/socle/comptes/${FB.uid}/smout`, { maj: { ".sv": "timestamp" }, donnees: JSON.stringify(d) }); await Compte.tirer(); }); await sleep(400);
       ok("avancement reçu d'un autre appareil : la fenêtre ouverte sur l'accueil ne se ferme pas toute seule", (await ecranActuel(p)) === "fenêtre" && (await ev(p, () => lireConfig().user_zoom)) === 1.3, await ecranActuel(p));
+      await ev(p, () => document.querySelector(".voile:not(.cache) .dlg-oui")?.click()); ok("fenêtre fermée : l'accueil se met à jour (série)", await attendre(p, () => enAccueil && /Série 7/.test(document.querySelector("#app").textContent), 2500));
+    },
+    async "retour sur l'appli"() {
+      const cacher = (p, v) => ev(p, v => { Object.defineProperty(document, "hidden", { value: v, configurable: true }); if (!v) masqueDepuis -= 20000; document.dispatchEvent(new Event("visibilitychange")); }, v);
+      const p = await ouvrir({ haut: 420 }); await compte(p); await sleep(500); await ev(p, () => scrollTo(0, 250)); await sleep(150); const y0 = await ev(p, () => Math.round(scrollY)); await cacher(p, true); await sleep(100); await cacher(p, false); await sleep(300);
+      ok("retour sur le jeu après une absence : l'accueil se rafraîchit sans remonter en haut", y0 > 50 && (await ev(p, () => Math.round(scrollY))) === y0, `${y0} → ${await ev(p, () => Math.round(scrollY))}`);
+      const lu = () => ev(p, async () => JSON.parse((await FB.get(`/socle/comptes/${FB.uid}/smout`)).donnees).smout_config.user_zoom); await sleep(2500); await ev(p, () => { majConfig({ user_zoom: 1.4 }); }); await cacher(p, true); await sleep(900); ok("appli quittée juste après un changement : il part au compte tout de suite", (await lu()) === 1.4, await lu());
+      await ev(p, async () => { const d = JSON.parse(Compte.donnees()); d.smout_config.user_zoom = 0.8; await FB.ok("PUT", `/socle/comptes/${FB.uid}/smout`, { maj: { ".sv": "timestamp" }, donnees: JSON.stringify(d) }); }); await cacher(p, false);
+      ok("retour sur le jeu : ce qui a changé sur un autre appareil arrive aussitôt", await attendre(p, () => lireConfig().user_zoom === 0.8, 2500));
     },
   };
   const noms = Object.keys(essais).filter(n => !process.argv[2] || n.includes(process.argv[2]));
