@@ -764,7 +764,28 @@ async function solo(mode = "libre") {
     const l = f.length ? f : MOTS.liste; mot = l[Math.floor(Math.random() * l.length)]; essais = conf.nb_essais;
     if (repM) { mot = repM.mot; essais = Number(repM.essais) || essais; }
   }
-  const S = { mot, essais, ligne: 0, tape: [mot[0]], penalite: 0, inconnus: 0, historique: [], lignes: [], temps: [], fini: false, statut: {}, debut: Date.now() };  // 10.9 : temps = secondes écoulées à chaque essai validé
+  const S = { mot, essais, ligne: 0, tape: [mot[0]], penalite: 0, inconnus: 0, historique: [], lignes: [], temps: [], fini: false, statut: {}, debut: Date.now(), vu: Date.now(), pause: document.hidden ? Date.now() : null };  // 10.9 : temps = secondes écoulées à chaque essai validé
+  /* 11.27 : le chrono compte le temps JOUÉ (demandé par Victor) : il s'arrête quand la page n'est plus à l'écran (autre onglet, autre appli, téléphone
+     éteint : S.pause = moment du départ) et repart au retour. Un trou entre deux relevés (ordinateur en veille, appli figée sans prévenir) ou l'heure de
+     l'appareil reculée ne comptent pas non plus. Le multijoueur garde son chrono commun. */
+  const tempsJoue = () => {
+    const t = Date.now(), trou = t - S.vu;
+    if (!S.pause) { if (trou > 3000) S.debut += trou - 1000; else if (trou < 0) S.debut += trou; S.vu = t; }
+    return Math.max(0, Math.floor(((S.pause || t) - S.debut) / 1000));
+  };
+  const placerChrono = s => { S.vu = Date.now(); S.debut = (S.pause || S.vu) - s * 1000; };
+  const arreterChrono = () => { if (!S.pause && !S.fini) { tempsJoue(); S.pause = Date.now(); } };
+  const repartirChrono = () => {
+    if (!S.pause || document.hidden) return;
+    S.vu = Date.now(); S.debut += S.vu - S.pause; S.pause = null;
+    const s = tempsGarde(); if (s > tempsJoue()) placerChrono(s);  // temps joué pendant ce temps dans un autre onglet : il compte
+  };
+  // temps déjà joué sur ce mot, gardé sur l'appareil chaque seconde
+  const tempsGarde = () => {
+    const c = lireConfig(), n = x => Math.max(0, Number(x) || 0), e = c.mdj_en_cours, t = c.mdj_temps, m = c.marathon_en_cours;
+    if (mode === "mdj") return Math.max(e && e.date === auj ? n(e.ecoule) : 0, t && t.date === auj ? n(t.ecoule) : 0);
+    return mode === "marathon" && m && m.mot === mot ? n(m.ecoule) : 0;
+  };
   const score = ec => scoreMot(mot.length, essais, S.ligne + 1, difficile, ec, S.inconnus);  // 9.7 : points si le mot est trouvé à cet essai
   const kh = hauteurFenetre() >= 760 ? 50 : 40;
   const taille = () => Math.floor(Math.max(hauteurFenetre() < 600 ? 18 : 24, Math.min(80, Math.min(58, (hauteurFenetre() - 300 - (mode === "marathon" && innerWidth < 1180 ? 36 : 0) - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom())));
@@ -798,7 +819,7 @@ async function solo(mode = "libre") {
       b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - b.moi + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
   }
   aide = fenetreAide();  // après ecran() : sinon le nettoyage de l'écran la supprimerait
-  const minuteur = setInterval(() => { if (S.fini) return; const ec = Math.floor((Date.now() - S.debut) / 1000); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); if (mode === "marathon") { sauverMarathon(ec); if (ec > 0 && ec % 60 === 0 && marathon && marathon.mots > 0) Classements.direct(marathon.score, marathon.mots); } }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
+  const minuteur = setInterval(() => { if (S.fini) return; if (document.hidden) arreterChrono(); else repartirChrono(); /* (si le téléphone n'a pas prévenu) */ if (S.pause) return; const ec = tempsJoue(); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); if (mode === "marathon") { sauverMarathon(ec); if (ec > 0 && ec % 60 === 0 && marathon && marathon.mots > 0) Classements.direct(marathon.score, marathon.mots); } }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
   // 11.12 : mot du jour sur plusieurs appareils du compte. En quittant l'appli (arrière-plan, autre fenêtre), le temps et les essais partent au compte :
   // l'autre appareil reprend au bon temps (avant, seul le temps du dernier essai validé partait : changer d'appareil faisait perdre le temps passé depuis
   // et le temps enregistré était trop court). En revenant, l'appareil relit le compte : partie avancée ou finie ailleurs → l'écran est refait.
@@ -818,14 +839,14 @@ async function solo(mode = "libre") {
     Compte.tirer().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
   };
   let ecran_quitte = false;  // 11.26 : plus de vérification de connexion avant chaque essai du mot du jour (demandé par Victor)
-  const vue = () => document.hidden ? partir() : revenir();
+  const vue = () => { if (document.hidden) { arreterChrono(); partir(); } else { repartirChrono(); revenir(); } };
   document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
   nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); ecran_quitte = true; });
   sS.set(nombre(score(0)));
   if (mode === "marathon" && marathon && marathon.mots > 0) Classements.direct(marathon.score, marathon.mots);  // série reprise (rechargement, retour) : « en cours » à nouveau
   noterPage(mode === "libre" ? "menuSolo" : mode);  // 11.18 : page à retrouver après un rechargement
-  { const sortie = () => { if (!S.fini) { if (mode === "mdj") sauverMdj(); if (mode === "marathon") sauverMarathon(); } };  // rechargement (F5, tirer la page) : temps et essais gardés, sinon on gagnerait le temps de réflexion en cours
-    addEventListener("pagehide", sortie); nettoyageEcran.push(() => removeEventListener("pagehide", sortie)); }
+  { const sortie = () => { arreterChrono(); if (!S.fini) { if (mode === "mdj") sauverMdj(); if (mode === "marathon") sauverMarathon(); } };  // rechargement (F5, tirer la page) : temps et essais gardés, sinon on gagnerait le temps de réflexion en cours
+    addEventListener("pagehide", sortie); addEventListener("pageshow", repartirChrono); nettoyageEcran.push(() => { removeEventListener("pagehide", sortie); removeEventListener("pageshow", repartirChrono); }); }
   if (mode === "mdj") reprendreMdj();
   if (mode === "marathon") { reprendreMarathon(); sauverMarathon(); }
   document.onkeydown = e => {
@@ -859,22 +880,22 @@ async function solo(mode = "libre") {
   function jouerEssai() {
     const cle = S.ligne + ":" + S.tape.join(""); if (S.fini || S.derniere === cle) return; S.derniere = cle;  // un même essai ne se joue qu'une fois (deux validations rapprochées)
     const t = S.tape.join("");
-    if (!MOTS.banque.has(t) && t !== mot) { if (mode === "mdj") return message("Mot inconnu"); S.inconnus++; sauverMarathon(); sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); return message("Mot inconnu  ·  −5 %"); }  // 9.6 : mot du jour sans points
+    if (!MOTS.banque.has(t) && t !== mot) { if (mode === "mdj") return message("Mot inconnu"); S.inconnus++; sauverMarathon(); sS.set(nombre(score(tempsJoue()))); return message("Mot inconnu  ·  −5 %"); }  // 9.6 : mot du jour sans points
     if (difficile) { const err = verifierDifficile(S.tape, S.lignes); if (err) return message(err, null, 2200); }
     const res = evaluer(S.tape, mot);
     majStatuts(S.statut, S.tape, res); for (const ch of ALPHABET) kb.setCouleur(ch, S.statut[ch]);
-    S.historique.push(res); S.lignes.push([t, res]); S.temps.push(Math.floor((Date.now() - S.debut) / 1000));
+    S.historique.push(res); S.lignes.push([t, res]); S.temps.push(tempsJoue());
     g.cases[S.ligne].forEach((c, i) => c.maj(S.tape[i], res[i], false));
     if (t === mot) fin(true);
     else if (S.ligne + 1 >= essais) fin(false);
-    else { S.ligne++; S.tape = [mot[0]]; sE.set(String(S.ligne + 1)); if (mode !== "mdj") sS.set(nombre(score(Math.floor((Date.now() - S.debut) / 1000)))); maj(); if (mode === "mdj") { sauverMdj(); Compte.pousser(); } sauverMarathon(); }  // 11.12 : chaque essai part aussitôt au compte (pas seulement sur l'appareil)
+    else { S.ligne++; S.tape = [mot[0]]; sE.set(String(S.ligne + 1)); if (mode !== "mdj") sS.set(nombre(score(tempsJoue()))); maj(); if (mode === "mdj") { sauverMdj(); Compte.pousser(); } sauverMarathon(); }  // 11.12 : chaque essai part aussitôt au compte (pas seulement sur l'appareil)
   }
-  function sauverMarathon(ec = Math.floor((Date.now() - S.debut) / 1000)) {
+  function sauverMarathon(ec = tempsJoue()) {
     if (mode === "marathon" && marathon && !S.fini) majConfig({ marathon_en_cours: { etat: marathon, mot, essais, difficile, lignes: S.lignes.map(([t]) => t), tc: S.temps, inconnus: S.inconnus, ecoule: ec } });
   }
   function reprendreMarathon() {
     const sv = repM; if (!sv) return;
-    const ec = Math.max(0, Number(sv.ecoule) || 0); S.debut = Date.now() - ec * 1000; sT.set(mmss(ec)); S.inconnus = Number(sv.inconnus) || 0;
+    const ec = Math.max(0, Number(sv.ecoule) || 0); placerChrono(ec); sT.set(mmss(ec)); S.inconnus = Number(sv.inconnus) || 0;
     for (const [k, t] of (Array.isArray(sv.lignes) ? sv.lignes : []).slice(0, essais - 1).entries()) {
       if (typeof t !== "string" || t.length !== mot.length) continue;
       S.tape = [...t]; const res = evaluer(S.tape, mot);
@@ -885,12 +906,11 @@ async function solo(mode = "libre") {
     S.tape = [mot[0]]; sE.set(String(S.ligne + 1)); sS.set(nombre(score(ec))); maj();
   }
   // Mot du jour en cours : essais validés, pénalités et temps écoulé (relus par reprendreMdj)
-  function sauverMdj() { majConfig({ mdj_en_cours: { date: auj, lignes: S.lignes.map(([t]) => t), tc: S.temps, penalite: S.penalite, ecoule: Math.floor((Date.now() - S.debut) / 1000) } }); }
+  function sauverMdj() { majConfig({ mdj_en_cours: { date: auj, lignes: S.lignes.map(([t]) => t), tc: S.temps, penalite: S.penalite, ecoule: tempsJoue() } }); }
   // Mot du jour quitté avant d'avoir vu le mot : on retrouve ses essais, son score et son temps (jamais une grille vierge avec les indices en poche)
   function reprendreMdj() {
-    const sauve = lireConfig().mdj_en_cours || {}, tps = lireConfig().mdj_temps || {};
-    const ecoule = Math.max(sauve.date === auj ? Number(sauve.ecoule) || 0 : 0, tps.date === auj ? Number(tps.ecoule) || 0 : 0);
-    if (ecoule) { S.debut = Date.now() - ecoule * 1000; sT.set(mmss(ecoule)); }  // même sans essai validé : le chrono ne repart pas de zéro
+    const sauve = lireConfig().mdj_en_cours || {}, ecoule = tempsGarde();
+    if (ecoule) { placerChrono(ecoule); sT.set(mmss(ecoule)); }  // même sans essai validé : le chrono ne repart pas de zéro
     if (sauve.date !== auj || !Array.isArray(sauve.lignes) || !sauve.lignes.length) return;
     for (const [k, t] of sauve.lignes.slice(0, essais - 1).entries()) {
       if (typeof t !== "string" || t.length !== mot.length) continue;
@@ -905,7 +925,7 @@ async function solo(mode = "libre") {
   }
   function fin(victoire) {
     enJeu = false;
-    S.fini = true; const ec = Math.floor((Date.now() - S.debut) / 1000);
+    S.fini = true; const ec = tempsJoue();
     const sc = victoire && mode !== "mdj" ? score(ec) : 0, nEssais = S.ligne + 1;  // 9.6 : pas de score au mot du jour
     const detail = { l: codeLignes(S.lignes), tl: tempsParEssai(S.temps), t: ec };  // 10.9 : mots tentés et temps de chaque essai (résumé des dernières parties)
     let titreFin, stats, rejouer = () => solo(mode), partage = null, note = null;
