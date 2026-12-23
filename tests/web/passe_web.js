@@ -31,6 +31,13 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
         ok(`résultat (${mode}) : « retour » du téléphone = bouton Retour`, avant === "résultat" && apres === attendu, `${avant} → ${apres}`);
       }
     },
+    async "retour du téléphone et panneaux"() {
+      const p = await ouvrir(); await compte(p); await ev(p, () => { dispatchEvent(new PointerEvent("pointerdown")); panneauProfil("amis"); }); await sleep(400); await retour(p);
+      ok("panneau Amis : « retour » du téléphone le ferme vraiment (sinon le bandeau des invitations ne s'affiche plus)", await ev(p, () => enAccueil && !document.querySelector(".tiroir-profil")));
+      await ev(p, () => multiAccueil()); await attendre(p, () => !!document.querySelector("button.a-creer")); await ev(p, () => document.querySelector("button.a-creer").click()); await sleep(300); await ev(p, () => [...document.querySelectorAll("button")].find(x => x.textContent === "Créer le salon").click()); await attendre(p, () => !!M.lobby && !!document.querySelector(".salon-partie"));
+      await ev(p, () => [...document.querySelectorAll("button")].find(x => x.textContent === "Inviter des amis").click()); await sleep(400); const ouvert = await ev(p, () => !!document.querySelector(".tiroir-inviter:not(.cache)")); await retour(p);
+      ok("salon, panneau « Inviter des amis » : « retour » du téléphone ferme le panneau, sans quitter le salon", ouvert && await ev(p, () => !!M.lobby && !!document.querySelector(".salon-partie") && !document.querySelector(".tiroir-inviter:not(.cache)")));
+    },
     async "défilement gardé"() {
       for (const tel of [true, false]) {
         const p = await ouvrir({ conf: { stats: { historique: hist } }, tel, haut: tel ? 844 : 700 }), y = () => ev(p, () => Math.round(scrollY)); await ev(p, () => statistiques()); await sleep(200); await ev(p, () => scrollTo(0, 99999)); await sleep(150);

@@ -33,7 +33,9 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       ok("les deux joueurs ont le même mot à la manche 2", (await ev(A, () => M.G.round + " " + M.G.mot)) === vus[vus.length - 1]);
     },
     async "envoi raté"() {
-      const [A, B] = await partieADeux("rate", 5); await trouver(A); await trouver(B); await visible(A, "Manche suivante");
+      const [A, B] = await partieADeux("rate", 5); await ev(B, () => { dispatchEvent(new PointerEvent("pointerdown")); document.querySelector('button[aria-label="Inviter des amis"]').click(); }); await sleep(400); await ev(B, () => history.back()); await sleep(400);
+      ok("en partie, panneau « Inviter des amis » : « retour » du téléphone ferme le panneau, sans demander de quitter", await ev(B, () => !!document.querySelector(".clavier") && !document.querySelector(".tiroir:not(.cache), .voile:not(.cache)"))); await ev(B, () => { document.querySelector(".voile:not(.cache) .dlg-non")?.click(); });
+      await trouver(A); await trouver(B); await visible(A, "Manche suivante");
       let rater = 1; await A.setRequestInterception(true); A.on("request", r => { if (rater && r.method() === "PATCH" && /current_round/.test(r.postData() || "")) { rater--; return r.abort(); } r.continue().catch(() => {}); });
       await clic(A, "Manche suivante"); ok("changement de manche raté (réseau) : le bouton revient et marche au 2e appui", await visible(A, "Manche suivante") && !(await clic(A, "Manche suivante")) && await attendre(B, () => M.G.round === 2), `manche ${await ev(B, () => M.G.round)}`);
     },

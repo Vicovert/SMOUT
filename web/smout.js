@@ -2975,10 +2975,13 @@ async function resultats() {
   addEventListener("keydown", armer, { once: true, capture: true });
   addEventListener("popstate", () => {
     if (history.state && history.state.smout === 1) return;  // avance : rien à faire
-    const ouvert = [...document.querySelectorAll(".voile:not(.cache)")].pop();
+    const ouvert = [...document.querySelectorAll(".voile:not(.cache), .tiroir:not(.cache)")].pop();  // 11.27 : panneaux de côté aussi (« retour » quittait le salon ou la partie derrière eux)
     if (enAccueil && !ouvert) { history.back(); return; }  // sur l'accueil : le retour quitte vraiment la page
     armer();
-    if (ouvert) { const d = ouvert.querySelector(".dlg-non") || ouvert.querySelector(".dlg-oui"); if (d) d.click(); else ouvert.classList.add("cache"); return; }  // une fenêtre ouverte : on la ferme d'abord
+    if (ouvert) {  // une fenêtre ouverte : on la ferme d'abord, par son propre bouton (11.27 : le panneau Profil / Amis était seulement caché : plus de bandeau d'invitation ensuite)
+      const d = ouvert.querySelector(".dlg-non") || [...ouvert.querySelectorAll("button")].find(x => (x.getAttribute("aria-label") || x.textContent) === "Fermer") || ouvert.querySelector(".dlg-oui");
+      if (d) d.click(); else ouvert.classList.add("cache"); return;
+    }
     const b = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]');
     const ab = !b && document.querySelector("button.abandonner");  // 11.12 : marathon (pas de flèche) : « Abandonner », confirmé et compté
     if (ab) { ab.click(); return; }
