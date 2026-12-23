@@ -74,15 +74,18 @@ SW = """// Généré par outils/export_web.py : met le jeu en cache pour qu'il s
 const CACHE = "__CACHE__";
 const FICHIERS = __FICHIERS__;
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())); });
+// 11.27 : seulement les anciens caches de SMOUT (tous étaient effacés, y compris ceux de RÉMOMY, à la même adresse)
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith("smout-") && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())); });
+const garder = (cle, r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(cle, c)).catch(() => {}); } return r; };
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.endsWith("/version.json")) return;  // Firebase, connexion et numéro de version : toujours en ligne
   const page = e.request.mode === "navigate";
-  // pages : réseau d'abord (dernière version), cache si hors ligne ; fichiers : cache d'abord
+  // pages : réseau d'abord (dernière version), cache si hors ligne ou site en panne ; fichiers : cache d'abord
+  // 11.27 : un fichier absent du cache y est rangé dès qu'il est relu (cache effacé par une mise à jour, un autre jeu ou le navigateur : le jeu ne s'ouvrait plus hors ligne)
   e.respondWith(page
-    ? fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put("./", c)); return r; }).catch(() => caches.match("./"))
-    : caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request)));
+    ? fetch(e.request).then(r => r.status >= 500 ? caches.match("./").then(c => c || r) : garder("./", r)).catch(() => caches.match("./"))
+    : caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request).then(r => garder(e.request, r))));
 });
 // 10.0 : vraies notifications (envoyées par le serveur serveur/notifs) : affichées même appli fermée
 self.addEventListener("push", e => {
