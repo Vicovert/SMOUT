@@ -1456,9 +1456,67 @@ const CLES_SYNCHRO = ["theme", "custom_themes", "daltonien", "user_zoom", "nb_es
   "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat"];  // (11.8 : le pseudo est dans la session du socle)
 const PAS_DE_RESEAU = Socle.Compte.PAS_DE_RESEAU;
 const Compte = Socle.Compte;
+/* 11.27 : un compte ouvert sur plusieurs appareils. Avant, un appareil en retard (téléphone resté en veille, partie jouée sans réseau) écrasait ce que
+   l'autre avait envoyé, ou perdait ce qu'il venait de jouer : mot du jour, série et parties disparaissaient. Maintenant :
+   - l'état du dernier échange avec le compte est gardé sur l'appareil (smout_echange : d ; t = envoi parti dont la réponse n'est pas revenue) ;
+   - à la relecture, ce qui a été joué ici depuis cet échange s'ajoute au compte (fusionAvancement) au lieu de disparaître ;
+   - avant un envoi, si le compte a avancé ailleurs, il est d'abord relu (Compte.pousser plus bas). */
+const CLE_ECHANGE = "smout_echange";
+const champsCompte = o => Object.fromEntries(CLES_SYNCHRO.filter(k => k in o).map(k => [k, o[k]]));
+const lireEchange = () => { try { const x = JSON.parse(localStorage.getItem(CLE_ECHANGE)); return x && x.d && x.uid === FB.uid && (Socle.session.lire().compte_sync || {}).smout ? x : null; } catch (e) { return null; } };  // (connexion : pas d'échange précédent, le compte remplace l'appareil)
+const noterEchange = v => { try { localStorage.setItem(CLE_ECHANGE, JSON.stringify(Object.assign({ uid: FB.uid }, v))); } catch (e) {} };
+const egal = (x, y) => JSON.stringify(x === undefined ? null : x) === JSON.stringify(y === undefined ? null : y);
+// b = dernier échange, l = appareil, c = compte : ce qui n'a changé que d'un côté est gardé ; compteurs changés des deux côtés : additionnés ; records : le meilleur
+const RECORDS = ["meilleure_serie", "meilleur_score", "record", "meilleur_points"];
+function fusionObjet(b, l, c) {
+  b = b || {}; l = l || {}; c = c || {}; const r = {}, n = x => Number(x) || 0;
+  for (const k of new Set([...Object.keys(c), ...Object.keys(l)])) {
+    const x = b[k], y = l[k], z = c[k], objet = v => v && typeof v === "object" && !Array.isArray(v);
+    const v = egal(y, x) ? z : egal(z, x) ? y : typeof y === "number" || typeof z === "number" ? (RECORDS.includes(k) ? Math.max(n(y), n(z)) : Math.max(0, n(z) + n(y) - n(x))) : objet(y) && objet(z) ? fusionObjet(x, y, z) : z ?? y;
+    if (v !== undefined && v !== null) r[k] = v;
+  }
+  return r;
+}
+function fusionStats(b, l, c, memeJour) {
+  b = b || {}; l = l || {}; c = c || {}; const r = fusionObjet(b, l, c), txt = x => JSON.stringify(x), liste = x => Array.isArray(x) ? x : [];
+  const hb = liste(b.historique).map(txt), hc = liste(c.historique), dejaC = hc.map(txt);
+  const neufs = liste(l.historique).filter(x => !hb.includes(txt(x)) && !dejaC.includes(txt(x)) && !(x.g === "mdj" && hc.some(y => y.g === "mdj" && y.d === x.d)));  // un mot du jour par jour
+  r.historique = [...neufs, ...hc].sort((p, q) => p.d < q.d ? 1 : p.d > q.d ? -1 : 0).slice(0, 30);
+  if (r.multi) r.multi.vues = [...new Set([...liste((l.multi || {}).vues), ...liste((c.multi || {}).vues)])].slice(0, 20);
+  if (r.marathon) {  // un record garde ses propres détails
+    const m = r.marathon, lm = l.marathon || {}, cm = c.marathon || {}, dl = m.meilleur_points === lm.meilleur_points && m.meilleur_points !== cm.meilleur_points ? lm.meilleur_detail : cm.meilleur_detail || (m.meilleur_points === lm.meilleur_points ? lm.meilleur_detail : null);
+    if (dl) m.meilleur_detail = dl; else delete m.meilleur_detail;
+    m.record_score = Math.max(m.record === lm.record ? lm.record_score || 0 : 0, m.record === cm.record ? cm.record_score || 0 : 0);
+  }
+  const wl = l.mdj_sem, wc = c.mdj_sem;  // semaine du classement
+  if (wl && wc) r.mdj_sem = wl.sem !== wc.sem ? (wl.sem > wc.sem ? wl : wc) : Object.assign(fusionObjet(b.mdj_sem && b.mdj_sem.sem === wl.sem ? b.mdj_sem : semaineVide(wl.sem), wl, wc), { sem: wl.sem });
+  if (memeJour) { r.mdj = c.mdj; r.mdj_sem = wc; }  // même mot du jour joué sur les deux appareils : compté une fois, le premier envoyé fait foi
+  return r;
+}
+function fusionAvancement(b, l, c) {
+  const r = {}, txt = x => String(x || ""), deux = k => !egal(l[k], b[k]) && !egal(c[k], b[k]);  // deux : changé des deux côtés
+  for (const k of CLES_SYNCHRO) r[k] = egal(l[k], b[k]) || deux(k) ? c[k] : l[k];
+  if (deux("custom_themes")) r.custom_themes = fusionObjet(b.custom_themes, l.custom_themes, c.custom_themes);
+  if (deux("partie_en_cours")) r.partie_en_cours = [l.partie_en_cours, c.partie_en_cours].filter(Boolean).sort((p, q) => (q.t || 0) - (p.t || 0))[0];
+  // mot du jour : le dernier jour joué l'emporte, et la série compte les jours gagnés sur l'un et l'autre appareil
+  const jl = txt(l.last_mdj), jc = txt(c.last_mdj), memeJour = jl === jc && jl > txt(b.last_mdj), [rec, anc] = jl > jc ? [l, c] : [c, l];
+  if (deux("last_mdj") || deux("mdj_serie") || deux("mdj_dernier_gagne")) {
+    const gr = txt(rec.mdj_dernier_gagne), ga = txt(anc.mdj_dernier_gagne);
+    r.last_mdj = rec.last_mdj; r.mdj_dernier_gagne = (gr >= ga ? gr : ga) || null; r.mdj_serie = rec.mdj_serie || 0;
+    if (r.mdj_serie > 0 && gr && !memeJour && ga === veilleDe(gr)) r.mdj_serie = Math.max(r.mdj_serie, (anc.mdj_serie || 0) + 1);
+  }
+  if (deux("mdj_resultat")) r.mdj_resultat = txt((l.mdj_resultat || {}).d) > txt((c.mdj_resultat || {}).d) ? l.mdj_resultat : c.mdj_resultat;
+  if (deux("mdj_en_cours")) { const el = l.mdj_en_cours, ec = c.mdj_en_cours, nb = e => (e && e.lignes || []).length; r.mdj_en_cours = !ec || (el && (el.date > ec.date || (el.date === ec.date && nb(el) > nb(ec)))) ? el : ec; }
+  if (r.mdj_en_cours && txt(r.mdj_en_cours.date) <= txt(r.last_mdj)) r.mdj_en_cours = null;
+  if (deux("stats")) r.stats = fusionStats(b.stats, l.stats, c.stats, memeJour);
+  return r;
+}
+let recuDuCompte = null;  // dernier état relu, tel quel : rien n'est renvoyé si la fusion n'y a rien ajouté
 // avancement du compte relu (socle : jeu.fusionner) : champs à écrire dans smout_config ; le mot du jour de l'appareil est protégé
 function fusionnerCompte(local, donnees) {
-  const maj = Object.fromEntries(CLES_SYNCHRO.map(k => [k, k in donnees ? donnees[k] : null]));
+  const compte = champsCompte(donnees), ech = lireEchange(), base = ech && (ech.t && egal(ech.t, compte) ? ech.t : ech.d), vu = base ? fusionAvancement(base, champsCompte(local), compte) : compte;
+  const maj = Object.fromEntries(CLES_SYNCHRO.map(k => [k, vu[k] === undefined ? null : vu[k]]));
+  noterEchange({ d: compte }); recuDuCompte = JSON.stringify({ smout_config: compte });
   // 9.17 : un mot du jour déjà joué sur cet appareil (même avant de se connecter) reste joué : pas de 2e partie le même jour
   const jour = local.last_mdj || "";
   // 10.1 : mot du jour débloqué par l'outil d'administration (debloquer-mdj.yml) : la partie de ce jour-là sur cet appareil ne bloque plus
@@ -1476,6 +1534,27 @@ function fusionnerCompte(local, donnees) {
     maj.mdj_en_cours = Object.assign({}, base, { ecoule: t });
   }
   return maj;  // (le socle renvoie ensuite le résultat au compte)
+}
+{  // 11.27 : envois l'un après l'autre, jamais par-dessus un état plus récent du compte
+  const envoyer = Compte.pousser; let file = Promise.resolve();
+  Compte.pousser = function (force = false) {
+    const rien = force && recuDuCompte !== null && this.donnees() === recuDuCompte; recuDuCompte = null;
+    if (rien) return Promise.resolve(true);  // relecture sans rien de nouveau ici : la renvoyer ferait relire l'autre appareil, qui la renverrait, sans fin
+    return file = file.then(() => suivant(force)).catch(() => false);
+  };
+  async function suivant(force) {
+    if (!Compte.email() || !(await FB.jeton())) return false;
+    if (Compte.incertain && ((await Compte.tirer()) || Compte.incertain)) return false;
+    const d = Compte.donnees(), ech = lireEchange(), t = JSON.parse(d).smout_config || {};
+    if (!force) {
+      if (ech ? !ech.t && egal(ech.d, t) : d === Compte.envoye) return true;
+      const m = await FB.req("GET", `${SOCLE}comptes/${FB.uid}/smout/maj`); if (!m.ok) return false;
+      if (typeof m.data === "number" && m.data > ((Socle.session.lire().compte_sync || {}).smout || 0)) return Compte.tirer();  // avancé sur un autre appareil : relu, réuni, puis renvoyé
+    }
+    noterEchange({ d: ech ? ech.d : null, t }); Compte.envoye = "";
+    const ok = await envoyer.call(Compte, true); if (ok) noterEchange({ d: t });
+    return ok;  // (sinon : nouvel essai toutes les 10 s, hors partie)
+  }
 }
 let envoiCompte = null;
 APRES_MAJ_CONFIG.push(cles => {  // envoi automatique, regroupé (au plus un envoi toutes les 2 s ; le socle renvoie aussi toutes les 10 s hors partie)
