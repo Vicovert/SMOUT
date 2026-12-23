@@ -825,7 +825,8 @@ async function solo(mode = "libre") {
   };
   const score = ec => scoreMot(mot.length, essais, S.ligne + 1, difficile, ec, S.inconnus);  // 9.7 : points si le mot est trouvé à cet essai
   const kh = hauteurFenetre() >= 760 ? 50 : 40;
-  const taille = () => Math.floor(Math.max(hauteurFenetre() < 600 ? 18 : 24, Math.min(80, Math.min(58, (hauteurFenetre() - 300 - (mode === "marathon" && innerWidth < 1180 ? 36 : 0) - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom())));
+  const mini = Math.max(18, Math.min(24, (hauteurFenetre() - 222 - (mode === "marathon" && innerWidth < 1180 ? 42 : 0) - 3 * (kh + 8)) / essais - 8));  // 11.27 : 24, ou un peu moins si l'écran est trop petit pour tout montrer (18 au minimum)
+  const taille = () => Math.floor(Math.max(mini, Math.min(80, Math.min(58, (hauteurFenetre() - 300 - (mode === "marathon" && innerWidth < 1180 ? 36 : 0) - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom())));
   let aide = null;
   const sT = stat("Temps", "00:00"), sS = stat("Score", "0", "var(--mal-t)"), sE = stat("Essai", "1");
   sE.set("1", null, ` / ${essais}`);

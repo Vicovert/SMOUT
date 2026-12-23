@@ -89,6 +89,14 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       ok("réseau lent : une fiche demandée avant la partie ne s'ouvre pas pendant la partie", (await ecranActuel(p)) === "partie", await ecranActuel(p));
       await ev(p, () => accueil()); await ev(p, () => { ficheJoueur("quelquun"); }); ok("réseau lent : la fiche s'ouvre si on est resté sur la page", await attendre(p, () => !!document.querySelector(".fiche-joueur:not(.cache), .voile:not(.cache) .fiche"), 9000));
     },
+    async "petit téléphone"() {
+      const p = await ouvrir({ conf: { nb_essais: 8, nb_lettres_min: 7, nb_lettres_max: 7 } }); await p.setViewport({ width: 360, height: 640, isMobile: true, hasTouch: true });
+      for (const m of ["marathon", "libre", "mdj"]) {
+        await ev(p, () => accueil()); await jouer(p, m); await sleep(400); const r = await ev(p, () => { const q = s => document.querySelector(s)?.getBoundingClientRect(); const c = q(".cl-direct"), g = q(".zone-grille .grille"), k = q(".clavier"), a = q("button.abandonner"); return [c ? c.bottom : 0, g.top, g.bottom, k.top, k.bottom, a.top, a.bottom, innerHeight].map(Math.round); });
+        ok(`petit téléphone (360 × 640, 8 essais), ${m} : grille, clavier et « Abandonner » tiennent sans se toucher`, r.every((x, i) => !i || x > r[i - 1]), r.join(" < "));
+      }
+      for (const l of [320, 360]) { await p.setViewport({ width: l, height: 740, isMobile: true, hasTouch: true }); await ev(p, () => themes()); await sleep(300); const [b, c] = await ev(p, () => [".theme-apercu .btn", ".theme-apercu"].map(s => Math.round(document.querySelector(s).getBoundingClientRect().right))); ok(`page Thèmes à ${l} px : le bouton reste dans son cadre`, b < c, `${b} pour ${c}`); }
+    },
     async "mots ratés"() {
       let rater = 2; const p = await ouvrir({ avant: async p => { await p.setRequestInterception(true); p.on("request", r => { if (/mots.*\.txt/.test(r.url()) && rater > 0) { rater--; return r.respond({ status: 503, contentType: "text/html", body: "<html>\nindisponible\n</html>" }); } r.continue().catch(() => {}); }); } });
       await ev(p, () => { solo("libre").catch(() => {}); }); ok("liste des mots ratée au premier essai : la partie s'ouvre quand même", await enJeu(p) && await ev(p, () => MOTS.liste.length > 20000), await ev(p, () => MOTS.liste.length));
