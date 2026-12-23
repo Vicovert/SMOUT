@@ -186,14 +186,28 @@ function configSolo() {
 }
 
 /* ------------------------------------------------------------------ mots */
-const MOTS = { liste: [], banque: new Set(), multiListe: [], multiBanque: new Set(), pret: null };
-MOTS.pret = (async () => {
-  const lire = async f => (await (await fetch("fichiers/" + f)).text()).split(/\r?\n/).map(l => l.trim().toUpperCase()).filter(Boolean);
-  const [liste, banque] = await Promise.all([lire("mots_trouver.txt"), lire("banque_mots.txt")]);
-  MOTS.liste = liste; MOTS.banque = new Set(banque.length ? banque : liste);
-  MOTS.multiListe = liste.filter(m => m.length >= 4);
-  MOTS.multiBanque = new Set([...MOTS.multiListe, ...banque.filter(m => m.length >= 4)]);
-})();
+const sommeil = ms => new Promise(r => setTimeout(r, ms));
+const MOTS = { liste: [], banque: new Set(), multiListe: [], multiBanque: new Set(), pret: null,
+  // 11.27 : un fichier raté (réseau, page d'erreur) est redemandé, 3 essais ; après un échec complet, le prochain appel recommence
+  // (avant : un seul essai au lancement ; raté, plus aucune partie ne s'ouvrait, sans message, jusqu'au rechargement)
+  charger() { return this.pret ||= this.lire().catch(e => { this.pret = null; throw e; }); },
+  async lire() {
+    const lire = async f => {
+      for (let n = 1; ; n++) {
+        try {
+          const r = await fetch("fichiers/" + f); if (!r.ok) throw new Error(`${f} : ${r.status}`);
+          const l = (await r.text()).split(/\r?\n/).map(l => l.trim().toUpperCase()).filter(Boolean); if (l.length < 1000) throw new Error(`${f} : ${l.length} lignes`);
+          return l;
+        } catch (e) { if (n === 3) throw e; await sommeil(600 * n); }
+      }
+    };
+    const [liste, banque] = await Promise.all([lire("mots_trouver.txt"), lire("banque_mots.txt")]);
+    this.liste = liste; this.banque = new Set(banque);
+    this.multiListe = liste.filter(m => m.length >= 4);
+    this.multiBanque = new Set([...this.multiListe, ...banque.filter(m => m.length >= 4)]);
+  },
+};
+MOTS.charger().catch(() => {});
 async function sha256hex(t) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
@@ -436,6 +450,8 @@ function restaurerPage() {
 }
 let rafraichir = null;  // 11.15 : écran (accueil, menu Solo) redessiné au retour sur le jeu pour remettre les classements à jour
 let enAccueil = false, enJeu = false;  // enAccueil : le retour du téléphone y quitte la page ; enJeu : partie en cours (le retour demande confirmation)
+// 11.27 : endroit où est le joueur : sur un réseau lent, une partie ou une fiche demandée ne s'ouvre plus s'il est parti ailleurs entre-temps
+const endroit = () => JSON.stringify([enAccueil, enJeu, pageActuelle, M.lobby || ""]);
 function ecran(...enfants) {
   Socle.dom.ecran();  // 11.8 : ferme aussi les fenêtres du socle (panneau Profil / Amis, Mon compte) ; 11.9 : lance les nettoyages
   enAccueil = false; enJeu = false;
@@ -737,10 +753,22 @@ function ouvrirCompte(apres) { Socle.ouvrirCompte(typeof apres === "function" ? 
 /* ------------------------------------------------------------------ solo (modes : libre, mdj, marathon) */
 const TITRES = { libre: "Solo", mdj: "Mot du jour", marathon: "Marathon" };
 let marathon = null;
+// 11.27 : réseau lent : la carte touchée affiche « Chargement… » en attendant (avant : rien ne se passait) ; renvoie la fonction qui remet son texte
+function chargementCarte(mode) {
+  const s = document.querySelector(`.carte-menu.${mode === "libre" ? "hero" : mode} .s`); if (!s) return () => {};
+  const texte = s.dataset.texte ||= s.textContent, m = setTimeout(() => { s.textContent = "Chargement…"; }, 300);
+  return () => { clearTimeout(m); s.textContent = texte; };
+}
 async function solo(mode = "libre") {
   if (mode === true) mode = "mdj"; if (mode === false) mode = "libre";
   if (mode === "mdj" && !Compte.email() && !window.MDJ_SANS_COMPTE) return demanderCompteMdj();  // (MDJ_SANS_COMPTE : certains tests hors ligne)  // 10.1 : le mot du jour se joue avec un compte
-  await MOTS.pret;
+  // 9.17 : mot du jour : déjà joué sur un autre appareil du compte ? 11.27 : 4 s d'attente au plus (une réponse plus tardive est prise en compte pendant la partie)
+  const la = endroit(), pretes = chargementCarte(mode), lecture = mode === "mdj" && Compte.email() && navigator.onLine ? Compte.tirer().catch(() => false) : null;
+  try { await MOTS.charger(); if (lecture) await Promise.race([lecture, sommeil(4000)]); } catch (e) {
+    if (endroit() !== la) return; if (!APP().querySelector(".page > *")) accueil();  // (encore sur « Chargement de SMOUT… »)
+    return informer("La liste des mots n'a pas pu être chargée. Vérifie ta connexion, puis réessaie.", "Pas de réseau");
+  } finally { pretes(); }
+  if (endroit() !== la) return;
   // 11.12 : Marathon gardé sur l'appareil (appli tuée en arrière-plan, autre écran) : on reprend la série au même mot, avec ses essais et son temps
   let repM = null;
   if (mode === "marathon" && !marathon) {
@@ -749,7 +777,6 @@ async function solo(mode = "libre") {
     else marathon = { mots: 0, score: 0, temps: 0, detail: [] };
   }
   if (mode !== "marathon") marathon = null;
-  if (mode === "mdj" && Compte.email() && navigator.onLine) { try { await Compte.tirer(); } catch (e) {} }  // 9.17 : déjà joué sur un autre appareil du compte ?
   const conf = configSolo(); const auj = aujourdhui();
   const difficile = repM ? !!repM.difficile : !!conf.difficile && mode !== "mdj";
   if (mode === "mdj" && conf.last_mdj === auj) {  // 11.22 : plus de page « déjà joué » : le résumé de la partie du jour s'ouvre sur l'accueil
@@ -838,16 +865,17 @@ async function solo(mode = "libre") {
     if (autreOnglet() || mode !== "mdj" || S.fini || relecture || !Compte.email()) return; relecture = true;
     Compte.tirer().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
   };
-  let ecran_quitte = false;  // 11.26 : plus de vérification de connexion avant chaque essai du mot du jour (demandé par Victor)
+  // 11.26 : plus de vérification de connexion avant chaque essai du mot du jour (demandé par Victor)
   const vue = () => { if (document.hidden) { arreterChrono(); partir(); } else { repartirChrono(); revenir(); } };
   document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
-  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); ecran_quitte = true; });
+  nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); });
   sS.set(nombre(score(0)));
   if (mode === "marathon" && marathon && marathon.mots > 0) Classements.direct(marathon.score, marathon.mots);  // série reprise (rechargement, retour) : « en cours » à nouveau
   noterPage(mode === "libre" ? "menuSolo" : mode);  // 11.18 : page à retrouver après un rechargement
   { const sortie = () => { arreterChrono(); if (!S.fini) { if (mode === "mdj") sauverMdj(); if (mode === "marathon") sauverMarathon(); } };  // rechargement (F5, tirer la page) : temps et essais gardés, sinon on gagnerait le temps de réflexion en cours
     addEventListener("pagehide", sortie); addEventListener("pageshow", repartirChrono); nettoyageEcran.push(() => { removeEventListener("pagehide", sortie); removeEventListener("pageshow", repartirChrono); }); }
   if (mode === "mdj") reprendreMdj();
+  if (lecture) lecture.then(() => { if (S.fini || autreOnglet()) return; const s = tempsGarde(); if (!S.pause && s > tempsJoue()) placerChrono(s); });  // réponse du compte arrivée après l'ouverture : partie finie ou plus avancée ailleurs
   if (mode === "marathon") { reprendreMarathon(); sauverMarathon(); }
   document.onkeydown = e => {
     if (S.fini || S.confirme || e.ctrlKey || e.metaKey || e.altKey || !aide.classList.contains("cache")) return;
@@ -871,10 +899,10 @@ async function solo(mode = "libre") {
     g.cases[S.ligne].forEach((t, i) => t.maj(i < S.tape.length ? S.tape[i] : "", i === 0 ? "bien" : "", i === S.tape.length));
   }
   function message(t, coul, duree = 1600) { msg.textContent = t; msg.style.color = coul || "var(--danger)"; setTimeout(() => { if (!S.fini && msg.textContent === t) msg.textContent = ""; }, duree); }
-  function ajouter(c) { if (S.tape.length < mot.length && !S.fini && !S.verif) { S.tape.push(c); maj(); } }
-  function effacer() { if (S.fini || S.verif) return; if (S.tape.length > 1) S.tape.pop(); maj(); }
+  function ajouter(c) { if (S.tape.length < mot.length && !S.fini) { S.tape.push(c); maj(); } }
+  function effacer() { if (S.fini) return; if (S.tape.length > 1) S.tape.pop(); maj(); }
   function valider() {
-    if (S.tape.length !== mot.length || S.fini || S.verif || autreOnglet()) return;
+    if (S.tape.length !== mot.length || S.fini || autreOnglet()) return;
     jouerEssai();
   }
   function jouerEssai() {
@@ -942,7 +970,7 @@ async function solo(mode = "libre") {
       note = record && m.score ? "Nouveau record !" : `Record : ${nombre(Math.max(ancien, m.score))} pts`;
       titreFin = "Marathon terminé"; stats = [["Mots trouvés", String(m.mots)], ["Score total", nombre(m.score), "var(--mal-t)"], ["Temps", mmss(m.temps)]];
       partage = `SMOUT · Marathon · ${m.mots} mot${m.mots > 1 ? "s" : ""} · ${nombre(m.score)} pts` + (difficile ? " · difficile" : "") + `\n${D.url_web}`;
-      rejouer = () => { marathon = null; solo("marathon"); }; marathon = null;
+      rejouer = () => { marathon = null; solo("marathon"); }; marathon = null; noterPage("menuSolo");  // 11.27 : page rechargée après la fin : menu Solo (une nouvelle série partait toute seule)
     } else {
       if (mode === "mdj") { majConfig({ last_mdj: auj, mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(victoire, auj); Notifs.publierJoue(); }  // 11.12 : auj = jour du mot (pas l'heure de la fin)
       const essaisTxt = victoire ? `${nEssais} / ${essais}` : `– / ${essais}`;
@@ -962,6 +990,7 @@ async function solo(mode = "libre") {
     const hist = grilleTemps(detail.l, detail.tl, { derniers: 8, taille: 22, lettres: true, largeur: Math.min(innerWidth, 560) - 60 });  // 10.9 : temps de chaque essai à droite
     hist.style.marginBottom = "20px";
     const msgCopie = h("div.gras", { style: { color: "var(--succes)", minHeight: "22px", fontSize: "14px", marginBottom: "6px", textAlign: "center" } });
+    const bRetour = bouton("Retour", mode === "mdj" ? accueil : menuSolo, { largeur: 230, grand: true, variante: "discret" }); bRetour.classList.add("dlg-non");  // 11.27 : aussi le « retour » du téléphone (il cachait seulement le résultat : on restait devant une grille morte)
     const v = h("div.voile", {}, h("div.centre", {},
       h("div.t2", { style: { fontSize: "17px" } }, "Le mot était"), tl,
       h("div.titre", { style: { fontSize: "min(52px, 10vw)", textAlign: "center" } }, titreFin),
@@ -969,8 +998,7 @@ async function solo(mode = "libre") {
       h("div.stats", { style: { margin: "22px 0", gap: "min(68px, 7.5vw)" } }, stats.map(([a, b, c]) => stat(a, b, c, 34))),
       hist, msgCopie,
       h("div.ligne", { style: { gap: "16px", flexWrap: "wrap", justifyContent: "center" } },
-        rejouer ? bouton("Rejouer", rejouer, { largeur: 210, grand: true }) : null,
-        bouton("Retour", mode === "mdj" ? accueil : menuSolo, { largeur: 230, grand: true, variante: "discret" }))));
+        rejouer ? bouton("Rejouer", rejouer, { largeur: 210, grand: true }) : null, bRetour)));
     document.body.append(v); nettoyageEcran.push(() => v.remove());
   }
   maj();
@@ -1133,11 +1161,6 @@ function resumePartie(x) {
   o = superposition(h("div.resume-partie", {}, ...corps), largeur); o.classList.add("voile-resume"); o.onclick = e => { if (e.target === o) o.remove(); }; o.montrer();
 }
 // 10.1 : mot du jour réservé aux comptes (un joueur qui jouait sans être connecté restait bloqué pour la journée en se connectant)
-// 11.12 : vérification de la connexion (n'importe quelle réponse du serveur = en ligne)
-async function enLigne() {
-  if (!navigator.onLine) return false;
-  try { await fetchLimite(`${FB.base()}.json?shallow=true`, {}, 4000); return true; } catch (e) { return false; }  // n'importe quelle réponse du serveur (même un refus) = en ligne
-}
 async function demanderCompteMdj() {
   if (await dialogue("Mot du jour", "Le mot du jour se joue avec un compte : ton résultat compte dans le classement de la semaine et te suit sur tous tes appareils.",
     [["Annuler", false, "discret"], ["Se connecter", true]])) ouvrirCompte(() => (Compte.email() ? solo("mdj") : accueil()));
@@ -1865,9 +1888,9 @@ function blocGrilleAmi(g, moi = false) {
 // fiche joueur : ancienneté, meilleure série, record marathon ; « Ajouter en ami »
 let ficheJeton = 0, ficheOuverte = null;  // 11.16 : une seule fiche à la fois (plusieurs clics de suite : la dernière gagne)
 async function ficheJoueur(uid) {
-  const mon = ++ficheJeton; if (ficheOuverte) { ficheOuverte.remove(); ficheOuverte = null; }
+  const mon = ++ficheJeton, la = endroit(); if (ficheOuverte) { ficheOuverte.remove(); ficheOuverte = null; }
   const [pr, cm, cr, places] = await Promise.all([FB.get(`${SOCLE}profils/${uid}`).then(x => x || FB.get(`${V7}profils/${uid}`)), FB.get(`classements/mdj/${uid}`), FB.get(`classements/marathon/${uid}`), Classements.places().catch(() => ({}))]);
-  if (mon !== ficheJeton) return;
+  if (mon !== ficheJeton || endroit() !== la) return;  // (11.27 : partie lancée entre-temps : la fiche ne s'ouvre pas dessus)
   const p = pr || {}, nom = capitaliser(p.pseudo || (cm || {}).pseudo || (cr || {}).pseudo || "?");
   const depuis = p.cree ? new Date(p.cree).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : null;
   const moi = uid === FB.uid, msg = h("div.gras", { style: { fontSize: "14px", minHeight: "18px", color: "var(--succes)" } });
@@ -1884,7 +1907,7 @@ async function ficheJoueur(uid) {
     else if (!fini && (cm || {}).jour === auj) grilleAmi = h("div.t2.grille-ami-verrou", {}, "🔒 Finis le mot du jour pour voir sa grille");
     else if (fini && (cm || {}).jour === auj) grilleAmi = h("div.t2.grille-ami-verrou", {}, "Sa grille apparaîtra à sa prochaine connexion");
   }
-  if (mon !== ficheJeton) return;
+  if (mon !== ficheJeton || endroit() !== la) return;  // (11.27 : partie lancée entre-temps : la fiche ne s'ouvre pas dessus)
   let o;
   const btns = [bouton("Fermer", () => { o.remove(); if (ficheOuverte === o) ficheOuverte = null; }, { variante: "discret", largeur: 120 })];
   if (ami) msg.textContent = "Vous êtes amis ✓";
@@ -1977,17 +2000,15 @@ const Notifs = {
     if (!(this.possible() || this.iosNavigateur()) || this.bloquees() || await this.actives()) return;
     if (!enAccueil || document.querySelector(".voile:not(.cache)")) return;
     this.invitee = true; majConfig({ notifs_invite_t: Date.now() });
-    let jamais = false;
     const v = await new Promise(fin => {
-      const fermer = x => { o.remove(); fin(x); };
+      const fermer = x => { o.remove(); fin(x); }, plusTard = bouton("Plus tard", () => fermer(false), { variante: "discret", largeur: 130 }); plusTard.classList.add("dlg-non");  // (« retour » du téléphone : comme « Plus tard »)
       const o = superposition(h("div.col.dialogue", {}, h("div.titre", { style: { fontSize: "25px" } }, "Activer les notifications ?"),
         h("div.t2", { style: { margin: "6px 0 14px" } }, "Reçois une alerte pour le mot du jour, les invitations et les demandes d'amis."),
-        ligneReglage("cloche", "Ne plus me demander", interrupteur(false, x => { jamais = x; })),
+        ligneReglage("cloche", "Ne plus me demander", interrupteur(false, x => majConfig({ notifs_invite_non: x || null }))),  // 11.27 : retenu dès qu'on le touche (perdu si on fermait la fenêtre autrement que par « Plus tard »)
         h("div.ligne", { style: { gap: "10px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "16px" } },
-          bouton("Plus tard", () => fermer(false), { variante: "discret", largeur: 130 }), bouton("Activer", () => fermer(true), { largeur: 130 }))), 480);
+          plusTard, bouton("Activer", () => fermer(true), { largeur: 130 }))), 480);
       nettoyageEcran.push(() => fermer(false)); o.montrer();
     });
-    if (jamais) majConfig({ notifs_invite_non: true });
     if (v) reglages();
   },
   async desactiver() {
@@ -2948,10 +2969,12 @@ async function resultats() {
 /* ------------------------------------------------------------------ pas de zoom de la page (double appui, pincement)
    touch-action: manipulation (style.css) suffit sur Android et iOS récents ; ceci couvre les navigateurs qui l'ignorent. */
 {
-  let dernier = 0;
+  let dernier = 0, x0 = 0, y0 = 0;
+  document.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true, capture: true });
   document.addEventListener("touchend", e => {
-    const t = Date.now(), cible = e.target;
-    if (t - dernier < 350 && cible && !cible.closest("input, textarea, select, .touche")) { e.preventDefault(); cible.click && cible.click(); }  // 2e appui rapide : un clic, pas un zoom
+    const t = Date.now(), cible = e.target, p = e.changedTouches[0];
+    if (Math.hypot(p.clientX - x0, p.clientY - y0) > 10) { dernier = 0; return; }  // 11.27 : un glissé n'est pas un appui (deux glissés rapides dans une liste ouvraient la ligne sous le doigt)
+    if (t - dernier < 350 && cible && !cible.closest("input, textarea, select, .touche")) { e.preventDefault(); ((cible.closest("svg") || {}).parentElement || cible).click(); }  // 2e appui rapide : un clic, pas un zoom (11.27 : sur une icône aussi, il était perdu)
     dernier = t;
   }, { passive: false });
   document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });

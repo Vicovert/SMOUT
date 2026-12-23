@@ -1,0 +1,102 @@
+// 11.27 : bugs trouvés pendant la passe globale (écrans, retour du téléphone, défilement, deux onglets, réseau lent). Chaque essai a sa propre page, tous en parallèle.
+// Un seul essai : node passe_web.js "mot de son nom"
+const puppeteer = require("puppeteer-core");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
+const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i !== "" ? "  — " + i : "")); };
+(async () => {
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
+  const err = [], ev = (p, f, ...a) => p.evaluate(f, ...a), J = JSON.stringify;
+  const attendre = async (p, f, t = 10000, ...a) => { const fin = Date.now() + t; while (Date.now() < fin) { try { if (await ev(p, f, ...a)) return true; } catch (e) {} await sleep(80); } return false; };
+  const ouvrir = async ({ ctx, conf = {}, tel = true, haut = 844, compteMdj = true, site = SITE, avant } = {}) => {
+    const p = await (ctx || await b.createBrowserContext()).newPage(); await p.setViewport(tel ? { width: 390, height: haut, isMobile: true, hasTouch: true } : { width: 1280, height: haut }); p.on("pageerror", e => err.push(e.message)); p.on("dialog", d => d.accept());
+    await p.evaluateOnNewDocument((c, m) => { if (m) window.MDJ_SANS_COMPTE = true; if (!localStorage.getItem("i_test")) { localStorage.setItem("smout_config", JSON.stringify(Object.assign({ pseudo: "TEST" }, c))); localStorage.setItem("i_test", "1"); } }, conf, compteMdj);
+    if (avant) await avant(p); await p.goto(site, { waitUntil: "networkidle2" }); return p;
+  };
+  const enJeu = p => attendre(p, () => !!document.querySelector(".clavier")), jouer = async (p, m) => { await ev(p, m => { solo(m); }, m); return enJeu(p); };
+  const ecranActuel = p => ev(p, () => { const v = [...document.querySelectorAll(".voile:not(.cache)")].pop(), t = document.querySelector("#app").textContent; return v ? (/Le mot était/.test(v.textContent) ? "résultat" : "fenêtre") : document.querySelector(".clavier") ? "partie" : enAccueil ? "accueil" : /Partie normale/.test(t) ? "menu Solo" : /Statistiques/.test(t) ? "statistiques" : /Thèmes/.test(t) ? "thèmes" : t.slice(0, 40); });
+  const abandonner = async p => { await ev(p, () => document.querySelector("button.abandonner").click()); await sleep(150); await ev(p, () => document.querySelector(".voile:not(.cache) .dlg-oui").click()); await sleep(250); };
+  const taper = (p, m) => ev(p, m => { for (const key of [...m.slice(1), "Enter"]) document.onkeydown(new KeyboardEvent("keydown", { key })); }, m);
+  const geste = async (p, y0, y1) => { const c = p.cdp ||= await p.createCDPSession(), pt = y => [{ x: 190, y, id: 1 }]; await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt(y0) }); for (let i = 1; i <= 6; i++) { await c.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pt(y0 + (y1 - y0) * i / 6) }); await sleep(12); } await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
+  const retour = async p => { await ev(p, () => history.back()); await sleep(350); };
+  const ralentir = async (p, ms, filtre = () => true) => { p.lent = ms; await p.setRequestInterception(true); p.on("request", async r => { if (p.lent && r.url().includes(":9000/") && filtre(r)) await sleep(p.lent); r.continue().catch(() => {}); }); };
+  const hist = Array.from({ length: 12 }, (_, i) => ({ d: "2026-12-" + String(20 - i).padStart(2, "0"), g: "solo", m: "BATEAU", v: true, e: 3, s: 900, x: "", l: [["BARQUE", "bbaaam"], ["BATEAU", "bbbbbb"]], tl: [10, 20], t: 30 }));
+  const compte = async p => { await ev(p, () => FB.jeton()); await ev(p, m => Compte.creer(m, "secret1"), `passe${Math.random().toString(36).slice(2)}@test.fr`); await sleep(700); await ev(p, () => accueil()); await sleep(500); };
+
+  const essais = {
+    async "retour du téléphone sur le résultat"() {
+      const p = await ouvrir(); await p.touchscreen.tap(8, 300); await ev(p, () => menuSolo());
+      for (const [mode, attendu] of [["libre", "menu Solo"], ["mdj", "accueil"], ["marathon", "menu Solo"]]) {
+        await jouer(p, mode); await sleep(200); await abandonner(p); const avant = await ecranActuel(p); await retour(p); const apres = await ecranActuel(p);
+        ok(`résultat (${mode}) : « retour » du téléphone = bouton Retour`, avant === "résultat" && apres === attendu, `${avant} → ${apres}`);
+      }
+    },
+    async "défilement gardé"() {
+      for (const tel of [true, false]) {
+        const p = await ouvrir({ conf: { stats: { historique: hist } }, tel, haut: tel ? 844 : 700 }), y = () => ev(p, () => Math.round(scrollY)); await ev(p, () => statistiques()); await sleep(200); await ev(p, () => scrollTo(0, 99999)); await sleep(150);
+        const avant = await y(); await ev(p, () => [...document.querySelectorAll(".hist-l")].pop().click()); await sleep(250); const pendant = await y(); if (tel) { await geste(p, 300, 640); await geste(p, 60, 300); } else { await p.mouse.move(200, 60); await p.mouse.wheel({ deltaY: -400 }); } await sleep(400); const molette = await y();
+        await ev(p, () => [...document.querySelectorAll(".voile:not(.cache) button")].find(x => x.textContent === "Fermer").click()); await sleep(250); const apres = await y();
+        ok(`${tel ? "téléphone" : "ordinateur"} : ouvrir puis fermer une fenêtre garde la position dans la page`, avant > 100 && pendant === avant && apres === avant, `${avant} → ${pendant} → ${apres}`);
+        ok(`${tel ? "téléphone" : "ordinateur"} : la page ne défile pas derrière la fenêtre`, molette === avant, `${avant} → ${molette}`); await p.close();
+      }
+    },
+    async "glissés rapides"() {
+      const p = await ouvrir({ conf: { stats: { historique: hist } } }); await ev(p, () => { statistiques(); window.OUV = 0; const r = resumePartie; resumePartie = x => { OUV++; r(x); }; scrollTo(0, 500); }); await sleep(200);
+      for (let i = 0; i < 3; i++) { await geste(p, 640, 500); await sleep(50); } await sleep(400); ok("glissés rapides : aucune partie ne s'ouvre sans appui", (await ev(p, () => OUV)) === 0, `${await ev(p, () => OUV)} ouverture(s)`);
+      await ev(p, () => { document.querySelectorAll(".voile").forEach(v => v.remove()); }); await jouer(p, "libre"); await sleep(200);
+      const z = () => ev(p, () => Math.round((lireConfig().user_zoom || 1) * 100)), pos = await ev(p, () => { const r = document.querySelector('[aria-label="Agrandir"] svg').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+      const z0 = await z(); await p.touchscreen.tap(...pos); await sleep(60); await p.touchscreen.tap(...pos); await sleep(400); ok("deux appuis rapides sur « + » : les deux comptent, sans zoom de la page", (await z()) === z0 + 20 && (await ev(p, () => visualViewport.scale)) === 1, `${z0} → ${await z()} %`);
+    },
+    async "rechargement après la fin"() {
+      const p = await ouvrir(); await jouer(p, "marathon"); await sleep(200); await abandonner(p); await p.reload({ waitUntil: "networkidle2" }); await sleep(600);
+      ok("marathon terminé puis page rechargée : menu Solo, pas de nouvelle série lancée toute seule", (await ecranActuel(p)) === "menu Solo" && !(await ev(p, () => lireConfig().marathon_en_cours)), await ecranActuel(p));
+      await jouer(p, "mdj"); await sleep(200); await abandonner(p); await p.reload({ waitUntil: "networkidle2" }); await sleep(600); ok("mot du jour terminé puis page rechargée : accueil et résumé de la partie", (await ev(p, () => enAccueil && !!document.querySelector(".voile-resume:not(.cache) .resume-partie"))), await ecranActuel(p));
+    },
+    async "marathon dans deux onglets"() {
+      const ctx = await b.createBrowserContext(), A = await ouvrir({ ctx, tel: false, haut: 860 }), motDe = p => ev(p, () => (lireConfig().marathon_en_cours || {}).mot), mots = p => ev(p, () => marathon && marathon.mots);
+      await jouer(A, "marathon"); await sleep(300); const m1 = await motDe(A), B = await ouvrir({ ctx, tel: false, haut: 860 }); await jouer(B, "marathon"); await sleep(300);
+      ok("deux onglets : le second reprend la même série, au même mot", (await motDe(B)) === m1);
+      await taper(B, m1); await attendre(B, m => (lireConfig().marathon_en_cours || {}).mot && lireConfig().marathon_en_cours.mot !== m, 5000, m1); await sleep(300); await A.bringToFront(); await sleep(900);
+      const m2 = await motDe(A), grilleA = await ev(A, () => document.querySelector(".grille").cases[0][0].textContent + document.querySelector(".grille").cases[0].length); ok("mot trouvé dans l'un : l'autre passe au même mot suivant (pas de mot joué deux fois)", (await mots(A)) === 1 && grilleA === m2[0] + m2.length, `${await mots(A)} mot, ${grilleA} pour ${m2}`);
+      await B.bringToFront(); await sleep(900); await abandonner(B); const parties = await ev(B, () => lireStats().marathon.parties); await A.bringToFront(); await sleep(1500);
+      const e = await ecranActuel(A); ok("série perdue dans l'un : elle s'arrête aussi dans l'autre", e !== "partie" && !(await ev(A, () => lireConfig().marathon_en_cours)), e);
+      if (e === "fenêtre") await ev(A, () => document.querySelector(".voile:not(.cache) .dlg-oui").click()); await sleep(200); ok("série comptée une seule fois, puis menu Solo", parties === 1 && (await ev(A, () => lireStats().marathon.parties)) === 1 && (await ecranActuel(A)) === "menu Solo", `${parties} partie, ${await ecranActuel(A)}`);
+    },
+    async "ne plus me demander"() {
+      for (const cas of ["retour du téléphone", "appli fermée", "Plus tard"]) {
+        const ctx = await b.createBrowserContext(), p = await ouvrir({ ctx, site: SITE + "&invite=1" }); await p.touchscreen.tap(8, 300);
+        await ev(p, () => { Notifs.possible = () => true; Notifs.bloquees = () => false; Notifs.actives = async () => false; Notifs.invitee = false; Notifs.inviter(); }); await attendre(p, () => /Activer les notifications/.test(document.querySelector(".voile:not(.cache)")?.textContent || ""), 6000);
+        await ev(p, () => document.querySelector(".voile:not(.cache) .rg-sw").click()); await sleep(100);
+        if (cas === "retour du téléphone") await retour(p); else if (cas === "Plus tard") await ev(p, () => [...document.querySelectorAll(".voile:not(.cache) button")].find(x => x.textContent === "Plus tard").click());
+        const ferme = cas === "appli fermée" || (await ecranActuel(p)) === "accueil"; await p.close(); const q = await ouvrir({ ctx }); ok(`« Ne plus me demander » puis ${cas} : le choix est gardé`, ferme && await ev(q, () => !!lireConfig().notifs_invite_non));
+      }
+    },
+    async "réseau lent"() {
+      const p = await ouvrir({ compteMdj: false }); await compte(p); await ralentir(p, 9000, r => r.method() === "GET" && /socle\/comptes\//.test(r.url()));
+      await ev(p, () => document.querySelector(".menu-ligne.mdj button, .mdj button, button.mdj")?.click()); await sleep(1200); const attente = await ev(p, () => enAccueil && /Chargement/.test(document.querySelector("#app").textContent)); ok("réseau lent : « Chargement… » pendant l'ouverture du mot du jour", attente);
+      await ev(p, () => themes()); await sleep(5500); ok("réseau lent : parti ailleurs entre-temps → le mot du jour ne s'ouvre pas par-dessus", (await ecranActuel(p)) === "thèmes", await ecranActuel(p));
+      await ev(p, () => accueil()); const t0 = Date.now(); await ev(p, () => { solo("mdj"); }); await enJeu(p); const d = Date.now() - t0; ok("réseau très lent : le mot du jour s'ouvre en moins de 6 s", d < 6000, `${d} ms`);
+      const t1 = Date.now(); await p.reload({ waitUntil: "domcontentloaded" }); await enJeu(p); ok("réseau très lent : page rechargée en pleine partie, reprise en moins de 7 s", Date.now() - t1 < 7000, `${Date.now() - t1} ms`);
+    },
+    async "fiche en retard"() {
+      const p = await ouvrir(); await ev(p, () => FB.jeton()); await ralentir(p, 1500, r => r.method() === "GET"); await ev(p, () => { ficheJoueur("quelquun"); }); await jouer(p, "libre"); await sleep(6500);
+      ok("réseau lent : une fiche demandée avant la partie ne s'ouvre pas pendant la partie", (await ecranActuel(p)) === "partie", await ecranActuel(p));
+      await ev(p, () => accueil()); await ev(p, () => { ficheJoueur("quelquun"); }); ok("réseau lent : la fiche s'ouvre si on est resté sur la page", await attendre(p, () => !!document.querySelector(".fiche-joueur:not(.cache), .voile:not(.cache) .fiche"), 9000));
+    },
+    async "mots ratés"() {
+      let rater = 2; const p = await ouvrir({ avant: async p => { await p.setRequestInterception(true); p.on("request", r => { if (/mots.*\.txt/.test(r.url()) && rater > 0) { rater--; return r.respond({ status: 503, contentType: "text/html", body: "<html>\nindisponible\n</html>" }); } r.continue().catch(() => {}); }); } });
+      await ev(p, () => { solo("libre").catch(() => {}); }); ok("liste des mots ratée au premier essai : la partie s'ouvre quand même", await enJeu(p) && await ev(p, () => MOTS.liste.length > 20000), await ev(p, () => MOTS.liste.length));
+      let coupe = true; const q = await ouvrir({ avant: async p => { await p.setBypassServiceWorker(true); await p.setRequestInterception(true); p.on("request", r => { if (coupe && /mots.*\.txt/.test(r.url())) return r.abort(); r.continue().catch(() => {}); }); } }); await ev(q, () => { solo("libre").catch(() => {}); });
+      ok("liste des mots impossible à charger : un message l'explique", await attendre(q, () => /mots/i.test(document.querySelector(".voile:not(.cache)")?.textContent || ""), 9000), await ecranActuel(q));
+      await ev(q, () => document.querySelector(".voile:not(.cache) .dlg-oui")?.click()); coupe = false; await ev(q, () => { solo("libre").catch(() => {}); }); ok("réseau revenu : la partie s'ouvre à l'appui suivant, sans recharger la page", await enJeu(q));
+    },
+    async "fenêtre ouverte sur l'accueil"() {
+      const p = await ouvrir(); await compte(p); await ev(p, () => { informer("Test", "Fenêtre"); }); await sleep(150); await ev(p, async () => { const o = Compte.donnees(); const d = JSON.parse(o); d.smout_config.user_zoom = 1.3; await FB.ok("PUT", `/socle/comptes/${FB.uid}/smout`, { maj: { ".sv": "timestamp" }, donnees: JSON.stringify(d) }); await Compte.tirer(); }); await sleep(400);
+      ok("avancement reçu d'un autre appareil : la fenêtre ouverte sur l'accueil ne se ferme pas toute seule", (await ecranActuel(p)) === "fenêtre" && (await ev(p, () => lireConfig().user_zoom)) === 1.3, await ecranActuel(p));
+    },
+  };
+  const noms = Object.keys(essais).filter(n => !process.argv[2] || n.includes(process.argv[2]));
+  await Promise.all(noms.map(n => essais[n]().catch(e => ok(n + " : essai interrompu", false, e.message))));
+  ok("aucune erreur JavaScript", !err.length, err.join(" | "));
+  console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);
+})().catch(e => { console.log("EXCEPTION", e); process.exit(1); });
