@@ -155,6 +155,7 @@ const capitaliser = s => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(
 /* ------------------------------------------------------------------ configuration (équivalent de config.json) */
 const CLE_CONFIG = "smout_config";
 const lireConfig = () => { try { return JSON.parse(localStorage.getItem(CLE_CONFIG)) || {}; } catch (e) { return {}; } };
+const MEMOIRE = (() => { try { localStorage.setItem("smout_essai", "1"); localStorage.removeItem("smout_essai"); return true; } catch (e) { return false; } })();  // l'appareil enregistre (faux : stockage bloqué par le navigateur)
 const APRES_MAJ_CONFIG = [];  // fonctions appelées avec les clés modifiées (Compte : envoi de l'avancement au compte)
 function majConfig(v) { const c = Object.assign(lireConfig(), v); try { localStorage.setItem(CLE_CONFIG, JSON.stringify(c)); } catch (e) {} for (const f of APRES_MAJ_CONFIG) { try { f(Object.keys(v)); } catch (e) {} } return c; }
 const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -770,11 +771,13 @@ async function solo(mode = "libre") {
   } finally { pretes(); }
   if (endroit() !== la) return;
   // 11.12 : Marathon gardé sur l'appareil (appli tuée en arrière-plan, autre écran) : on reprend la série au même mot, avec ses essais et son temps
+  // 11.27 : relue sur l'appareil à chaque mot : la série a pu avancer dans un autre onglet (id : la même série, pas une nouvelle)
   let repM = null;
-  if (mode === "marathon" && !marathon) {
+  if (mode === "marathon" && (MEMOIRE || !marathon)) {
     const sv = lireConfig().marathon_en_cours;
     if (sv && sv.etat && typeof sv.etat === "object" && Number.isFinite(sv.etat.score)) { marathon = Object.assign({ mots: 0, score: 0, temps: 0, detail: [] }, sv.etat); if (typeof sv.mot === "string" && MOTS.liste.includes(sv.mot)) repM = sv; }
     else marathon = { mots: 0, score: 0, temps: 0, detail: [] };
+    marathon.id ||= Math.random().toString(36).slice(2, 10);
   }
   if (mode !== "marathon") marathon = null;
   const conf = configSolo(); const auj = aujourdhui();
@@ -826,7 +829,7 @@ async function solo(mode = "libre") {
   const kb = clavier(ajouter, effacer, valider, kh);
   // 10.10 : « Abandonner » demande confirmation (un appui de trop dévoilait le mot)
   const abandon = h("button.lien.abandonner", { onclick: async () => { if (S.fini || S.confirme) return; S.confirme = true;
-    const ok = await confirmer("Abandonner ?", TEXTE_ABANDON[mode], "Abandonner", "Continuer"); S.confirme = false; if (ok && !S.fini) fin(false); } }, "Abandonner");
+    const ok = await confirmer("Abandonner ?", TEXTE_ABANDON[mode], "Abandonner", "Continuer"); S.confirme = false; if (ok && !S.fini && !autreOnglet()) fin(false); } }, "Abandonner");
   abandon.classList.add("gros"); abandon.innerHTML = svg("drapeau") + "<span>Abandonner</span>";  // 11.12 : bien visible (encadré, couleur du thème) dans tous les modes solo
   const titre = TITRES[mode] + (mode === "marathon" ? ` · mot ${marathon.mots + 1}` : "") + ` · ${mot.length} lettres` + (difficile ? " · difficile" : "");
   // taille de la grille (− 100 % +) et aide
@@ -846,19 +849,25 @@ async function solo(mode = "libre") {
       b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - b.moi + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
   }
   aide = fenetreAide();  // après ecran() : sinon le nettoyage de l'écran la supprimerait
-  const minuteur = setInterval(() => { if (S.fini) return; if (document.hidden) arreterChrono(); else repartirChrono(); /* (si le téléphone n'a pas prévenu) */ if (S.pause) return; const ec = tempsJoue(); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); if (mode === "marathon") { sauverMarathon(ec); if (ec > 0 && ec % 60 === 0 && marathon && marathon.mots > 0) Classements.direct(marathon.score, marathon.mots); } }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
+  const minuteur = setInterval(() => { if (S.fini) return; if (document.hidden) arreterChrono(); else repartirChrono(); /* (si le téléphone n'a pas prévenu) */ if (S.pause) return; const ec = tempsJoue(); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); if (mode === "marathon") { if (autreOnglet()) return; sauverMarathon(ec); if (ec > 0 && ec % 60 === 0 && marathon && marathon.mots > 0) Classements.direct(marathon.score, marathon.mots); } }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
   // 11.12 : mot du jour sur plusieurs appareils du compte. En quittant l'appli (arrière-plan, autre fenêtre), le temps et les essais partent au compte :
   // l'autre appareil reprend au bon temps (avant, seul le temps du dernier essai validé partait : changer d'appareil faisait perdre le temps passé depuis
   // et le temps enregistré était trop court). En revenant, l'appareil relit le compte : partie avancée ou finie ailleurs → l'écran est refait.
   let relecture = false;
   const partir = () => { if (mode === "mdj" && !S.fini && Compte.email()) { sauverMdj(); Compte.pousser(); } };
-  // 11.12 : autre onglet du même appareil (appli installée + navigateur partagent leurs données) : mot du jour fini ou plus avancé là-bas → écran refait
-  // (avant, on pouvait finir le mot dans un onglet puis le retaper dans l'autre : partie comptée deux fois)
+  // 11.12 : autre onglet du même appareil (appli installée + navigateur partagent leurs données) : partie finie ou plus avancée là-bas → écran refait
+  // (avant, on pouvait finir le mot dans un onglet puis le retaper dans l'autre : partie comptée deux fois). 11.27 : le Marathon aussi
+  const ailleurs = () => {
+    const c = lireConfig(), plus = x => x && Array.isArray(x.lignes) && x.lignes.length > S.lignes.length;
+    if (mode === "mdj") return c.last_mdj === auj ? "finie" : (c.mdj_en_cours || {}).date === auj && plus(c.mdj_en_cours) ? "avancee" : null;
+    if (mode !== "marathon" || !marathon || !MEMOIRE) return null;
+    const sv = c.marathon_en_cours, et = sv && sv.etat; if (!et || et.id !== marathon.id) return "finie";
+    return et.mots > marathon.mots || (sv.mot && sv.mot !== mot) || plus(sv) ? "avancee" : null;
+  };
+  const serieFinieAilleurs = () => { marathon = null; menuSolo(); informer("Cette série s'est terminée dans un autre onglet.", "Marathon"); };
   const autreOnglet = () => {
-    if (mode !== "mdj" || S.fini) return false;
-    const c = lireConfig(), e = c.mdj_en_cours;
-    if (c.last_mdj !== auj && !(e && e.date === auj && Array.isArray(e.lignes) && e.lignes.length > S.lignes.length)) return false;
-    S.fini = true; solo("mdj"); return true;
+    const etat = S.fini ? null : ailleurs(); if (!etat) return false;
+    S.fini = true; if (mode === "marathon" && etat === "finie") serieFinieAilleurs(); else solo(mode); return true;
   };
   let attente = null; const stockage = e => { if (e.key === "smout_config" && !attente) attente = setTimeout(() => { attente = null; autreOnglet(); }, 400); };  // la fin d'une partie écrit en plusieurs fois : on attend la dernière
   const revenir = () => {
@@ -876,7 +885,7 @@ async function solo(mode = "libre") {
     addEventListener("pagehide", sortie); addEventListener("pageshow", repartirChrono); nettoyageEcran.push(() => { removeEventListener("pagehide", sortie); removeEventListener("pageshow", repartirChrono); }); }
   if (mode === "mdj") reprendreMdj();
   if (lecture) lecture.then(() => { if (S.fini || autreOnglet()) return; const s = tempsGarde(); if (!S.pause && s > tempsJoue()) placerChrono(s); });  // réponse du compte arrivée après l'ouverture : partie finie ou plus avancée ailleurs
-  if (mode === "marathon") { reprendreMarathon(); sauverMarathon(); }
+  if (mode === "marathon") { reprendreMarathon(); ecrireMarathon(); }
   document.onkeydown = e => {
     if (S.fini || S.confirme || e.ctrlKey || e.metaKey || e.altKey || !aide.classList.contains("cache")) return;
     const c = e.key.length === 1 ? e.key.normalize("NFD")[0].toUpperCase() : "";  // 11.12 : é, è, à, ç… → E, E, A, C (clavier d'ordinateur)
@@ -918,9 +927,8 @@ async function solo(mode = "libre") {
     else if (S.ligne + 1 >= essais) fin(false);
     else { S.ligne++; S.tape = [mot[0]]; sE.set(String(S.ligne + 1)); if (mode !== "mdj") sS.set(nombre(score(tempsJoue()))); maj(); if (mode === "mdj") { sauverMdj(); Compte.pousser(); } sauverMarathon(); }  // 11.12 : chaque essai part aussitôt au compte (pas seulement sur l'appareil)
   }
-  function sauverMarathon(ec = tempsJoue()) {
-    if (mode === "marathon" && marathon && !S.fini) majConfig({ marathon_en_cours: { etat: marathon, mot, essais, difficile, lignes: S.lignes.map(([t]) => t), tc: S.temps, inconnus: S.inconnus, ecoule: ec } });
-  }
+  function ecrireMarathon(ec = tempsJoue()) { majConfig({ marathon_en_cours: { etat: marathon, mot, essais, difficile, lignes: S.lignes.map(([t]) => t), tc: S.temps, inconnus: S.inconnus, ecoule: ec } }); }
+  function sauverMarathon(ec) { if (mode === "marathon" && marathon && !S.fini && !ailleurs()) ecrireMarathon(ec); }  // (jamais par-dessus une série finie ou plus avancée dans un autre onglet)
   function reprendreMarathon() {
     const sv = repM; if (!sv) return;
     const ec = Math.max(0, Number(sv.ecoule) || 0); placerChrono(ec); sT.set(mmss(ec)); S.inconnus = Number(sv.inconnus) || 0;
@@ -934,7 +942,7 @@ async function solo(mode = "libre") {
     S.tape = [mot[0]]; sE.set(String(S.ligne + 1)); sS.set(nombre(score(ec))); maj();
   }
   // Mot du jour en cours : essais validés, pénalités et temps écoulé (relus par reprendreMdj)
-  function sauverMdj() { majConfig({ mdj_en_cours: { date: auj, lignes: S.lignes.map(([t]) => t), tc: S.temps, penalite: S.penalite, ecoule: tempsJoue() } }); }
+  function sauverMdj() { if (!ailleurs()) majConfig({ mdj_en_cours: { date: auj, lignes: S.lignes.map(([t]) => t), tc: S.temps, penalite: S.penalite, ecoule: tempsJoue() } }); }
   // Mot du jour quitté avant d'avoir vu le mot : on retrouve ses essais, son score et son temps (jamais une grille vierge avec les indices en poche)
   function reprendreMdj() {
     const sauve = lireConfig().mdj_en_cours || {}, ecoule = tempsGarde();
@@ -963,7 +971,7 @@ async function solo(mode = "libre") {
         marathon.mots++; marathon.score += sc; sTot.set(nombre(marathon.score)); Classements.direct(marathon.score, marathon.mots);  // 11.18 : score en cours visible dans le classement
         majConfig({ marathon_en_cours: { etat: marathon } });  // 11.12 : mot trouvé gardé (appli tuée avant le mot suivant : un nouveau mot, pas le même)
         message(`Trouvé ! +${nombre(sc)} pts · mot suivant…`, "var(--succes)", 5000);
-        setTimeout(() => { if (marathon && document.body.contains(msg)) solo("marathon"); }, 1300); return;
+        setTimeout(() => { if (!marathon || !document.body.contains(msg)) return; if (ailleurs() === "finie") serieFinieAilleurs(); else solo("marathon"); }, 1300); return;
       }
       majConfig({ marathon_en_cours: null }); Classements.finDirect(); setTimeout(() => Classements.pousser().catch(() => {}), 300);  // 11.21 : record envoyé tout de suite (fiche et classement à jour)
       const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, { essais: conf.nb_essais, lmin: conf.nb_lettres_min, lmax: conf.nb_lettres_max, difficile: !!difficile }, { t: m.temps, w: m.detail });
@@ -2149,10 +2157,13 @@ const MULTI = {
 // 11.12 : score mémorisé pour « Reprendre » dès qu'il change (avant : toutes les 5 s seulement ; appli tuée juste après un point → ancien score
 // remis à la reprise, y compris celui de la partie précédente)
 function noterScore() { try { if (M.lobby && !M.spectateur) M.memoriser(); } catch (e) {} }
+// 11.27 : lecture redemandée tant qu'elle rate (réseau) et que l'écran attendu n'a pas changé. Avant, une seule lecture ratée au début d'une manche :
+// adversaires absents jusqu'à la suivante ; en fin de partie : résultats jamais affichés
+async function lirePartieSure(gen) { let d = null; while (gen === M.gen && !(d = await lirePartie())) await sommeil(400); return d; }
 async function partie() {
   const gen = ++M.gen;
-  await MOTS.pret;
-  const dm = await lirePartie();
+  while (gen === M.gen) { try { await MOTS.charger(); break; } catch (e) { await sommeil(1000); } }
+  const dm = await lirePartieSure(gen);
   if (gen !== M.gen) return;
   if (dm && dm.settings) adopterReglages(dm.settings);
   const conf = M.reglages, mode = conf.game_mode || "CLASSIQUE", piege = mode === "PIEGE";
@@ -2718,9 +2729,11 @@ async function partie() {
     msg.textContent = vic ? "Bien joué !" : "Manche terminée"; msg.style.color = vic ? "var(--succes)" : "var(--texte2)";
     lienDef.classList.remove("cache");
   }
+  // 11.27 : une seule fois par manche (réseau lent : le bouton revenait avant la réponse ; un 2e appui relançait la manche suivante avec un autre mot) ; envoi raté : le bouton revient
   async function clicSuivant() {
-    suivant.classList.add("cache");
-    const d = await lirePartie(); if (!d) return;
+    if (G.passe) return; G.passe = true; suivant.classList.add("cache");
+    const envoyer = async maj => { if (!(await FB.ok("PATCH", `lobbies/${M.lobby}`, maj))) G.passe = false; else if (maj.status === "finished") M.statut = "finished"; };
+    const d = await lirePartie(); if (!d) { G.passe = false; return; }
     const s = d.settings;
     if (RUSHS.includes(mode)) {
       const maxIdx = Math.max(0, G.rush, ...Object.values(d.players || {}).map(p => p.rush_index || 0));
@@ -2733,22 +2746,22 @@ async function partie() {
       s.elimines = [...(s.elimines || []), ...elim];
       // scores finaux écrits avec la fin de partie : 1 point par manche survécue (les survivants ont survécu à toutes)
       fin["settings/elimines"] = s.elimines; for (const v of vivants) fin[`players/${v}/score`] = Number(s.current_round);
-      if (vivants.length <= 1) { M.statut = "finished"; FB.patch(`lobbies/${M.lobby}`, fin); return; }
+      if (vivants.length <= 1) return envoyer(fin);
     }
     let actifsP = [];
     if (piege && Number(s.current_round) < Number(s.rounds)) {
       const pl = d.players || {}, maxMs = Math.max(0, ...Object.values(pl).map(v => v.last_seen || 0));
       actifsP = Object.keys(pl).filter(pid => maxMs - (pl[pid].last_seen || 0) <= 90000);
-      if (actifsP.length < 2) { M.statut = "finished"; FB.patch(`lobbies/${M.lobby}`, fin); return; }  // plus assez de joueurs pour former des paires
+      if (actifsP.length < 2) return envoyer(fin);  // plus assez de joueurs pour former des paires
     }
     if (Number(s.current_round) < Number(s.rounds)) {
       Object.assign(s, { rush_seed: 1000 + Math.floor(Math.random() * 999000), current_round: Number(s.current_round) + 1, start_time: FB.maintenant() });
       const maj = { settings: s, status: "playing", "partie/match_data": null, "partie/fini_states": null };
       if (fin[`partie/recap_manches/r${G.round}`]) maj[`partie/recap_manches/r${G.round}`] = fin[`partie/recap_manches/r${G.round}`];
       if (piege) { Object.assign(s, piegeReglages(s.piege_ordre || [], actifsP, s.current_round, s.rush_seed, s.start_time, s.piege_de)); Object.assign(maj, { "partie/piege_pret": null, "partie/piege_essais": null, "partie/piege_verdicts": null }); }
-      adopterReglages(s);
-      FB.patch(`lobbies/${M.lobby}`, maj);
-    } else { M.statut = "finished"; FB.patch(`lobbies/${M.lobby}`, fin); }
+      return envoyer(maj);
+    }
+    return envoyer(fin);
   }
   function pointsBlast(d) {
     const rw = d.round_wins || {}; let r = {};
@@ -2848,7 +2861,7 @@ async function partie() {
           derniere = derniere || vivants.length <= 1;
         }
         msg.textContent = t; msg.style.color = "var(--mal-t)";
-        if (M.estHote && suivant.classList.contains("cache")) { suivant.textContent = derniere ? "Voir les résultats" : "Manche suivante"; suivant.classList.remove("cache"); }
+        if (M.estHote && !G.passe && suivant.classList.contains("cache")) { suivant.textContent = derniere ? "Voir les résultats" : "Manche suivante"; suivant.classList.remove("cache"); }
       } else { msg.textContent = (G.elimine ? "Tu es éliminé : tu regardes la fin de la partie\n" : "") + `En attente des autres joueurs (${fc}/${actifs.length})`; msg.style.color = "var(--texte2)"; }
     }
     return true;
@@ -2884,7 +2897,7 @@ async function partie() {
 /* ---------- résultats */
 async function resultats() {
   const gen = ++M.gen;
-  const d = await lirePartie();
+  const d = await lirePartieSure(gen);
   if (!d || gen !== M.gen) return;
   const p = d.players || {}; if (!Object.keys(p).length) return;
   const s = d.settings || {}, mode = s.game_mode || "CLASSIQUE";

@@ -62,6 +62,12 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       const e = await ecranActuel(A); ok("série perdue dans l'un : elle s'arrête aussi dans l'autre", e !== "partie" && !(await ev(A, () => lireConfig().marathon_en_cours)), e);
       if (e === "fenêtre") await ev(A, () => document.querySelector(".voile:not(.cache) .dlg-oui").click()); await sleep(200); ok("série comptée une seule fois, puis menu Solo", parties === 1 && (await ev(A, () => lireStats().marathon.parties)) === 1 && (await ecranActuel(A)) === "menu Solo", `${parties} partie, ${await ecranActuel(A)}`);
     },
+    async "stockage bloqué"() {
+      const p = await ouvrir({ avant: p => p.evaluateOnNewDocument(() => { Storage.prototype.setItem = () => { throw new Error("bloqué"); }; }) });
+      await ev(p, () => { const e0 = evaluer; evaluer = (t, m) => { window.MOT = m; return e0(t, m); }; }); await jouer(p, "marathon"); await sleep(2300); const avant = await ecranActuel(p);
+      const essai = await ev(p, () => { const l = document.querySelector(".grille").cases[0]; return MOTS.liste.find(m => m[0] === l[0].textContent && m.length === l.length); }); await taper(p, essai); await sleep(200); const m = await ev(p, () => MOT); if (m !== essai) await taper(p, m); await sleep(2000);
+      ok("navigateur qui bloque l'enregistrement : le marathon continue quand même, mot après mot", avant === "partie" && (await ecranActuel(p)) === "partie" && (await ev(p, () => marathon && marathon.mots)) === 1, `${avant}, ${await ecranActuel(p)}, ${await ev(p, () => marathon && marathon.mots)} mot`);
+    },
     async "ne plus me demander"() {
       for (const cas of ["retour du téléphone", "appli fermée", "Plus tard"]) {
         const ctx = await b.createBrowserContext(), p = await ouvrir({ ctx, site: SITE + "&invite=1" }); await p.touchscreen.tap(8, 300);

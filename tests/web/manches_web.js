@@ -1,0 +1,50 @@
+// 11.27 : changement de manche et fin de partie quand le réseau est lent ou rate une lecture (deux salons de deux joueurs, en parallèle).
+const puppeteer = require("puppeteer-core");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
+const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i !== "" ? "  — " + i : "")); };
+(async () => {
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"] });
+  const err = [], ev = (p, f, ...a) => p.evaluate(f, ...a);
+  const attendre = async (p, f, t = 12000, ...a) => { const fin = Date.now() + t; while (Date.now() < fin) { try { if (await ev(p, f, ...a)) return true; } catch (e) {} await sleep(80); } return false; };
+  const joueur = async (nom, tel) => {
+    const p = await (await b.createBrowserContext()).newPage(); await p.setViewport(tel ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 860 }); p.on("pageerror", e => err.push(e.message));
+    await p.evaluateOnNewDocument(n => { if (!localStorage.getItem("i_test")) { localStorage.setItem("smout_config", JSON.stringify({ pseudo: n })); localStorage.setItem("i_test", "1"); } }, nom); await p.goto(SITE, { waitUntil: "networkidle2" }); await ev(p, () => FB.jeton()); return p;
+  };
+  const partieADeux = async (n, manches) => {
+    const s = Math.random().toString(36).slice(2, 6).toUpperCase(), A = await joueur("ALI" + s, false), B = await joueur("BOB" + s, true);
+    await ev(A, () => multiAccueil()); await attendre(A, () => !!document.querySelector("button.a-creer")); await ev(A, () => document.querySelector("button.a-creer").click()); await sleep(300);
+    await ev(A, () => [...document.querySelectorAll("button")].find(x => x.textContent === "Créer le salon").click()); await attendre(A, () => !!M.lobby && !!document.querySelector('[data-cle="rounds"] button'));
+    await ev(A, r => { for (let i = 0; i < 12; i++) { const t = document.querySelector('[data-cle="rounds"]'), bs = [...t.querySelectorAll("button")]; if (t.valeur === r) break; (t.valeur > r ? bs[0] : bs[bs.length - 1]).click(); } }, manches); await sleep(300);
+    const code = await ev(A, () => M.lobby); await ev(B, c => M.entrerParCode(c), code); await attendre(A, () => M.nbJoueurs >= 2 && !document.querySelector(".salon-partie button.lancer")?.disabled); await ev(A, () => document.querySelector(".salon-partie button.lancer").click());
+    const lance = (await Promise.all([A, B].map(p => attendre(p, () => !!M.G && !!document.querySelector(".clavier"))))).every(Boolean); if (!lance) throw new Error("partie non lancée"); return [A, B];
+  };
+  const trouver = p => ev(p, () => { for (const key of [...M.G.mot.slice(1), "Enter"]) document.onkeydown(new KeyboardEvent("keydown", { key })); });
+  const visible = (p, t) => attendre(p, t => [...document.querySelectorAll("button")].some(x => x.textContent === t && x.offsetParent), 12000, t), clic = (p, t) => ev(p, t => [...document.querySelectorAll("button")].find(x => x.textContent === t).click(), t);
+
+  const essais = {
+    async "hôte sur un réseau lent"() {
+      const [A, B] = await partieADeux("lent", 5); await trouver(A); await trouver(B); await visible(A, "Manche suivante");
+      await A.setRequestInterception(true); A.on("request", async r => { if (r.url().includes(":9000/") && r.method() !== "GET") await sleep(1500); r.continue().catch(() => {}); });  // ses écritures mettent 1,5 s à arriver
+      await ev(B, () => { window.VUS = []; setInterval(() => { const x = M.G && `${M.G.round} ${M.G.mot}`; if (x && VUS[VUS.length - 1] !== x) VUS.push(x); }, 20); });
+      await ev(A, () => { window.CLICS = 0; setInterval(() => { const x = [...document.querySelectorAll("button")].find(x => x.textContent === "Manche suivante"); if (x && x.offsetParent && M.G.round === 1) { CLICS++; x.click(); } }, 100); });
+      await attendre(B, () => VUS.length >= 2); await sleep(4000); const vus = await ev(B, () => VUS);
+      ok("hôte sur un réseau lent : « Manche suivante » ne compte qu'une fois", (await ev(A, () => CLICS)) === 1 && vus.length === 2 && vus[1].startsWith("2 "), `${await ev(A, () => CLICS)} appui(s), l'autre joueur voit : ${vus.join(" → ")}`);
+      ok("les deux joueurs ont le même mot à la manche 2", (await ev(A, () => M.G.round + " " + M.G.mot)) === vus[vus.length - 1]);
+    },
+    async "envoi raté"() {
+      const [A, B] = await partieADeux("rate", 5); await trouver(A); await trouver(B); await visible(A, "Manche suivante");
+      let rater = 1; await A.setRequestInterception(true); A.on("request", r => { if (rater && r.method() === "PATCH" && /current_round/.test(r.postData() || "")) { rater--; return r.abort(); } r.continue().catch(() => {}); });
+      await clic(A, "Manche suivante"); ok("changement de manche raté (réseau) : le bouton revient et marche au 2e appui", await visible(A, "Manche suivante") && !(await clic(A, "Manche suivante")) && await attendre(B, () => M.G.round === 2), `manche ${await ev(B, () => M.G.round)}`);
+    },
+    async "lecture ratée"() {
+      const [A, B] = await partieADeux("lecture", 2); await ev(B, () => { window.RATER = 0; const lire = M.lireSalon; M.lireSalon = async function () { if (RATER > 0) { RATER--; return null; } return lire.call(M); }; const p0 = partie, r0 = resultats; partie = function () { RATER = 2; return p0(); }; resultats = function () { RATER = 2; return r0(); }; });
+      await trouver(A); await trouver(B); await visible(A, "Manche suivante"); await clic(A, "Manche suivante"); await attendre(B, () => M.G.round === 2);
+      ok("lecture ratée au début d'une manche : les adversaires s'affichent quand même", await attendre(B, () => document.querySelectorAll(".adv").length === 1, 4000), `${await ev(B, () => document.querySelectorAll(".adv").length)} affiché`);
+      await trouver(A); await trouver(B); await visible(A, "Voir les résultats"); await clic(A, "Voir les résultats"); ok("lecture ratée en fin de partie : les résultats s'affichent quand même", await attendre(B, () => /remporte la partie|Égalité/i.test(document.querySelector("#app").textContent), 6000));
+    },
+  };
+  await Promise.all(Object.keys(essais).filter(n => !process.argv[2] || n.includes(process.argv[2])).map(n => essais[n]().catch(e => ok(n + " : essai interrompu", false, e.message))));
+  ok("aucune erreur JavaScript", !err.length, err.join(" | "));
+  console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);
+})().catch(e => { console.log("EXCEPTION", e); process.exit(1); });
