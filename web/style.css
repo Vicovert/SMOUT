@@ -405,6 +405,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 /* page de jeu multijoueur sur ordinateur : ma grille à gauche des adversaires ; 11.27 : au-dessus d'eux si la fenêtre est réduite en cours de manche */
 .jeu-large { flex: 1; min-width: 320px; }
 @media (max-width: 900px) { .jeu-large { flex-basis: 100%; } }
+.jeu-large > div, .jeu-large .clavier { max-width: 100%; }  /* 11.28 : clavier agrandi : jamais plus large que sa colonne (à côté des adversaires et du chat) */
 /* page de jeu multijoueur sur téléphone (8.18) : adversaires en haut, ma grille au milieu, clavier en bas, sans défiler */
 .jeu-tel { display: flex; flex-direction: column; align-items: center; }
 .jeu-tel .stats { margin-top: 0; }
