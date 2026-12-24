@@ -402,6 +402,9 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 @media (max-width: 520px) { .joueur { height: 44px; margin: 3px 0; } }
 @media (max-width: 520px) { .entete .milieu { font-size: 13px; } }
 
+/* page de jeu multijoueur sur ordinateur : ma grille à gauche des adversaires ; 11.27 : au-dessus d'eux si la fenêtre est réduite en cours de manche */
+.jeu-large { flex: 1; min-width: 320px; }
+@media (max-width: 900px) { .jeu-large { flex-basis: 100%; } }
 /* page de jeu multijoueur sur téléphone (8.18) : adversaires en haut, ma grille au milieu, clavier en bas, sans défiler */
 .jeu-tel { display: flex; flex-direction: column; align-items: center; }
 .jeu-tel .stats { margin-top: 0; }
@@ -518,6 +521,9 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .cl-note { font-size: 12px; color: var(--texte2); margin-top: 8px; min-height: 14px; }
 .page.avec-cl { position: relative; }
 .cl-cote { position: absolute; top: 90px; } .cl-droite { right: 28px; } .cl-gauche { left: 28px; }
+/* 11.27 : Marathon : classement en colonne à partir de 1180 px, en une ligne sous les stats en dessous (choisi ici : suit la fenêtre quand elle change de largeur) */
+@media (min-width: 1180px) { .page.cl-a-gauche > .centre { padding-left: 340px !important; } .cl-l.cl-direct { display: none; } }
+@media (max-width: 1179.98px) { .cl-cote { display: none; } }
 .cl-dessous { width: min(800px, 100%); margin-top: 14px; }
 @media (min-width: 761px) { .cl-dessous { width: 460px; } .classement-mdj.cl-dessous { width: 580px; } }  /* 9.9 : sous les cartes, centré, moins large sur grand écran */
 .fiche { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
@@ -528,7 +534,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .podium-coupes .pc-n { font-family: var(--f-chiffres); font-weight: 700; font-size: 16px; line-height: 1; color: var(--texte); min-width: 1.2em; text-align: left; }  /* 9.25 : plus d'air entre l'intitulé et le chiffre */
 .fiche .stats2 { display: flex; gap: 26px; margin: 8px 0 6px; align-items: center; justify-content: center; }  /* 9.25 : les trois blocs (intitulé + chiffre) sont centrés verticalement les uns par rapport aux autres */
 .tuile.mini { font-size: calc(var(--t) * 0.72); font-weight: 700; }
-.page.cl-a-droite > .centre { padding-right: 460px !important; } .page.cl-a-droite .menu-ligne { width: min(796px, calc(100vw - 520px)); }  /* 9.8 : cartes un peu moins larges à côté du classement */ .page.cl-a-gauche > .centre { padding-left: 340px !important; }
+.page.cl-a-droite > .centre { padding-right: 460px !important; } .page.cl-a-droite .menu-ligne { width: min(796px, calc(100vw - 520px)); }  /* 9.8 : cartes un peu moins larges à côté du classement */
 @media (max-width: 760px) {  /* 9.8 : 3 colonnes du mot du jour sur téléphone, le nom garde sa place */
   .classement-mdj .cl-l { gap: 6px; padding: 0 4px; } .classement-mdj .cl-tete { gap: 6px; padding: 0 4px 4px; }
   .cl-c1 { width: 50px; } .cl-cm { width: 50px; } .cl-c2 { width: 72px; } .cl-ct { width: 44px; }

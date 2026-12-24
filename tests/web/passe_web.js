@@ -110,6 +110,18 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
         for (const m of ["libre", "marathon"]) { await ev(p, () => accueil()); await jouer(p, m); await sleep(300); const [g, d, L] = await ev(p, () => { const r = document.querySelector(".zone-grille .grille").getBoundingClientRect(); return [r.left, r.right, Math.max(innerWidth, document.scrollingElement.scrollWidth)]; }); ok(`taille 160 %, ${m}, mot de ${n} lettres à ${l} px : la grille reste entière à l'écran`, g >= 0 && d <= l && L === l, `${Math.round(g)} → ${Math.round(d)}`); }
       }));
     },
+    async "fenêtre redimensionnée"() {
+      await Promise.all(["libre", "marathon"].map(async m => {
+        const p = await ouvrir({ tel: false, haut: 900, conf: { nb_lettres_min: 9, nb_lettres_max: 9 } }); await p.setViewport({ width: 1500, height: 900 }); await jouer(p, m); const r = [];
+        for (const l of [960, 700, 420, 1500]) {
+          await p.setViewport({ width: l, height: 900 }); await sleep(400);
+          r.push(...await ev(p, () => { const q = s => { const e = document.querySelector(s), x = e && e.getBoundingClientRect(); return x && x.width ? x : null; }, g = q(".zone-grille .grille"), k = q(".clavier"), c = q(".cl-cote"), d = q(".cl-direct"), x = [];
+            if (g.left < 0 || g.right > innerWidth || k.left < 0 || k.right > innerWidth || document.scrollingElement.scrollWidth > innerWidth) x.push(`${innerWidth} px : coupé (grille ${Math.round(g.left)} → ${Math.round(g.right)}, clavier ${Math.round(k.left)} → ${Math.round(k.right)})`);
+            if (c && c.right > Math.min(g.left, k.left) && c.bottom > g.top) x.push(`${innerWidth} px : classement sur la grille`); if (document.querySelector(".cl-l.moi") && !c === !d) x.push(`${innerWidth} px : classement affiché ${c ? "deux fois" : "nulle part"}`); return x; }));
+        }
+        ok(`fenêtre de l'ordinateur réduite puis agrandie en pleine partie (${m}) : rien n'est coupé ni recouvert`, !r.length, r.join(" ; "));
+      }));
+    },
     async "mots ratés"() {
       let rater = 2; const p = await ouvrir({ avant: async p => { await p.setRequestInterception(true); p.on("request", r => { if (/mots.*\.txt/.test(r.url()) && rater > 0) { rater--; return r.respond({ status: 503, contentType: "text/html", body: "<html>\nindisponible\n</html>" }); } r.continue().catch(() => {}); }); } });
       await ev(p, () => { solo("libre").catch(() => {}); }); ok("liste des mots ratée au premier essai : la partie s'ouvre quand même", await enJeu(p) && await ev(p, () => MOTS.liste.length > 20000), await ev(p, () => MOTS.liste.length));

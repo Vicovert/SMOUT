@@ -23,6 +23,14 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
   const visible = (p, t) => attendre(p, t => [...document.querySelectorAll("button")].some(x => x.textContent === t && x.offsetParent), 12000, t), clic = (p, t) => ev(p, t => [...document.querySelectorAll("button")].find(x => x.textContent === t).click(), t);
 
   const essais = {
+    async "fenêtre redimensionnée"() {
+      const [A, B] = await partieADeux("fen", 1, 9), r = [];
+      for (const [p, tel, tailles] of [[A, false, [[960, 860], [700, 700], [420, 700], [1500, 860]]], [B, true, [[844, 390], [390, 844]]]]) for (const [l, h] of tailles) {
+        await p.setViewport({ width: l, height: h, isMobile: tel, hasTouch: tel }); await sleep(400);
+        const x = await ev(p, () => { const q = e => e.getBoundingClientRect(), g = q([...document.querySelectorAll(".grille:not(.mini)")].find(x => x.offsetParent)), k = q(document.querySelector(".clavier")); return g.left < 0 || g.right > innerWidth || g.width < 150 || k.left < 0 || k.right > innerWidth || document.scrollingElement.scrollWidth > innerWidth ? `${innerWidth} px : grille ${Math.round(g.left)} → ${Math.round(g.right)}, clavier ${Math.round(k.left)} → ${Math.round(k.right)}` : ""; }); if (x) r.push(x);
+      }
+      ok("fenêtre de l'ordinateur réduite, téléphone tourné en pleine manche : rien n'est coupé", !r.length, r.join(" ; "));
+    },
     async "grille agrandie"() {
       const [A, B] = await partieADeux("zoom", 1, 10);
       for (const [p, ou] of [[A, "ordinateur"], [B, "téléphone"]]) {

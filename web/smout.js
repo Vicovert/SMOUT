@@ -266,10 +266,10 @@ function successeur(joueurs, exclu = null, actifs = null) {
 }
 /* adversaires (mini-grilles) : [colonnes, taille de case, dense] qui remplissent au mieux la zone larg x haut (px) ; même calcul que disposition_adv de page_multi.py
    (dense : nom et score au-dessus de la grille, à partir de 3 adversaires si cela permet des cases plus grandes) */
-function dispositionAdv(nb, essais, longueur, larg, haut, plafondMax = 0) {  // plafondMax : cases plus grandes permises (vue spectateur, 9.1)
+function dispositionAdv(nb, essais, longueur, larg, haut, plafondMax = 0, denses = nb >= 3 ? [false, true] : [false]) {  // plafondMax : cases plus grandes permises (vue spectateur, 9.1) ; denses : présentations permises
   if (nb <= 0) return [1, 14, false];
   const plafond = plafondMax || { 1: 30, 2: 24 }[nb] || 20; let meilleur = null;
-  for (const dense of nb >= 3 ? [false, true] : [false]) for (let cols = 1; cols <= Math.min(nb, 4); cols++) {
+  for (const dense of denses) for (let cols = 1; cols <= Math.min(nb, 4); cols++) {
     const rangs = Math.ceil(nb / cols);
     for (let t = plafond; t > 5; t--) {
       const lb = longueur * (t + 3) + (dense ? 8 : 124), hb = Math.max(essais * (t + 3) + (dense ? 52 : 0), 66);
@@ -681,6 +681,8 @@ function fenetreAide() {
   return o;
 }
 const hauteurFenetre = () => Math.max(560, window.innerHeight);
+// 11.27 : fenêtre redimensionnée ou téléphone tourné pendant une partie : f() remet les cases à la bonne taille (elles restaient trop grandes, donc coupées, jusqu'au mot suivant)
+function surLargeur(f) { let l = innerWidth; const r = () => { if (innerWidth !== l) { l = innerWidth; f(); } }; addEventListener("resize", r); nettoyageEcran.push(() => removeEventListener("resize", r)); }
 
 /* ------------------------------------------------------------------ accueil */
 let themeActuel = D.theme_defaut;
@@ -749,7 +751,7 @@ function menuSolo() {
 // 9.9 : menus (accueil, Solo) : le classement sous les cartes, centré ; en partie (marathon), colonne sur le côté sur grand écran
 function placerClassement(b, cote, surLeCote = false) {
   const page = document.querySelector(".page"), place = page && page.querySelector(".cl-place");
-  if (surLeCote && window.innerWidth >= 1180 && page) { b.classList.add("cl-cote", "cl-" + cote); page.classList.add("avec-cl", "cl-a-" + cote); page.append(b); }
+  if (surLeCote && page) { b.classList.add("cl-cote", "cl-" + cote); page.classList.add("avec-cl", "cl-a-" + cote); page.append(b); }
   else if (place) { b.classList.add("cl-dessous"); place.replaceWith(b); }
 }
 // 11.8 : panneau Profil / Amis, fenêtre « Mon compte » et pseudo obligatoire : ceux du socle (SOCLE_JEUX), avec les options de SMOUT (voir Amis)
@@ -825,8 +827,8 @@ async function solo(mode = "libre") {
   };
   const score = ec => scoreMot(mot.length, essais, S.ligne + 1, difficile, ec, S.inconnus);  // 9.7 : points si le mot est trouvé à cet essai
   const kh = hauteurFenetre() >= 760 ? 50 : 40;
-  const mini = Math.max(18, Math.min(24, (hauteurFenetre() - 222 - (mode === "marathon" && innerWidth < 1180 ? 42 : 0) - 3 * (kh + 8)) / essais - 8));  // 11.27 : 24, ou un peu moins si l'écran est trop petit pour tout montrer (18 au minimum)
-  const taille = () => Math.floor(Math.min((innerWidth - 8) / mot.length - 8, Math.max(mini, Math.min(80, Math.min(58, (hauteurFenetre() - 300 - (mode === "marathon" && innerWidth < 1180 ? 36 : 0) - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom()))));  // 11.27 : jamais plus large que l'écran (agrandie, un mot long était coupé des deux côtés du téléphone)
+  const mini = () => Math.max(18, Math.min(24, (hauteurFenetre() - 222 - (mode === "marathon" && innerWidth < 1180 ? 42 : 0) - 3 * (kh + 8)) / essais - 8));  // 11.27 : 24, ou un peu moins si l'écran est trop petit pour tout montrer (18 au minimum)
+  const taille = () => Math.floor(Math.min((innerWidth - 8) / mot.length - 8, Math.max(mini(), Math.min(80, Math.min(58, (hauteurFenetre() - 300 - (mode === "marathon" && innerWidth < 1180 ? 36 : 0) - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom()))));  // 11.27 : jamais plus large que l'écran (agrandie, un mot long était coupé des deux côtés du téléphone)
   let aide = null;
   const sT = stat("Temps", "00:00"), sS = stat("Score", "0", "var(--mal-t)"), sE = stat("Essai", "1");
   sE.set("1", null, ` / ${essais}`);
@@ -842,17 +844,17 @@ async function solo(mode = "libre") {
   const titre = TITRES[mode] + (mode === "marathon" ? ` · mot ${marathon.mots + 1}` : "") + ` · ${mot.length} lettres` + (difficile ? " · difficile" : "");
   // taille de la grille (− 100 % +) et aide
   const zm = h("span.t2", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round(lireZoom() * 100)} %`);
-  const zoom = d => { const z = Math.round(Math.max(0.6, Math.min(1.6, lireZoom() + d)) * 100) / 100; majConfig({ user_zoom: z }); zm.textContent = `${Math.round(z * 100)} %`; g.cases.flat().forEach(t => t.taille(taille())); kb.zoom(z); };
+  const retailler = () => g.cases.flat().forEach(t => t.taille(taille()));
+  const zoom = d => { const z = Math.round(Math.max(0.6, Math.min(1.6, lireZoom() + d)) * 100) / 100; majConfig({ user_zoom: z }); zm.textContent = `${Math.round(z * 100)} %`; retailler(); kb.zoom(z); };
   // 11.12 : Solo et Marathon : pas de flèche de retour (elle quittait sans confirmation ni statistiques) ; on sort par « Abandonner ».
   // Le mot du jour garde sa flèche : on peut partir et reprendre plus tard
   ecran(entete(titre, mode === "mdj" || mode === "marathon" ? quitter : null, h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("aide", () => aide.montrer(), false, "Aide")), mode === "mdj" ? "Accueil" : "Solo"),
     h("div.centre.jeu-solo", { style: { gap: "0" } }, h("div.stats", { style: { marginTop: "10px" } }, sT, mode === "mdj" ? null : sS, sE, sMots, sTot), h("div.zone-grille", { style: { marginTop: "18px" } }, g), msg, kb, h("div", { style: { margin: "14px 0 20px" } }, abandon)));  // 10.0 : sur téléphone, grille centrée et clavier en bas
-  enJeu = true;
+  enJeu = true; surLargeur(retailler);
   if (mode === "mdj" || mode === "marathon") { const r = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]'); if (r) r.dataset.dialogue = "1"; }  // 11.14 : retour du téléphone sans « partie perdue » : la partie est gardée
-  if (mode === "marathon") {  // 9.4 : classement en direct (colonne à gauche sur grand écran ; une ligne sous les stats sinon)
-    const b = classementBloc("marathon", { valeur: marathon.score });
-    if (window.innerWidth >= 1180) placerClassement(b, "gauche", true);
-    else { const lg = h("div.cl-l.moi.cl-direct", { style: { justifyContent: "center", width: "fit-content", margin: "4px auto 0", padding: "0 12px", cursor: "pointer" }, onclick: () => panneauClassement(b) }, h("span", { html: svg("infini", 16) }), h("span.n", {}, "Classement : …"), h("span.t2", { style: { fontSize: "12px" } }), h("span", { html: svg("bas", 16) }));
+  if (mode === "marathon") {  // 9.4 : classement en direct (colonne à gauche sur grand écran ; une ligne sous les stats sinon : 11.27, choisi par style.css, donc aussi quand la fenêtre change de largeur)
+    const b = classementBloc("marathon", { valeur: marathon.score }); placerClassement(b, "gauche", true);
+    { const lg = h("div.cl-l.moi.cl-direct", { style: { justifyContent: "center", width: "fit-content", margin: "4px auto 0", padding: "0 12px", cursor: "pointer" }, onclick: () => panneauClassement(b) }, h("span", { html: svg("infini", 16) }), h("span.n", {}, "Classement : …"), h("span.t2", { style: { fontSize: "12px" } }), h("span", { html: svg("bas", 16) }));
       document.querySelector(".stats")?.after(lg);
       b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - b.moi + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
   }
@@ -2223,7 +2225,8 @@ async function partie() {
   majMotOmni();
   const kh = hauteurFenetre() >= 760 ? 50 : 40, large = window.innerWidth > 900 || spect;
   let hautTel = null;  // téléphone : hauteur laissée à ma grille par les adversaires (en haut) et le clavier (en bas), mesurée par ajusterTel
-  const tailleMoi = () => Math.floor(Math.min(large ? (innerWidth - 330) / Math.max(G.mot.length, 5) - 8 : (innerWidth - 11) / Math.max(G.mot.length, 5) - 5, Math.max(large ? 24 : 18, Math.min(70, Math.min(58, (hautTel === null ? hauteurFenetre() - 250 - 3 * (kh + 8) : hautTel) / (conf.essais || 6) - (large ? 8 : 5), (large ? (Math.min(window.innerWidth - 330, 640) - 30) / Math.max(G.mot.length, 5) - 8 : (Math.min(window.innerWidth, 640) - 24) / Math.max(G.mot.length, 5) - 5)) * (lireConfig().user_zoom || 1)))));  // (11.27 : jamais plus large que la place)
+  const place = () => large && innerWidth > 900 ? innerWidth - 330 : innerWidth - 8;  // 11.27 : largeur pour ma grille (à côté des adversaires, ou toute la fenêtre)
+  const tailleMoi = () => Math.floor(Math.min(place() / Math.max(G.mot.length, 5) - (large ? 8 : 5), Math.max(large ? 24 : 18, Math.min(70, Math.min(58, (hautTel === null ? hauteurFenetre() - 250 - 3 * (kh + 8) : hautTel) / (conf.essais || 6) - (large ? 8 : 5), (large ? (Math.min(place(), 640) - 30) / Math.max(G.mot.length, 5) - 8 : (Math.min(window.innerWidth, 640) - 24) / Math.max(G.mot.length, 5) - 5)) * (lireConfig().user_zoom || 1)))));  // (11.27 : jamais plus large que la place)
   const info = h("div.milieu"), sM = stat("Manche", "1"), sT = stat("Temps", "00:00"), sS = stat("Score", nombre(M.score), "var(--mal-t)");
   const sCode = stat("Salon", M.lobby, "var(--texte2)");  // 9.1 : le code, pour le donner à quelqu'un qui veut regarder
   sM.set(String(G.round), null, ` / ${conf.rounds || 1}`);
@@ -2238,8 +2241,9 @@ async function partie() {
   const adv = {};
   const opp = Object.entries((dm || {}).players || {}).filter(([pid]) => pid !== FB.uid);
   const lignesAdv = mode === "COOP" ? 1 : conf.essais || 6;  // 10.3 : Coopératif : une ligne par joueur, tuiles plus grandes
-  const [colsAdv, tAdv, denseAdv] = spect ? dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth - 32, 1500), hauteurFenetre() - 200, 44)
-    : large ? dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.max(300, window.innerWidth - 640), hauteurFenetre() - 140)  // adaptée au nombre de joueurs
+  const dispoLarge = denses => spect ? dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth - 32, 1500), hauteurFenetre() - 200, 44, denses)
+    : dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.max(300, window.innerWidth - 640), hauteurFenetre() - 140, 0, denses);  // adaptée au nombre de joueurs
+  const [colsAdv, tAdv, denseAdv] = large ? dispoLarge()
     : dispositionAdvTel(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth, 640) - 24, hauteurFenetre() * (piege ? (opp.length > 4 ? 0.34 : 0.3) : opp.length > 4 ? 0.25 : 0.2) * (hauteurFenetre() < 700 ? 0.8 : 1), piege ? 16 : 0);
   if (large) { advZone.style.gridTemplateColumns = `repeat(${colsAdv}, auto)`; advZone.style.rowGap = opp.length > 2 ? "14px" : "26px"; }
   else advZone.style.gridTemplateColumns = `repeat(${colsAdv}, minmax(0, 1fr))`;
@@ -2288,7 +2292,8 @@ async function partie() {
     }
   }
   const zm = h("span.t2.zm-pct", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round((lireConfig().user_zoom || 1) * 100)} %`);
-  const zoom = d => { const z = Math.round(Math.max(0.6, Math.min(1.6, (lireConfig().user_zoom || 1) + d)) * 100) / 100; majConfig({ user_zoom: z }); zm.textContent = `${Math.round(z * 100)} %`; gMoi.cases.flat().forEach(t => t.taille(tailleMoi())); G.casesChoix?.forEach?.(t => t.taille(tailleMoi())); kb.zoom(z); };
+  const retailler = () => { gMoi.cases.flat().forEach(t => t.taille(tailleMoi())); G.casesChoix?.forEach?.(t => t.taille(tailleMoi())); };
+  const zoom = d => { const z = Math.round(Math.max(0.6, Math.min(1.6, (lireConfig().user_zoom || 1) + d)) * 100) / 100; majConfig({ user_zoom: z }); zm.textContent = `${Math.round(z * 100)} %`; retailler(); kb.zoom(z); };
   // 9.1 : cloche de l'hôte (demandes pour regarder la partie) et panneau latéral, sans voile : le jeu reste utilisable
   const badge = h("span.badge.cache"), cloche = h("button.icone.cloche.cache", { type: "button", title: "Demandes pour regarder la partie", "aria-label": "Demandes", html: svg("cloche", 22), onclick: () => tiroir.classList.toggle("cache") });
   cloche.append(badge);
@@ -2300,7 +2305,7 @@ async function partie() {
   ecran(h("div.entete", {}, h("div.ligne.gauche", {}, (e => { e.dataset.dialogue = "1"; return e; })(boutonRetour(quitterJeu, "Quitter", "Quitter")), btnSalon), info, barreDroite),
     spect ? h("div.centre.vue-spect", {}, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, sCode), h("div.bandeau-spect", {}, "👁  Spectateur · tu regardes la partie"), bMot, advZone) :
     large ? h("div.ligne", { style: { alignItems: "flex-start", flexWrap: "wrap", justifyContent: "center" } },
-      h("div.centre", { style: { flex: 1, minWidth: "320px" } }, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "8px 0 4px" } }, msg, lienDef), suivant, h("div", { style: { margin: "4px 0 16px" } }, kb)),
+      h("div.centre.jeu-large", {}, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "8px 0 4px" } }, msg, lienDef), suivant, h("div", { style: { margin: "4px 0 16px" } }, kb)),
       advZone)
     // téléphone (8.18) : tout sur un écran, sans défiler : adversaires en haut, ma grille au milieu, clavier en bas
     : h("div.centre.jeu-tel", {}, h("div.stats", { style: { gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, advZone, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "4px 0 2px" } }, msg, lienDef), suivant, h("div.bas-tel", {}, kb)));
@@ -2311,9 +2316,13 @@ async function partie() {
     const bas = kb.getBoundingClientRect().bottom + window.scrollY + 6, prise = bas - zoneMoi.offsetHeight;
     const h0 = Math.max(120, hauteurFenetre() - prise);
     if (hautTel !== null && Math.abs(h0 - hautTel) < 4) return;
-    hautTel = h0; gMoi.cases.flat().forEach(t => t.taille(tailleMoi())); G.casesChoix?.forEach?.(t => t.taille(tailleMoi()));
+    hautTel = h0; retailler();
   }
   ajusterTel();
+  surLargeur(() => {  // 11.27 : les grilles des adversaires aussi (sur ordinateur, elles gardaient toute leur place et coupaient la mienne)
+    if (large) { const [c, t] = dispoLarge([denseAdv]); G.tAdv = t; advZone.style.gridTemplateColumns = `repeat(${c}, auto)`; Object.values(adv).forEach(a => a.g.cases.flat().forEach(x => x.taille(t))); }
+    retailler();
+  });
   if (!large && window.ResizeObserver) { const ro = new ResizeObserver(() => requestAnimationFrame(ajusterTel)); ro.observe(zoneMoi.parentNode); nettoyageEcran.push(() => ro.disconnect()); }  // textes qui apparaissent, mot piégé…
   document.body.append(tiroir); nettoyageEcran.push(() => tiroir.remove());
   async function majDemandes() {
