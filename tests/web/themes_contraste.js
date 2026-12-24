@@ -51,6 +51,7 @@ const SCAN = () => {
     const u = (await (await fetch(BASE + "/signup", { method: "POST", body: "{}" })).json()).localId;
     await fetch(`${BASE}/smout/classements/mdj/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, meilleure: m, actuelle: 3, moyenne: moy, trouves: tr, maj: { ".sv": "timestamp" } }) });
     await fetch(`${BASE}/smout/classements/marathon/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, record: r, score: r * 1000, mots: r, essais: 6, lmin: 6, lmax: 10, maj: { ".sv": "timestamp" } }) });
+    await fetch(`${BASE}/smout/classements/marathon_live/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, score: r * 100, mots: 2, maj: { ".sv": "timestamp" } }) });  // 11.30 : « en cours » sous le pseudo
     await fetch(`${BASE}/socle/profils/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, code: "", vu: { ".sv": "timestamp" }, salon: "", cree: Date.UTC(2026, 9, 3) }) });
   }
   async function joueur(nom, tel) {

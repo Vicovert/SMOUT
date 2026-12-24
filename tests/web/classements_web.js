@@ -18,7 +18,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
     const hebdo = { ZEBULON: [6, 4, 90], YANN: [5, 5, 120], WALTER: [4, 2.5, 60] }[n], prec = { ZEBULON: 6, YANN: 7, WALTER: 5 }[n];  // cette semaine : mots, moyenne, temps ; la semaine dernière : mots
     await fetch(`${BASE}/smout/classements/hebdo/${SEM}/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, mots: hebdo[0], moyenne: hebdo[1], temps: hebdo[2], actuelle: 1, maj: { ".sv": "timestamp" } }) });
     await fetch(`${BASE}/smout/classements/hebdo/${SEMP}/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, mots: prec, moyenne: 3, actuelle: 1, maj: { ".sv": "timestamp" } }) });
-    await fetch(`${BASE}/smout/classements/marathon/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, record: r, score: r * 1000, maj: { ".sv": "timestamp" } }) });
+    await fetch(`${BASE}/smout/classements/marathon/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, record: r, score: r * 1000, mots: r, essais: 7, lmin: 6, lmax: 10, maj: { ".sv": "timestamp" } }) });
     await fetch(`${BASE}/socle/profils/${u}.json?auth=tok-${u}`, { method: "PUT", body: JSON.stringify({ pseudo: n, code: "", vu: { ".sv": "timestamp" }, salon: "", cree: Date.UTC(2026, 9, 3) }) });
   }
   const p = await (await b.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
@@ -75,7 +75,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
     return r1 && !r2 && a.mdj_sem.temps_nb === 2 && a.mdj_sem.temps_total === 180 && b.mdj_sem.temps_nb === 2 && b.mdj_sem.temps_total === 180 && c.mdj_sem.temps_nb === 2 && c.mdj_sem.temps_total === 150; }));
   await ev(() => menuSolo());
   ok("menu Solo : classement du marathon", await attendre(() => document.querySelectorAll(".classement-marathon .cl-l").length >= 3));
-  ok("marathon : mots et réglages de ma meilleure partie (9.10)", await ev(() => { const l = document.querySelector(".classement-marathon .cl-l.moi"); return !!l && l.querySelector(".cl-mots")?.textContent === "12" && /6 essais · 6–10 lettres/.test(l.textContent); }));
+  ok("marathon : mots de ma meilleure partie, sans les réglages (les mêmes pour tous, 11.30)", await ev(() => { const l = document.querySelector(".classement-marathon .cl-l.moi"); return !!l && l.querySelector(".cl-mots")?.textContent === "12" && !/essais|lettres/.test(l.textContent); }));
   await ev(() => solo("marathon"));
   ok("marathon en cours : ma place en direct", await attendre(() => /Classement : \d+/.test(document.querySelector(".cl-direct")?.textContent || "")));
   await ev(() => menuSolo()); await attendre(() => !!document.querySelector(".classement-marathon .cl-l"));

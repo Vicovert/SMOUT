@@ -186,6 +186,15 @@ function configSolo() {
   return { nb_essais: c.nb_essais ?? 6, nb_lettres_min: c.nb_lettres_min ?? 6, nb_lettres_max: c.nb_lettres_max ?? 10, last_mdj: c.last_mdj || "", difficile: !!c.difficile };
 }
 
+/* 11.30 : Marathon : une seule règle pour tout le monde (demandé par Victor), les Paramètres ne servent plus qu'à la partie normale.
+   Un score fait avec d'autres réglages ne compte plus (appareil, compte, classement), sauf l'ancien réglage par défaut : 6 essais, 6 à 10 lettres. */
+const REGLE_MARATHON = { essais: 7, lmin: 6, lmax: 10, difficile: false };
+const marathonConforme = d => !!d && [6, 7].includes(Number(d.essais)) && Number(d.lmin) === 6 && Number(d.lmax) === 10 && !d.difficile;
+function sansAncienMarathon(st) {  // stats sans le record fait avec d'autres réglages (les parties jouées restent comptées)
+  const m = st && st.marathon; if (!m || !(m.meilleur_points > 0) || marathonConforme(m.meilleur_detail)) return st;
+  const { meilleur_detail, ...reste } = m; return Object.assign({}, st, { marathon: Object.assign(reste, { meilleur_points: 0, record: 0, record_score: 0 }) });
+}
+
 /* ------------------------------------------------------------------ mots */
 const sommeil = ms => new Promise(r => setTimeout(r, ms));
 const MOTS = { liste: [], banque: new Set(), multiListe: [], multiBanque: new Set(), pret: null,
@@ -787,12 +796,12 @@ async function solo(mode = "libre") {
   if (mode === "marathon" && (MEMOIRE || !marathon)) {
     const sv = lireConfig().marathon_en_cours;
     if (sv && sv.etat && typeof sv.etat === "object" && Number.isFinite(sv.etat.score)) { marathon = Object.assign({ mots: 0, score: 0, temps: 0, detail: [] }, sv.etat); if (typeof sv.mot === "string" && MOTS.liste.includes(sv.mot)) repM = sv; }
-    else marathon = { mots: 0, score: 0, temps: 0, detail: [] };
+    else marathon = { mots: 0, score: 0, temps: 0, detail: [], r: 1 };  // 11.30 : r = série commencée avec la règle unique
     marathon.id ||= Math.random().toString(36).slice(2, 10);
   }
   if (mode !== "marathon") marathon = null;
   const conf = configSolo(); const auj = aujourdhui();
-  const difficile = repM ? !!repM.difficile : !!conf.difficile && mode !== "mdj";
+  const difficile = !!conf.difficile && mode === "libre";  // 11.30 : jamais au Marathon
   if (mode === "mdj" && conf.last_mdj === auj) {  // 11.22 : plus de page « déjà joué » : le résumé de la partie du jour s'ouvre sur l'accueil
     const surPage = !!document.querySelector(".page"), x = (lireStats().historique || []).find(x => x.g === "mdj" && x.d === auj);
     if (!enAccueil) accueil();  // (fini sur un autre appareil pendant la partie, ou rechargement juste après la fin)
@@ -801,8 +810,9 @@ async function solo(mode = "libre") {
   let mot, essais;
   if (mode === "mdj") { mot = await motGraine(trier(MOTS.liste), "mdj:" + auj); essais = 7; }  // la journée ne compte comme jouée que lorsque le mot est vu (victoire, défaite ou abandon) : en quittant avant, on reprend avec ses essais
   else {
-    const f = MOTS.liste.filter(m => m.length >= conf.nb_lettres_min && m.length <= conf.nb_lettres_max);
-    const l = f.length ? f : MOTS.liste; mot = l[Math.floor(Math.random() * l.length)]; essais = conf.nb_essais;
+    const g = mode === "marathon" ? REGLE_MARATHON : { essais: conf.nb_essais, lmin: conf.nb_lettres_min, lmax: conf.nb_lettres_max };
+    const f = MOTS.liste.filter(m => m.length >= g.lmin && m.length <= g.lmax);
+    const l = f.length ? f : MOTS.liste; mot = l[Math.floor(Math.random() * l.length)]; essais = g.essais;
     if (repM) { mot = repM.mot; essais = Number(repM.essais) || essais; }
   }
   const S = { mot, essais, ligne: 0, tape: [mot[0]], penalite: 0, inconnus: 0, historique: [], lignes: [], temps: [], fini: false, statut: {}, debut: Date.now(), vu: Date.now(), pause: document.hidden ? Date.now() : null };  // 10.9 : temps = secondes écoulées à chaque essai validé
@@ -891,7 +901,7 @@ async function solo(mode = "libre") {
   document.addEventListener("visibilitychange", vue); window.addEventListener("blur", partir); window.addEventListener("focus", revenir); window.addEventListener("storage", stockage);
   nettoyageEcran.push(() => { clearInterval(minuteur); document.removeEventListener("visibilitychange", vue); window.removeEventListener("blur", partir); window.removeEventListener("focus", revenir); window.removeEventListener("storage", stockage); });
   sS.set(nombre(score(0)));
-  if (mode === "marathon" && marathon && marathon.mots > 0) Classements.direct(marathon.score, marathon.mots);  // série reprise (rechargement, retour) : « en cours » à nouveau
+  if (mode === "marathon" && marathon) Classements.direct(marathon.score, marathon.mots);  // 11.30 : « en cours » dès le premier mot (avant : seulement après un mot trouvé)
   noterPage(mode === "libre" ? "menuSolo" : mode);  // 11.18 : page à retrouver après un rechargement
   { const sortie = () => { arreterChrono(); if (!S.fini) { if (mode === "mdj") sauverMdj(); if (mode === "marathon") sauverMarathon(); } };  // rechargement (F5, tirer la page) : temps et essais gardés, sinon on gagnerait le temps de réflexion en cours
     addEventListener("pagehide", sortie); addEventListener("pageshow", repartirChrono); nettoyageEcran.push(() => { removeEventListener("pagehide", sortie); removeEventListener("pageshow", repartirChrono); }); }
@@ -907,7 +917,7 @@ async function solo(mode = "libre") {
   // 11.12 : un appui sur la ligne du classement ouvre le classement complet, centré sur moi (le clavier est bloqué le temps de la lecture)
   function panneauClassement(b) {
     if (S.fini || S.confirme || !b.liste) return; S.confirme = true;
-    const lignes = b.liste.map((e, k) => h("div.cl-l" + (e.vivant ? ".moi" : ""), { style: { position: "static", cursor: "default" } }, h("span.r", {}, String(b.rangs[k])), avatar(e.pseudo, 24, k), h("span.n", {}, e.vivant ? "Toi" : capitaliser(e.pseudo)), h("span.v", {}, nombre(e.valeur))));
+    const lignes = b.liste.map((e, k) => h("div.cl-l" + (e.vivant ? ".moi" : ""), { style: { position: "static", cursor: "default" } }, h("span.r", {}, String(b.rangs[k])), avatar(e.pseudo, 24, k), h("span.n", {}, e.vivant ? "Toi" : capitaliser(e.pseudo)), h("span.v", {}, nombre(e.valeur)), e.vivant ? null : texteDirect(e)));
     const fermer = () => { o.remove(); S.confirme = false; };
     const ok = bouton("Fermer", fermer, { largeur: 120 }); ok.classList.add("dlg-oui");
     const o = superposition(h("div.col", {}, h("div.titre", { style: { fontSize: "22px", marginBottom: "10px" } }, "Classement du marathon"), h("div.cl-liste", { style: { maxHeight: "60vh", overflowY: "auto" } }, lignes), h("div.ligne", { style: { justifyContent: "flex-end", marginTop: "14px" } }, ok)), 380);
@@ -986,7 +996,7 @@ async function solo(mode = "libre") {
         setTimeout(() => { if (!marathon || !document.body.contains(msg)) return; if (ailleurs() === "finie") serieFinieAilleurs(); else solo("marathon"); }, 1300); return;
       }
       majConfig({ marathon_en_cours: null }); Classements.finDirect(); setTimeout(() => Classements.pousser().catch(() => {}), 300);  // 11.21 : record envoyé tout de suite (fiche et classement à jour)
-      const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, { essais: conf.nb_essais, lmin: conf.nb_lettres_min, lmax: conf.nb_lettres_max, difficile: !!difficile }, { t: m.temps, w: m.detail });
+      const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, REGLE_MARATHON, { t: m.temps, w: m.detail });
       note = record && m.score ? "Nouveau record !" : `Record : ${nombre(Math.max(ancien, m.score))} pts`;
       titreFin = "Marathon terminé"; stats = [["Mots trouvés", String(m.mots)], ["Score total", nombre(m.score), "var(--mal-t)"], ["Temps", mmss(m.temps)]];
       partage = `SMOUT · Marathon · ${m.mots} mot${m.mots > 1 ? "s" : ""} · ${nombre(m.score)} pts` + (difficile ? " · difficile" : "") + `\n${D.url_web}`;
@@ -1068,7 +1078,7 @@ const tempsMoyenSemaine = w => w && w.temps_nb > 0 && w.temps_total > 0 ? Math.m
 function lireStats() {
   const st = lireConfig().stats || {};
   for (const k of ["solo", "mdj"]) st[k] = Object.assign(statsVides(), st[k] || {});
-  st.marathon = Object.assign({ parties: 0, record: 0, record_score: 0, mots: 0, meilleur_points: 0 }, st.marathon || {});
+  st.marathon = Object.assign({ parties: 0, record: 0, record_score: 0, mots: 0, meilleur_points: 0 }, sansAncienMarathon(st).marathon || {});
   st.multi = Object.assign({ parties: 0, vues: [], victoires: 0, podiums: 0, classees: 0, modes: {} }, st.multi || {});  // 11.2 : parties multijoueurs terminées (vues = dernières parties déjà comptées)
   st.historique = st.historique || []; return st;
 }
@@ -1273,11 +1283,12 @@ function parametres() {  // Paramètres du solo (la taille de la grille se règl
   const c = configSolo();
   if (lireConfig().daltonien) { majConfig({ daltonien: false }); appliquerTheme(themeActuel); }  // 9.14 : plus de mode daltonien
   ecran(entete("", menuSolo), h("div.rg.page-parametres", {}, h("div.rg-titre", {}, "Paramètres"),
-    ...groupeReglages("Partie",
+    ...groupeReglages("Partie normale",
       ligneReglage("lignes", "Essais par mot", segments([4, 5, 6, 7, 8], c.nb_essais, v => majConfig({ nb_essais: v })), { dessous: true }),
       ligneReglage("regle", "Longueur des mots", pasPlage(6, 10, [c.nb_lettres_min, c.nb_lettres_max], v => majConfig({ nb_lettres_min: v[0], nb_lettres_max: v[1] })), { large: true })),
     ...groupeReglages("Difficulté",
-      ligneReglage("eclair", "Mode difficile", interrupteur(!!c.difficile, v => majConfig({ difficile: v })), { desc: "Les lettres trouvées doivent être réutilisées" }))));
+      ligneReglage("eclair", "Mode difficile", interrupteur(!!c.difficile, v => majConfig({ difficile: v })), { desc: "Les lettres trouvées doivent être réutilisées" })),
+    ...groupeReglages("Marathon", ligneReglage("infini", "Même règle pour tout le monde", null, { desc: "7 essais, mots de 6 à 10 lettres" }))));
 }
 
 // 10.0 : page Réglages (engrenage de l'accueil) : pour l'instant les notifications (préférences du compte, communes au PC)
@@ -1519,7 +1530,7 @@ function fusionObjet(b, l, c) {
   return r;
 }
 function fusionStats(b, l, c, memeJour) {
-  b = b || {}; l = l || {}; c = c || {}; const r = fusionObjet(b, l, c), txt = x => JSON.stringify(x), liste = x => Array.isArray(x) ? x : [];
+  [b, l, c] = [b, l, c].map(x => sansAncienMarathon(x || {})); const r = fusionObjet(b, l, c), txt = x => JSON.stringify(x), liste = x => Array.isArray(x) ? x : [];
   const hb = liste(b.historique).map(txt), hc = liste(c.historique), dejaC = hc.map(txt);
   const neufs = liste(l.historique).filter(x => !hb.includes(txt(x)) && !dejaC.includes(txt(x)) && !(x.g === "mdj" && hc.some(y => y.g === "mdj" && y.d === x.d)));  // un mot du jour par jour
   r.historique = [...neufs, ...hc].sort((p, q) => p.d < q.d ? 1 : p.d > q.d ? -1 : 0).slice(0, 30);
@@ -1669,7 +1680,8 @@ function avecTempsMarathon(st) {
   const x = (st.historique || []).find(x => x.g === "marathon" && x.s === st.marathon.meilleur_points && Number.isFinite(x.t));
   return x ? Object.assign({}, d, { temps: x.t }) : d;
 }
-const texteReglages = d => !d || !d.essais ? "" : `${d.essais} essais · ${d.lmin === d.lmax ? d.lmin : d.lmin + "–" + d.lmax} lettres` + (d.difficile ? " · difficile" : "");
+// 11.30 : série de Marathon en cours, sous la ligne du joueur (au-dessus de son record, ses points et ses mots sont déjà dans les colonnes)
+const texteDirect = e => e.direct ? h("span.cl-direct-tag", {}, "● en cours" + (e.enCours ? "" : ` · ${e.direct.mots} mot${e.direct.mots > 1 ? "s" : ""}` + (e.direct.score ? ` · ${nombre(e.direct.score)} pts` : ""))) : null;
 // 9.12 : série actuelle du mot du jour en petite pastille 🔥, à droite d'un pseudo (classement, fiche joueur, avatar de l'accueil)
 const flamme = (n, cls = "") => h("span.flamme" + cls + (n ? "" : ".zero"), {}, n ? "🔥 " + n : "0");
 /* 9.14 : pseudos uniques. pseudos/<PSEUDO> = uid de celui qui l'a réservé (en l'enregistrant dans le profil) ;
@@ -1690,26 +1702,34 @@ const Classements = {
     const [l, lv] = await Promise.all([this.lireBase(type), type === "marathon" ? FB.get("classements/marathon_live").catch(() => null) : null]);
     return type === "marathon" ? this.fusionnerDirect(l, lv) : l;
   },
-  /* 11.18 : Marathon en cours : le score de la série (classements/marathon_live/<uid>, envoyé à chaque mot trouvé et chaque minute, effacé à la défaite ou
-     à l'abandon) remplace le record dans le classement tant qu'il le dépasse, signalé « en cours » ; périmé après 3 minutes sans nouvelle (appli fermée). */
+  /* 11.18 : Marathon en cours : la série de chacun (classements/marathon_live/<uid>). 11.30 : elle reste affichée tant qu'elle n'est ni perdue ni abandonnée
+     (avant : effacée après 3 minutes sans mot trouvé), même à 0 mot et même sous le record ; au-dessus du record, elle prend sa place dans le classement. */
   fusionnerDirect(l, lv) {
-    const maintenant = FB.maintenant() * 1000;
     for (const [uid, v] of Object.entries(lv || {})) {
-      if (!v || typeof v !== "object" || maintenant - (Number(v.maj) || 0) > 180000) continue;
-      const sc = Number(v.score) || 0, mots = Number(v.mots) || 0, e = l.find(x => x.uid === uid);
-      if (e) { if (sc > e.valeur) { e.valeur = sc; e.enCours = true; e.det = Object.assign({}, e.det || {}, { mots, temps: null }); } }
-      else if (sc > 0) l.push({ uid, pseudo: v.pseudo || "?", valeur: sc, enCours: true, det: { mots, temps: null } });
+      if (!v || typeof v !== "object") continue;
+      const sc = Number(v.score) || 0, mots = Number(v.mots) || 0, direct = { score: sc, mots }; let e = l.find(x => x.uid === uid);
+      if (!e) l.push(e = { uid, pseudo: v.pseudo || "?", valeur: -1 });
+      e.direct = direct; if (sc > e.valeur) Object.assign(e, { valeur: sc, enCours: true, det: { mots, temps: null } });
     }
     return l.sort((a, b) => b.valeur - a.valeur || String(a.pseudo).localeCompare(String(b.pseudo)));
   },
-  async direct(score, mots) {  // mon score de série en cours (compte seulement)
-    if (!Compte.email() || !FB.uid) return;
-    await FB.ok("PUT", `classements/marathon_live/${FB.uid}`, { pseudo: pseudo(), score: Math.min(10000000, Math.max(0, Math.trunc(score))), mots: Math.min(500, Math.max(0, Math.trunc(mots))), maj: SV });
+  directEnvoye: null,
+  async direct(score, mots) {  // ma série en cours (compte seulement), envoyée quand elle a changé
+    const sig = `${FB.uid}:${score}:${mots}`; if (!Compte.email() || !FB.uid || this.directEnvoye === sig) return;
+    if (!(await FB.ok("PUT", `classements/marathon_live/${FB.uid}`, { pseudo: pseudo(), score: Math.min(10000000, Math.max(0, Math.trunc(score))), mots: Math.min(500, Math.max(0, Math.trunc(mots))), maj: SV }))) return;
+    this.directEnvoye = sig; if (MEMOIRE && !lireConfig().marathon_en_cours) await this.finDirect();  // perdue pendant l'envoi
   },
-  finDirect() { if (Compte.email() && FB.uid) FB.del(`classements/marathon_live/${FB.uid}`); },
+  async finDirect() {  // série finie : plus « en cours » ; sans réseau, noté sur l'appareil et refait plus tard
+    this.directEnvoye = null; majConfig({ marathon_direct_fini: true });
+    if (Compte.email() && FB.uid && await FB.ok("DELETE", `classements/marathon_live/${FB.uid}`)) majConfig({ marathon_direct_fini: null });
+  },
+  async suivreDirect() {  // la série gardée sur cet appareil est annoncée dès l'ouverture de l'appli, sans attendre qu'on y rejoue
+    const e = (lireConfig().marathon_en_cours || {}).etat;
+    if (e && Number.isFinite(e.score)) await this.direct(e.score, e.mots || 0); else if (lireConfig().marathon_direct_fini) await this.finDirect();
+  },
   async lireBase(type) {
     const d = await FB.get(`classements/${type}`) || {};
-    return Object.entries(d).filter(([, v]) => v && typeof v === "object").map(([uid, v]) => ({ uid, pseudo: v.pseudo || "?", valeur: Number(type === "mdj" ? v.trouves : v.score) || 0, actuelle: serieEnCours(v),  // 9.11 : mot du jour classé par mots trouvés
+    return Object.entries(d).filter(([, v]) => v && typeof v === "object" && (type !== "marathon" || marathonConforme(v))).map(([uid, v]) => ({ uid, pseudo: v.pseudo || "?", valeur: Number(type === "mdj" ? v.trouves : v.score) || 0, actuelle: serieEnCours(v),  // 9.11 : mot du jour classé par mots trouvés
       jour: v.jour === aujourdhui() ? Math.max(0, Number(v.essais) || 0) : null, moy: typeof v.moyenne === "number" && v.moyenne > 0 ? v.moyenne : null, temps: typeof v.temps === "number" && v.temps > 0 ? v.temps : null,
       det: type === "marathon" && typeof v.mots === "number" ? { mots: v.mots, essais: v.essais, lmin: v.lmin, lmax: v.lmax, difficile: !!v.difficile, temps: typeof v.temps === "number" ? v.temps : null } : null }))  // 9.10 : mots et réglages de la meilleure partie  // 9.6 : essais du mot du jour d'aujourd'hui (0 = raté, null = pas joué)
       .filter(e => e.valeur > 0).sort((a, b) => b.valeur - a.valeur || (a.moy ?? 9) - (b.moy ?? 9) || String(a.pseudo).localeCompare(String(b.pseudo)));  // 9.11 : égalité de mots trouvés → moyenne d'essais la plus basse
@@ -1745,6 +1765,7 @@ const Classements = {
   async premieres() { const p = await this.places(), n = {}; for (const [u, v] of Object.entries(p)) if (v[0]) n[u] = v[0]; return n; },
   async pousser() {  // nos valeurs (compte seulement), quand elles ont changé
     if (!Compte.email() || !FB.uid) return;
+    await this.suivreDirect().catch(() => {});
     // 11.12 : mot du jour fini sans réseau : la marque « déjà joué » (pas de rappel du soir) n'était jamais renvoyée
     { const j = lireConfig().last_mdj; if (j === aujourdhui() && this.envoye["joue:" + j] !== 1 && await Notifs.publierJoue()) this.envoye["joue:" + j] = 1; }
     reparerDoublonsMdj();  // 9.21 : mots du jour comptés en double
@@ -1793,16 +1814,16 @@ function classementBloc(type, live = null) {
   const b = h("div.classement.classement-" + type, {}, h("div.tt", {}, h("span", { html: svg(type === "mdj" ? "stats" : "infini", 18) }), titre, tete && type !== "mdj" ? null : h("span.s", {}, sous)), tete, corps, note);
   const mdj = type === "mdj" && !live;  // 9.6 : deux colonnes, meilleure série (pastille 🔥) et résultat du jour (pastille de couleur)
   const jourTxt = e => e.jour === null || e.jour === undefined ? ["pas joué", "pas"] : e.jour > 0 ? [`${e.jour} essai${e.jour > 1 ? "s" : ""}`, "ok"] : ["raté", "rate"];
-  const ligneMarathon = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 9.10 : 2 lignes, réglages sous le pseudo
-    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo)), h("span.det", {}, e.enCours ? h("span.cl-direct-tag", {}, "● en cours") : null, e.enCours && texteReglages(e.det) ? " · " : null, texteReglages(e.det))),
-    h("span.cl-meil", {}, h("span.puce.p-serie", {}, nombre(e.valeur))), h("span.cl-mots", {}, h("span.puce.p-neutre", {}, e.det ? String(e.det.mots) : "–")), h("span.cl-tps", {}, h("span.puce.p-temps", {}, texteTemps(e.det ? e.det.temps : null))));
+  const ligneMarathon = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 11.30 : série en cours sous le pseudo (les réglages, les mêmes pour tous, ne sont plus affichés)
+    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, capitaliser(e.pseudo))),
+    h("span.cl-meil", {}, h("span.puce.p-serie", {}, nombre(e.valeur))), h("span.cl-mots", {}, h("span.puce.p-neutre", {}, e.det ? String(e.det.mots) : "–")), h("span.cl-tps", {}, h("span.puce.p-temps", {}, texteTemps(e.det ? e.det.temps : null))), texteDirect(e));
   const ligneMdj = (e, rang, moi) => h("div.cl-l.cl-2l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },  // 9.11 : « Aujourd'hui » sous le pseudo
     h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("div.nm", {}, h("span.n", {}, h("span.pn", {}, capitaliser(e.pseudo)), flamme(e.actuelle), e.coupes ? h("span.coupe", { title: "Semaines gagnées" }, "🏆 " + e.coupes) : null), h("span.det.j-" + jourTxt(e)[1], {}, "Aujourd'hui : " + jourTxt(e)[0])),
     h("span.cl-sp", {}, e.prec && e.prec <= 3 ? h("span.med", {}, ["🥇", "🥈", "🥉"][e.prec - 1]) : null, e.prec ? (e.prec === 1 ? "1er" : e.prec + "e") : "–"),  // 9.25 : médaille pour les 3 premiers
     h("span.cl-tr", {}, h("span.puce.p-mots", {}, String(e.valeur))), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-ct", {}, h("span.puce.p-temps", {}, texteTemps(e.temps))));  // 9.12 : série 🔥 à droite du pseudo
   const ligne = (e, rang, moi) => mdj ? ligneMdj(e, rang, moi) : type === "marathon" && !live ? ligneMarathon(e, rang, moi) : h("div.cl-l" + (rang === 1 ? ".top1" : "") + (moi ? ".moi" : ""), { onclick: () => e.uid && ficheJoueur(e.uid) },
-    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("span.n", {}, moi && live ? "Toi" : capitaliser(e.pseudo), e.enCours && !(moi && live) ? h("span.cl-direct-tag", { title: "Score en cours" }, "●") : null),
-    ...(mdj ? [h("span.cl-c1", {}, h("span.puce.p-serie", {}, "🔥 " + e.valeur)), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-c2", {}, h("span.puce.p-" + jourTxt(e)[1], {}, jourTxt(e)[0]))] : [h("span.v", {}, nombre(e.valeur))]));
+    h("span.r", {}, String(rang)), avatar(e.pseudo, 24, rang - 1), h("span.n", {}, moi && live ? "Toi" : capitaliser(e.pseudo)),
+    ...(mdj ? [h("span.cl-c1", {}, h("span.puce.p-serie", {}, "🔥 " + e.valeur)), h("span.cl-cm", {}, h("span.puce.p-" + moyTxt(e.moy)[1], {}, moyTxt(e.moy)[0])), h("span.cl-c2", {}, h("span.puce.p-" + jourTxt(e)[1], {}, jourTxt(e)[0]))] : [h("span.v", {}, nombre(e.valeur)), moi ? null : texteDirect(e)]));
   // 11.3 : la dernière version reçue s'affiche tout de suite (plus de « Chargement… » à chaque passage sur la page) ;
   // le classement à jour est relu en arrière-plan et la remplace dès qu'il arrive
   let blocPrec = null, ro = null;
@@ -1910,7 +1931,7 @@ async function ficheJoueur(uid) {
   else if (!moi && Compte.email()) { const b = bouton("Ajouter en ami", async () => { const e = await Amis.demander(uid);
       msg.style.color = e && !e.startsWith("✓") ? "var(--danger)" : "var(--succes)"; msg.textContent = e ? (e.startsWith("✓") ? e.slice(2) + " ✓" : e) : "Demande envoyée ✓"; b.remove(); }, { largeur: 180 }); btns.push(b); }
   o = superposition(h("div.fiche", {}, avatar(nom, 64, 3), h("div.titre", { style: { fontSize: "26px" } }, nom, flamme(serieEnCours(cm), ".grande")), h("div.t2", {}, depuis ? `Joueur depuis ${depuis}` : "Ancienneté inconnue"),
-    h("div.stats2", {}, stat("Total de mots du jour trouvés", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), statPodium(places[uid] || [0, 0, 0]), stat("Record marathon", nombre(Math.max(Number((cr || {}).score) || 0, moi ? Number(lireStats().marathon.meilleur_points) || 0 : 0)), "var(--mal-t)", 28)), grilleAmi, msg,
+    h("div.stats2", {}, stat("Total de mots du jour trouvés", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), statPodium(places[uid] || [0, 0, 0]), stat("Record marathon", nombre(Math.max(marathonConforme(cr) ? Number(cr.score) || 0 : 0, moi ? Number(lireStats().marathon.meilleur_points) || 0 : 0)), "var(--mal-t)", 28)), grilleAmi, msg,
     h("div.ligne", { style: { gap: "10px", justifyContent: "center" } }, btns)), 420);
   o.classList.add("fiche-joueur", "voile-resume"); o.montrer(); ficheOuverte = o;  // 11.16 : fenêtre sur la page (fond voilé), un appui à côté la ferme
   o.addEventListener("click", ev => { if (ev.target === o) { o.remove(); if (ficheOuverte === o) ficheOuverte = null; } });
@@ -3083,6 +3104,8 @@ chargerTheme();
   Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte, reunir: true,
     reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
     apresSynchro: () => { chargerTheme(); actualiserAccueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
+  // 11.30 : à la demande de Victor, sa série commencée avant la règle unique est retirée sans compter (les séries commencées depuis ont r = 1) ; gardée de côté sur l'appareil, au cas où. Celles des autres joueurs continuent
+  { const sv = lireConfig().marathon_en_cours, e = (sv || {}).etat; if (e && !e.r && pseudo().toUpperCase() === "VICTOR") { majConfig({ marathon_en_cours: null, marathon_mis_de_cote: sv }); Classements.finDirect(); } }
   restaurerPage();  // 11.18 : page rechargée (F5, tirer vers le bas) : on y retourne
   Taches.demarrer();  // classements et corrections de l'administrateur (comptes seulement)
   setTimeout(() => Notifs.reparer(), 2500);  // 10.10 : abonnement aux notifications perdu → refait

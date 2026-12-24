@@ -1,0 +1,103 @@
+// 11.30 : Marathon : série « en cours » affichée tant qu'elle n'est ni finie ni perdue (même à 0 mot, même sous le record), règle unique 7 essais, 6 à 10 lettres,
+// scores faits avec d'autres réglages retirés (sauf 6 essais, 6 à 10 lettres). Chaque essai a sa propre page, tous en parallèle. Un seul : node marathon_web.js "nom"
+const puppeteer = require("puppeteer-core");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const BASE = "http://127.0.0.1:9000", SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
+const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "OK    " : "ÉCHEC ") + n + (i !== "" && !c ? "  — " + i : "")); };
+(async () => {
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
+  const err = [], ev = (p, f, ...a) => p.evaluate(f, ...a), J = JSON.stringify;
+  const attendre = async (p, f, t = 10000, ...a) => { const fin = Date.now() + t; while (Date.now() < fin) { try { if (await ev(p, f, ...a)) return true; } catch (e) {} await sleep(80); } return false; };
+  const cl = async () => ((await (await fetch(BASE + "/__admin.json")).json()).smout || {}).classements || {};
+  const base = async (f, t = 6000) => { const fin = Date.now() + t; while (Date.now() < fin) { if (f(await cl())) return true; await sleep(120); } return false; };
+  const ouvrir = async (conf = {}, tel = true) => {
+    const p = await (await b.createBrowserContext()).newPage(); await p.setViewport(tel ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 800 }); p.on("pageerror", e => err.push(e.message));
+    await p.evaluateOnNewDocument(c => { if (!localStorage.getItem("i_test")) { localStorage.setItem("smout_config", JSON.stringify(Object.assign({ pseudo: "TEST" }, c))); localStorage.setItem("i_test", "1"); } }, conf);
+    await p.goto(SITE, { waitUntil: "networkidle2" }); return p;
+  };
+  const compte = async p => { await ev(p, () => FB.jeton()); await ev(p, m => Compte.creer(m, "secret1"), `mar${Math.random().toString(36).slice(2)}@test.fr`); await sleep(500); await ev(p, () => accueil()); await sleep(400); return ev(p, () => FB.uid); };
+  const jouer = async (p, m) => { await ev(p, m => { solo(m); }, m); await attendre(p, () => !!document.querySelector(".clavier")); await sleep(250); };
+  const conf = p => ev(p, () => lireConfig());
+  const taper = (p, m) => ev(p, m => { for (const key of [...m.slice(1), "Enter"]) document.onkeydown(new KeyboardEvent("keydown", { key })); }, m);
+  const abandonner = async p => { await ev(p, () => document.querySelector("button.abandonner").click()); await sleep(150); await ev(p, () => document.querySelector(".voile:not(.cache) .dlg-oui").click()); await sleep(250); };
+  const menu = async p => { await ev(p, () => menuSolo()); await attendre(p, () => document.querySelector(".classement-marathon")?.dataset.frais === "1"); };
+  const ligne = (p, nom) => ev(p, n => { const l = [...document.querySelectorAll(".classement-marathon .cl-l")].find(x => x.querySelector(".n").textContent.trim() === n); return l && { score: l.querySelector(".cl-meil").textContent.replace(/\s/g, ""), mots: l.querySelector(".cl-mots").textContent, texte: l.textContent.replace(/\s/g, " ") }; }, nom);
+  // un joueur déjà classé : écrit par lui-même (les règles de la base s'appliquent) ; renvoie false si elle refuse
+  const joueur = async (nom, record, direct, jours = 0) => {
+    const u = (await (await fetch(BASE + "/signup", { method: "POST", body: "{}" })).json()).localId, put = (d, v) => fetch(`${BASE}/smout/classements/${d}/${u}.json?auth=tok-${u}`, { method: "PUT", body: J(Object.assign({ pseudo: nom, maj: Date.now() - jours * 864e5 }, v)) }).then(r => r.ok);
+    const r = record ? await put("marathon", { record: record[1], score: record[0], mots: record[1], essais: record[2], lmin: record[3], lmax: record[4], difficile: !!record[5], temps: 900 }) : null;
+    if (direct) await put("marathon_live", { score: direct[0], mots: direct[1] }); return r;
+  };
+
+  const essais = {
+    async "classement"() {
+      await joueur("JOANA", [20391, 22, 7, 6, 10], [3120, 4], 2); await joueur("LULA", [13320, 14, 6, 6, 10]); await joueur("CYRIA", [9513, 13, 6, 6, 10], [0, 0], 5); await joueur("JORICE", [6790, 7, 7, 6, 10], [21239, 22], 1); await joueur("NOUVELLE", null, [0, 0], 1);
+      const p = await ouvrir(); await menu(p); const [a, l, c, j, n] = await Promise.all(["Joana", "Lula", "Cyria", "Jorice", "Nouvelle"].map(x => ligne(p, x)));
+      ok("série en cours sous le record, sans nouvelle depuis 2 jours : le record reste, « en cours · 4 mots · 3 120 pts » dessous", !!a && a.score === "20391" && a.mots === "22" && /● en cours · 4 mots · 3 120 pts/.test(a.texte), J(a));
+      ok("série qui repart du début (0 mot) : affichée en cours, record gardé", !!c && c.score === "9513" && /● en cours · 0 mot$/.test(c.texte), J(c));
+      ok("série au-dessus du record, sans nouvelle depuis un jour : elle prend sa place, en cours", !!j && j.score === "21239" && j.mots === "22" && /● en cours$/.test(j.texte), J(j));
+      ok("premier marathon, 0 mot, aucun record : affiché en cours", !!n && n.score === "0" && /● en cours$/.test(n.texte), J(n));
+      ok("personne en cours : rien sous le pseudo, plus de réglages affichés", !!l && l.score === "13320" && !/en cours|essais|lettres/.test(l.texte), J(l));
+      ok("téléphone : le texte « en cours » n'est pas coupé et ne touche rien", await ev(p, () => [...document.querySelectorAll(".classement-marathon .cl-direct-tag")].every(t => { const r = t.getBoundingClientRect(), l = t.closest(".cl-l").getBoundingClientRect(); return t.scrollWidth <= t.clientWidth + 1 && r.left >= l.left && r.right <= l.right && r.bottom <= l.bottom + 1 && r.height < 20; })));
+      for (const [nom, tel] of [["ordinateur (colonne)", false], ["téléphone (fenêtre)", true]]) {
+        const q = await ouvrir({}, tel); await jouer(q, "marathon"); if (tel) { await attendre(q, () => /Classement : \d/.test(document.querySelector(".cl-direct")?.textContent || "")); await ev(q, () => document.querySelector(".cl-direct").click()); }
+        ok(`pendant la partie, ${nom} : on voit aussi où en sont les autres`, await attendre(q, s => { const x = [...document.querySelectorAll(s)].find(e => /Joana/.test(e.textContent)); return !!x && /● en cours · 4 mots/.test(x.textContent); }, 6000, tel ? ".voile:not(.cache) .cl-l" : ".classement-marathon .cl-l"));
+      }
+    },
+    async "ma série"() {
+      const p = await ouvrir({ pseudo: "SERIE" }), u = await compte(p); await jouer(p, "marathon");
+      ok("série commencée : « en cours » tout de suite, à 0 mot", await base(c => (c.marathon_live || {})[u] && c.marathon_live[u].mots === 0 && c.marathon_live[u].score === 0));
+      await menu(p); let l = await ligne(p, "Serie"); ok("retour au menu sans abandonner : ma ligne reste en cours", !!l && /● en cours/.test(l.texte), J(l));
+      await fetch(BASE + `/__supprimer?chemin=smout/classements/marathon_live/${u}`, { method: "POST" }); await p.reload({ waitUntil: "networkidle2" });
+      ok("appli rouverte : la série gardée sur l'appareil est de nouveau annoncée, sans avoir à y rejouer", await base(c => !!(c.marathon_live || {})[u]));
+      await jouer(p, "marathon"); await taper(p, (await conf(p)).marathon_en_cours.mot); ok("mot trouvé : score et mots à jour", await base(c => c.marathon_live[u].mots === 1 && c.marathon_live[u].score > 0));
+      await sleep(1800); await abandonner(p); ok("série abandonnée : plus en cours", await base(c => !(c.marathon_live || {})[u]));
+      const d = (await conf(p)).stats.marathon.meilleur_detail; ok("record enregistré avec la règle unique, et envoyé au classement", d.essais === 7 && d.lmin === 6 && d.lmax === 10 && !d.difficile && await base(c => (c.marathon || {})[u]?.essais === 7 && c.marathon[u].mots === 1), J(d));
+    },
+    async "finie sans réseau"() {
+      const p = await ouvrir({ pseudo: "COUPURE" }), u = await compte(p); await jouer(p, "marathon"); await base(c => !!(c.marathon_live || {})[u]);
+      await p.setOfflineMode(true); await abandonner(p); await sleep(400); const reste = !!((await cl()).marathon_live || {})[u]; await p.setOfflineMode(false); await sleep(200); await menu(p);
+      ok("série perdue sans réseau : plus en cours dès que le réseau revient", reste && await base(c => !(c.marathon_live || {})[u]), `encore là pendant la coupure : ${reste}`);
+    },
+    async "règle unique"() {
+      const p = await ouvrir({ nb_essais: 4, nb_lettres_min: 10, nb_lettres_max: 10, difficile: true }), tailles = new Set(); let lignes = 0, titre = "";
+      for (let i = 0; i < 14; i++) { await ev(p, () => { majConfig({ marathon_en_cours: null }); menuSolo(); }); await jouer(p, "marathon"); const r = await ev(p, () => [document.querySelector(".grille").cases.length, document.querySelector(".grille").cases[0].length, document.querySelector("#app").textContent]); lignes = r[0]; tailles.add(r[1]); titre += r[2]; if (tailles.size > 1 && i > 3) break; }
+      ok("Marathon : 7 essais, mots de 6 à 10 lettres, sans mode difficile, quels que soient mes paramètres", lignes === 7 && tailles.size > 1 && !/difficile/.test(titre), `${lignes} essais, ${[...tailles]} lettres`);
+      await ev(p, () => { majConfig({ marathon_en_cours: null }); menuSolo(); }); await jouer(p, "libre"); const r = await ev(p, () => [document.querySelector(".grille").cases.length, document.querySelector(".grille").cases[0].length, /difficile/.test(document.querySelector("#app").textContent)]);
+      ok("partie normale : mes paramètres servent toujours", r[0] === 4 && r[1] === 10 && r[2], J(r));
+      await ev(p, () => parametres()); ok("page Paramètres : dit que le Marathon a sa règle à lui", await ev(p, () => /Marathon/.test(document.querySelector("#app").textContent) && /7 essais/.test(document.querySelector("#app").textContent)));
+    },
+    async "anciens scores"() {
+      const st = d => ({ stats: { marathon: { parties: 5, record: 25, record_score: 16533, mots: 60, meilleur_points: 16533, meilleur_detail: Object.assign({ mots: 25, temps: 800 }, d) } } });
+      await Promise.all([["7 essais, 7 lettres", { essais: 7, lmin: 7, lmax: 7 }, false], ["6 essais, 6 à 7 lettres", { essais: 6, lmin: 6, lmax: 7 }, false], ["6 essais, 6 à 10 lettres, difficile", { essais: 6, lmin: 6, lmax: 10, difficile: true }, false], ["6 essais, 6 à 10 lettres", { essais: 6, lmin: 6, lmax: 10 }, true], ["7 essais, 6 à 10 lettres", { essais: 7, lmin: 6, lmax: 10 }, true]].map(async ([nom, d, garde], i) => {
+        const p = await ouvrir(Object.assign({ pseudo: "ANCIEN" + "ABCDE"[i] }, st(d))), u = await compte(p); await menu(p); const pts = await ev(p, () => lireStats().marathon.meilleur_points), l = ((await cl()).marathon || {})[u], carte = await ev(p, () => document.querySelector(".carte-menu.marathon .s").textContent.replace(/\s/g, ""));
+        ok(`score en ${nom} : ${garde ? "gardé" : "supprimé (appareil, menu et classement)"}`, garde ? pts === 16533 && l?.score === 16533 && /16533/.test(carte) : pts === 0 && !l && !/16533/.test(carte), J([pts, l, carte]));
+        if (i) return;
+        ok("score supprimé : les parties jouées restent comptées", (await ev(p, () => lireStats().marathon.parties)) === 5);
+        ok("autre appareil resté sur l'ancien score : il ne revient pas, le nouveau est gardé", await ev(p, a => { const n = { marathon: { parties: 6, record: 3, record_score: 2000, meilleur_points: 2000, meilleur_detail: { mots: 3, essais: 7, lmin: 6, lmax: 10 } } }; return [fusionStats(a, a, n), fusionStats(a, n, a), fusionStats({}, a, n)].every(r => r.marathon.meilleur_points === 2000 && r.marathon.meilleur_detail.lmin === 6 && r.marathon.record === 3); }, st(d).stats));
+      }));
+      ok("la base refuse un score fait avec d'autres réglages", !(await joueur("TRICHE", [99999, 90, 8, 6, 6])) && !(await joueur("TRICHE", [99999, 90, 7, 6, 10, true])) && await joueur("CORRECTE", [900, 1, 7, 6, 10]));
+    },
+    async "série des autres jamais coupée"() {  // demandé par Victor (« très important ») : une série commencée en 11.29, avec n'importe quels réglages, continue au même mot
+      await Promise.all([["4 essais, 7 lettres, difficile", 4, true, 7, 7], ["8 essais, 6 à 10 lettres", 8, false, 6, 10], ["7 essais, 6 à 7 lettres", 7, false, 6, 7], ["6 essais, 6 à 10 lettres", 6, false, 6, 10]].map(async ([nom, n, dur, a, z], i) => {
+        const p = await ouvrir({ pseudo: "SUITE" + "ABCD"[i], nb_essais: n, nb_lettres_min: a, nb_lettres_max: z, difficile: dur, marathon_en_cours: { etat: { id: "vieille", mots: 12, score: 9000, temps: 700, detail: [] }, mot: "BALEINE", essais: n, difficile: dur, lignes: ["BATEAUX", "BARRAGE"], tc: [10, 25], inconnus: 1, ecoule: 40 } }), u = await compte(p);
+        const annonce = await base(c => (c.marathon_live || {})[u]?.score === 9000 && c.marathon_live[u].mots === 12); await jouer(p, "marathon");
+        const e = await ev(p, () => { const g = document.querySelector(".grille").cases; return [g.length, g.slice(0, 2).map(l => l.map(t => t.textContent).join("")).join(), document.querySelector("#app").textContent.replace(/\s/g, "")]; }), c0 = (await conf(p)).marathon_en_cours;
+        ok(`série en ${nom} : reprise au même mot, mêmes essais, même total`, annonce && e[0] === n && e[1] === "BATEAUX,BARRAGE" && /mot13/.test(e[2]) && /9000/.test(e[2]) && c0.mot === "BALEINE" && c0.etat.mots === 12 && c0.ecoule >= 40, J([annonce, e.slice(0, 2), c0]));
+        await taper(p, "BALEINE"); await sleep(1900); const c1 = (await conf(p)).marathon_en_cours, suite = await ev(p, () => document.querySelector(".grille").cases.length); await p.reload({ waitUntil: "networkidle2" }); const c2 = (await conf(p)).marathon_en_cours;
+        ok(`série en ${nom} : mot suivant avec la règle unique, série gardée au rechargement`, suite === 7 && c1.etat.mots === 13 && c2.etat.mots === 13 && c2.mot === c1.mot && c1.etat.score > 9000, J([suite, c1?.etat, c2?.etat]));
+        await attendre(p, () => !!document.querySelector(".clavier")); await sleep(300); await abandonner(p); ok(`série en ${nom} : à la fin, elle compte au classement`, await base(c => (c.marathon || {})[u]?.mots === 13 && c.marathon[u].score === Math.trunc(c1.etat.score)), J(((await cl()).marathon || {})[u]));
+      }));
+    },
+    async "série de Victor"() {
+      const serie = r => ({ marathon_en_cours: { etat: Object.assign({ id: "abc", mots: 26, score: 22911, temps: 900, detail: [] }, r), mot: "BATEAUX", essais: 7, difficile: false, lignes: [], tc: [], inconnus: 0, ecoule: 5 } });
+      const [v, j, n] = await Promise.all([ouvrir(Object.assign({ pseudo: "VICTOR" }, serie())), ouvrir(Object.assign({ pseudo: "JORIS" }, serie())), ouvrir(Object.assign({ pseudo: "VICTOR" }, serie({ r: 1 })))]);
+      ok("la série de Victor commencée avant la 11.30 est retirée, et mise de côté sur son appareil", !(await conf(v)).marathon_en_cours && (await conf(v)).marathon_mis_de_cote?.etat.mots === 26); ok("celles des autres continuent", (await conf(j)).marathon_en_cours?.etat.mots === 26); ok("les nouvelles séries de Victor ne sont pas touchées", (await conf(n)).marathon_en_cours?.etat.mots === 26);
+      const u = await compte(v); await jouer(v, "marathon"); await base(c => !!(c.marathon_live || {})[u]); await v.reload({ waitUntil: "networkidle2" }); ok("sa nouvelle série survit au rechargement de la page", (await conf(v)).marathon_en_cours?.etat.mots === 0);
+    },
+  };
+  const choix = Object.entries(essais).filter(([n]) => !process.argv[2] || n.includes(process.argv[2]));
+  await Promise.all(choix.map(([n, f]) => f().catch(e => ok(`essai « ${n} » interrompu`, false, e.message))));
+  ok("aucune erreur JavaScript", !err.length, err.join(" | "));
+  console.log(`${res.filter(Boolean).length}/${res.length} conformes`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1);
+})().catch(e => { console.log("EXCEPTION", e); process.exit(1); });
