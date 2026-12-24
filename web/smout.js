@@ -2154,7 +2154,7 @@ function raisonChat(texte, { connus = [], longueur = 0, premiere = null, avant =
   const INDICE = "Pendant la manche, pas de lettres ni d'indices sur le mot.";
   const propre = t => t.replace(/[:;=8xX]['-]?[)(DPpOo3*|\\/]+(?![\p{L}\d])|\b[xX]+[dD]+\b|<3/gu, " ").replace(/!+(?!\p{L})/gu, " ");  // émoticônes et ponctuation
   const decouper = t => propre(t).split(/[^\p{L}\p{M}\d@$€|!'’]+/u).flatMap(m => m.split(/(?<=['’])/)).filter(m => /\p{L}/u.test(m));
-  if (/[\u{1F100}-\u{1F1FF}]/u.test(texte) || [...texte.normalize("NFKD")].some(c => /\p{L}/u.test(c) && !/\p{Script=Latin}|ª|º/u.test(c))) return INDICE;  // lettres dessinées (🇲 🅰) ou d'un autre alphabet
+  if (/[\u{1F100}-\u{1F1FF}\u249C-\u24E9]/u.test(texte) || [...texte.normalize("NFKD")].some(c => /\p{L}/u.test(c) && !/\p{Script=Latin}|ª|º/u.test(c))) return INDICE;  // lettres dessinées (🇲 🅰 ⓜ) ou d'un autre alphabet
   const mots = decouper(texte), cles = mots.map(cleChat), nets = mots.map(m => m.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase());
   const plat = nets.map(m => m.replace(/['’]/g, "")).join(" ");
   if (/\b(LETTRE|VOYELLE|CONSONNE|SYLLABE|RIME|ANAGRAMME)S?\b|\b(COMMENCE|DEBUTE|FINI|TERMINE)[A-Z]* (PAR|EN)\b/.test(plat)) return INDICE;
