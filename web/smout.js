@@ -3104,8 +3104,8 @@ chargerTheme();
   Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte, reunir: true,
     reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
     apresSynchro: () => { chargerTheme(); actualiserAccueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
-  // 11.30 : à la demande de Victor, sa série commencée avant la règle unique est retirée sans compter (les séries commencées depuis ont r = 1)
-  { const e = (lireConfig().marathon_en_cours || {}).etat; if (e && !e.r && pseudo().toUpperCase() === "VICTOR") { majConfig({ marathon_en_cours: null }); Classements.finDirect(); } }
+  // 11.30 : à la demande de Victor, sa série commencée avant la règle unique est retirée sans compter (les séries commencées depuis ont r = 1) ; gardée de côté sur l'appareil, au cas où. Celles des autres joueurs continuent
+  { const sv = lireConfig().marathon_en_cours, e = (sv || {}).etat; if (e && !e.r && pseudo().toUpperCase() === "VICTOR") { majConfig({ marathon_en_cours: null, marathon_mis_de_cote: sv }); Classements.finDirect(); } }
   restaurerPage();  // 11.18 : page rechargée (F5, tirer vers le bas) : on y retourne
   Taches.demarrer();  // classements et corrections de l'administrateur (comptes seulement)
   setTimeout(() => Notifs.reparer(), 2500);  // 10.10 : abonnement aux notifications perdu → refait

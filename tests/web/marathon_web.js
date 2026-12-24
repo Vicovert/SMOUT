@@ -78,10 +78,21 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       }));
       ok("la base refuse un score fait avec d'autres réglages", !(await joueur("TRICHE", [99999, 90, 8, 6, 6])) && !(await joueur("TRICHE", [99999, 90, 7, 6, 10, true])) && await joueur("CORRECTE", [900, 1, 7, 6, 10]));
     },
+    async "série des autres jamais coupée"() {  // demandé par Victor (« très important ») : une série commencée en 11.29, avec n'importe quels réglages, continue au même mot
+      await Promise.all([["4 essais, 7 lettres, difficile", 4, true, 7, 7], ["8 essais, 6 à 10 lettres", 8, false, 6, 10], ["7 essais, 6 à 7 lettres", 7, false, 6, 7], ["6 essais, 6 à 10 lettres", 6, false, 6, 10]].map(async ([nom, n, dur, a, z], i) => {
+        const p = await ouvrir({ pseudo: "SUITE" + "ABCD"[i], nb_essais: n, nb_lettres_min: a, nb_lettres_max: z, difficile: dur, marathon_en_cours: { etat: { id: "vieille", mots: 12, score: 9000, temps: 700, detail: [] }, mot: "BALEINE", essais: n, difficile: dur, lignes: ["BATEAUX", "BARRAGE"], tc: [10, 25], inconnus: 1, ecoule: 40 } }), u = await compte(p);
+        const annonce = await base(c => (c.marathon_live || {})[u]?.score === 9000 && c.marathon_live[u].mots === 12); await jouer(p, "marathon");
+        const e = await ev(p, () => { const g = document.querySelector(".grille").cases; return [g.length, g.slice(0, 2).map(l => l.map(t => t.textContent).join("")).join(), document.querySelector("#app").textContent.replace(/\s/g, "")]; }), c0 = (await conf(p)).marathon_en_cours;
+        ok(`série en ${nom} : reprise au même mot, mêmes essais, même total`, annonce && e[0] === n && e[1] === "BATEAUX,BARRAGE" && /mot13/.test(e[2]) && /9000/.test(e[2]) && c0.mot === "BALEINE" && c0.etat.mots === 12 && c0.ecoule >= 40, J([annonce, e.slice(0, 2), c0]));
+        await taper(p, "BALEINE"); await sleep(1900); const c1 = (await conf(p)).marathon_en_cours, suite = await ev(p, () => document.querySelector(".grille").cases.length); await p.reload({ waitUntil: "networkidle2" }); const c2 = (await conf(p)).marathon_en_cours;
+        ok(`série en ${nom} : mot suivant avec la règle unique, série gardée au rechargement`, suite === 7 && c1.etat.mots === 13 && c2.etat.mots === 13 && c2.mot === c1.mot && c1.etat.score > 9000, J([suite, c1?.etat, c2?.etat]));
+        await attendre(p, () => !!document.querySelector(".clavier")); await sleep(300); await abandonner(p); ok(`série en ${nom} : à la fin, elle compte au classement`, await base(c => (c.marathon || {})[u]?.mots === 13 && c.marathon[u].score === Math.trunc(c1.etat.score)), J(((await cl()).marathon || {})[u]));
+      }));
+    },
     async "série de Victor"() {
       const serie = r => ({ marathon_en_cours: { etat: Object.assign({ id: "abc", mots: 26, score: 22911, temps: 900, detail: [] }, r), mot: "BATEAUX", essais: 7, difficile: false, lignes: [], tc: [], inconnus: 0, ecoule: 5 } });
       const [v, j, n] = await Promise.all([ouvrir(Object.assign({ pseudo: "VICTOR" }, serie())), ouvrir(Object.assign({ pseudo: "JORIS" }, serie())), ouvrir(Object.assign({ pseudo: "VICTOR" }, serie({ r: 1 })))]);
-      ok("la série de Victor commencée avant la 11.30 est retirée", !(await conf(v)).marathon_en_cours); ok("celles des autres continuent", (await conf(j)).marathon_en_cours?.etat.mots === 26); ok("les nouvelles séries de Victor ne sont pas touchées", (await conf(n)).marathon_en_cours?.etat.mots === 26);
+      ok("la série de Victor commencée avant la 11.30 est retirée, et mise de côté sur son appareil", !(await conf(v)).marathon_en_cours && (await conf(v)).marathon_mis_de_cote?.etat.mots === 26); ok("celles des autres continuent", (await conf(j)).marathon_en_cours?.etat.mots === 26); ok("les nouvelles séries de Victor ne sont pas touchées", (await conf(n)).marathon_en_cours?.etat.mots === 26);
       const u = await compte(v); await jouer(v, "marathon"); await base(c => !!(c.marathon_live || {})[u]); await v.reload({ waitUntil: "networkidle2" }); ok("sa nouvelle série survit au rechargement de la page", (await conf(v)).marathon_en_cours?.etat.mots === 0);
     },
   };
