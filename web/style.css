@@ -705,8 +705,8 @@ body:has(.voile:not(.cache)), body:has(.tiroir:not(.cache)) { overflow: hidden; 
 .chat-pastille { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #C4262C; color: #fff; border: 1.5px solid var(--fond); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
 .chat-voile { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 58; }
 .chat-bulle { position: fixed; top: var(--chat-haut); left: 50%; transform: translateX(-50%); width: max-content; max-width: 88vw; box-sizing: border-box; padding: 8px 14px; border-radius: 16px; background: var(--panneau); color: var(--texte); border: 1.5px solid var(--bien); font-size: 15px; line-height: 1.3; z-index: 46; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.35); overflow-wrap: anywhere; }
-.chat-serre .bas-tel { padding-bottom: 8px; }  /* écran trop petit pour la bande : bouton à droite de ma grille (étroite dans ce cas), au-dessus du clavier */
-.chat-serre .chat-bouton { position: absolute; bottom: auto; top: calc(var(--clavier, 400px) - 52px); right: 6px; }
+.chat-serre .bas-tel { padding-bottom: 8px; }  /* pas la place pour la bande : bouton à droite, entre ma grille et le clavier */
+.chat-serre .chat-bouton { position: absolute; bottom: auto; top: calc(var(--clavier, 400px) - 42px); right: 6px; width: 44px; height: 40px; font-size: 20px; }
 .chat-partie .chat-bulle { top: var(--bulle, 80px); transform: translate(-50%, -100%); }  /* en partie : juste au-dessus de ma grille */
 @media (max-width: 1099px) { .chat-actif:not(.chat-partie) #app { padding-bottom: 62px; } }  /* bas de page (résultats, spectateur) : rien ne reste caché sous le bouton */
 @media (max-width: 760px) { .chat-actif .barre-lancer { padding-right: 66px; } }  /* « Lancer la partie » s'arrête avant le bouton */
@@ -721,4 +721,3 @@ body:has(.voile:not(.cache)), body:has(.tiroir:not(.cache)) { overflow: hidden; 
   .chat-actif .grille-reglages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .chat-actif .tuile-reglage[data-cle=essais] { order: 1; } .chat-actif .tuile-reglage[data-cle=timer] { order: 2; grid-column: 1 / -1; } .chat-actif .tuile-reglage.plage { order: 3; }
 }
-@media (max-width: 340px) { .chat-serre .chat-bouton { right: 1px; } }

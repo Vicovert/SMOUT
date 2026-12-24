@@ -1,6 +1,6 @@
 // 11.28 : chat du salon (web, faux serveur qui applique les règles).
 // 1. filtre pendant une manche : table de messages (déguisements refusés, phrases ordinaires acceptées, jamais de « oui c'est le mot » à qui ne l'a pas trouvé)
-// 2. vrai salon : A (ordinateur, hôte), B (téléphone), C (petit téléphone), S (spectateur) : bulle, pastille, place du bouton, clavier, retour du téléphone, lecture seule
+// 2. vrai salon : A (ordinateur, hôte), B (téléphone), C (téléphone, dans le navigateur), S (spectateur) : bulle, pastille, place du bouton, clavier, retour du téléphone, lecture seule
 const puppeteer = require("puppeteer-core");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SITE = process.env.SMOUT_SITE || "http://127.0.0.1:8000/?test=1&fb=http://127.0.0.1:9000/";
@@ -15,7 +15,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
     await p.goto(SITE, { waitUntil: "networkidle2" }); await ev(p, () => FB.jeton()); return p;
   };
   const attendre = async (p, f, t = 12000, ...a) => { const fin = Date.now() + t; while (Date.now() < fin) { if (await ev(p, f, ...a).catch(() => false)) return true; await sleep(100); } return false; };
-  const [A, B, C, S] = await Promise.all([joueur("ALICE", 1440, 860, false), joueur("BOB", 390, 844, true), joueur("CHLOE", 360, 640, true), joueur("SAM", 390, 844, true)]);
+  const [A, B, C, S] = await Promise.all([joueur("ALICE", 1440, 860, false), joueur("BOB", 390, 844, true), joueur("CHLOE", 390, 664, true), joueur("SAM", 390, 844, true)]);
 
   // ---------- 1. filtre
   const passe = (texte, o) => ev(A, (t, o) => raisonChat(t, Object.assign({}, o, { dico: MOTS.multiBanque })), texte, o);
@@ -56,13 +56,17 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
   for (const p of [A, B, C]) await attendre(p, () => !!M.G && !!document.querySelector(".clavier"));
   await attendre(S, () => !!M.G); await sleep(1500);
   const place = p => ev(p, () => { const r = e => e.getBoundingClientRect(), e = r([...document.querySelectorAll(".clavier .touche")].pop()), b = r(document.querySelector(".chat-bouton")), g = r([...document.querySelectorAll(".grille:not(.mini)")].find(x => x.offsetParent)); return { entree: e.bottom, haut: b.top, bas: b.bottom, gauche: b.left, grille: [g.right, g.bottom], page: document.scrollingElement.scrollHeight, ecran: innerHeight, serre: document.body.classList.contains("chat-serre") }; });
-  for (const [n, p] of [["390×844", B], ["360×640", C]]) { const x = await place(p);
-    ok(`téléphone ${n} : bouton sous Entrée ou à droite de la grille, jamais sur une touche ni sur une case`, x.serre ? x.gauche >= x.grille[0] - 1 && x.bas <= x.entree : x.haut >= x.entree - 1 && x.bas <= x.ecran, JSON.stringify(x));
+  for (const [n, p] of [["390×844", B], ["390×664 (navigateur)", C]]) { const x = await place(p);
+    ok(`téléphone ${n} : bouton sous Entrée ou à droite de la grille, jamais sur une touche ni sur une case`, x.serre ? (x.gauche >= x.grille[0] - 1 || x.haut >= x.grille[1] - 1) && x.bas <= x.entree : x.haut >= x.entree - 1 && x.bas <= x.ecran, JSON.stringify(x));
     ok(`téléphone ${n} : la page de jeu tient sans défiler`, x.page <= x.ecran, JSON.stringify(x)); }
   ok("ordinateur : grille, clavier et adversaires à gauche du chat", await ev(A, () => { const l = document.querySelector(".chat").getBoundingClientRect().left; return [...document.querySelectorAll(".grille, .clavier")].filter(x => x.offsetParent).every(x => x.getBoundingClientRect().right <= l); }));
   await A.setViewport({ width: 1110, height: 760 });
   ok("petite fenêtre d'ordinateur (1110 px) : rien ne sort de la place laissée par le chat", await attendre(A, () => { const l = document.querySelector(".chat").getBoundingClientRect().left; return l < 830 && [...document.querySelectorAll("#app *")].filter(x => x.offsetParent).every(x => { const r = x.getBoundingClientRect(); return r.right <= l + 1 && r.left >= -1; }); }, 4000));
   await A.setViewport({ width: 1440, height: 860 }); await sleep(300);
+  ok("téléphone 390×664 (navigateur) : la bande du chat ne rend pas ma grille illisible (cases ≥ 24 px)", (await ev(C, () => document.querySelector(".grille:not(.mini) .tuile").getBoundingClientRect().width)) >= 23.5);
+  for (const [l, h] of [[375, 667], [360, 640], [412, 780]]) { await C.setViewport({ width: l, height: h, isMobile: true, hasTouch: true }); await sleep(500); const x = await place(C);
+    ok(`téléphone redimensionné en ${l}×${h} : page sans défiler, bouton sur rien`, x.page <= x.ecran && (x.serre ? x.haut >= x.grille[1] - 1 || x.gauche >= x.grille[0] - 1 : x.haut >= x.entree - 1), JSON.stringify(x)); }
+  await C.setViewport({ width: 390, height: 664, isMobile: true, hasTouch: true }); await sleep(300);
   // clavier de l'ordinateur : dans le chat puis de nouveau dans la grille
   const saisi = () => ev(A, () => [...document.querySelectorAll(".grille:not(.mini) .tuile")].map(x => x.textContent.trim()).join(""));
   const avant = await saisi(); await A.focus(".chat-champ"); await attendre(A, () => Date.now() - Socle.Chat.dernierEnvoi > 2050, 3000); await A.keyboard.type("trop dur"); await sleep(200);

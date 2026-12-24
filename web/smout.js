@@ -2355,12 +2355,14 @@ async function partie() {
   // 11.28 : repères du chat (style.css) : message reçu affiché juste au-dessus de ma grille ; haut du clavier, pour le bouton quand l'écran est trop petit pour sa bande
   const reperes = () => { if (!zoneMoi.isConnected) return; const s = document.body.style; s.setProperty("--bulle", `${Math.round(Math.max(70, zoneMoi.getBoundingClientRect().top - 2))}px`); s.setProperty("--clavier", `${Math.round(basTel.getBoundingClientRect().top + window.scrollY)}px`); };
   if (!spect) { document.body.classList.add("chat-partie"); reperes(); nettoyageEcran.push(() => document.body.classList.remove("chat-partie", "chat-serre")); }
-  // téléphone : ma grille prend la hauteur qui reste entre les adversaires et le clavier, suivi de la bande du chat (60 px) si elle tient
+  // téléphone : ma grille prend la hauteur qui reste entre les adversaires et le clavier, suivi de la bande du chat (60 px) si les cases restent lisibles
   function ajusterTel() {
     if (large || !zoneMoi.isConnected || G.agrandi) return;
     const bande = parseFloat(getComputedStyle(basTel).paddingBottom) || 0, autres = basTel.getBoundingClientRect().bottom + window.scrollY - bande - zoneMoi.offsetHeight;
-    const serre = hauteurFenetre() - autres - 60 < (conf.essais || 6) * 23 - 5; document.body.classList.toggle("chat-serre", serre);  // 23 : case la plus petite (18) et son espace
-    const h0 = Math.max(120, hauteurFenetre() - autres - (serre ? 8 : 60));
+    const libre = b => Math.max(120, hauteurFenetre() - autres - b), avant = hautTel, taille = h => { hautTel = h; return tailleMoi(); };
+    const t60 = taille(libre(60)), serre = t60 < 24 && t60 < taille(9999); hautTel = avant;  // cases sous 24 px faute de hauteur : on se passe de la bande
+    document.body.classList.toggle("chat-serre", serre);
+    const h0 = libre(serre ? 8 : 60);
     if (hautTel === null || Math.abs(h0 - hautTel) >= 4) { hautTel = h0; retailler(); }
     reperes();
   }
