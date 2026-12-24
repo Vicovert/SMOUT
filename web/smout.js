@@ -2265,13 +2265,13 @@ async function partie() {
   }
   majMotOmni();
   const kh = hauteurFenetre() >= 760 ? 50 : 40, large = largeurJeu() > 900 || spect;
-  let hautTel = null;  // téléphone : hauteur laissée à ma grille par les adversaires (en haut) et le clavier (en bas), mesurée par ajusterTel
-  const place = () => large && largeurJeu() > 900 ? largeurJeu() - 330 : largeurJeu() - 8;  // 11.27 : largeur pour ma grille (à côté des adversaires, ou toute la fenêtre)
+  let zoneMoi = null, hautTel = null;  // téléphone : hauteur laissée à ma grille par les adversaires (en haut) et le clavier (en bas), mesurée par ajusterTel
+  const place = () => large && largeurJeu() > 900 ? Math.min(largeurJeu() - 330, zoneMoi && zoneMoi.isConnected && !spect ? zoneMoi.parentNode.clientWidth - 4 : 1e4) : largeurJeu() - 8;  // largeur pour ma grille : sa colonne, à côté des adversaires (11.28 : mesurée), ou toute la fenêtre
   const tailleMoi = () => Math.floor(Math.min(place() / Math.max(G.mot.length, 5) - (large ? 8 : 5), Math.max(large ? 24 : 18, Math.min(70, Math.min(58, (hautTel === null ? hauteurFenetre() - 250 - 3 * (kh + 8) : hautTel) / (conf.essais || 6) - (large ? 8 : 5), (large ? (Math.min(place(), 640) - 30) / Math.max(G.mot.length, 5) - 8 : (Math.min(largeurJeu(), 640) - 24) / Math.max(G.mot.length, 5) - 5)) * (lireConfig().user_zoom || 1)))));  // (11.27 : jamais plus large que la place)
   const info = h("div.milieu"), sM = stat("Manche", "1"), sT = stat("Temps", "00:00"), sS = stat("Score", nombre(M.score), "var(--mal-t)");
   const sCode = stat("Salon", M.lobby, "var(--texte2)");  // 9.1 : le code, pour le donner à quelqu'un qui veut regarder
   sM.set(String(G.round), null, ` / ${conf.rounds || 1}`);
-  const zoneMoi = h("div", { style: { marginTop: "16px" } }); let gMoi = grille(conf.essais || 6, G.mot.length, tailleMoi()); zoneMoi.append(gMoi);
+  zoneMoi = h("div", { style: { marginTop: "16px" } }); let gMoi = grille(conf.essais || 6, G.mot.length, tailleMoi()); zoneMoi.append(gMoi);
   const msg = h("div.msg", { style: { margin: "10px 0 6px", fontSize: "15px" } });
   const lienDef = h("button.lien.cache", { onclick: () => window.open(`https://www.google.com/search?q=D%C3%A9finition+du+mot+${G.mot}`, "_blank") }, "Définition ↗");
   const suivant = bouton("Manche suivante", clicSuivant, { largeur: 300, hauteur: 52 }); suivant.classList.add("cache");
@@ -2333,7 +2333,7 @@ async function partie() {
     }
   }
   const zm = h("span.t2.zm-pct", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round((lireConfig().user_zoom || 1) * 100)} %`);
-  const retailler = () => { gMoi.cases.flat().forEach(t => t.taille(tailleMoi())); G.casesChoix?.forEach?.(t => t.taille(tailleMoi())); };
+  const retailler = () => { const c = tailleMoi(); gMoi.cases.flat().forEach(t => t.taille(c)); G.casesChoix?.forEach?.(t => t.taille(c)); };
   const zoom = d => { const z = Math.round(Math.max(0.6, Math.min(1.6, (lireConfig().user_zoom || 1) + d)) * 100) / 100; majConfig({ user_zoom: z }); zm.textContent = `${Math.round(z * 100)} %`; retailler(); kb.zoom(z); };
   // 9.1 : cloche de l'hôte (demandes pour regarder la partie) et panneau latéral, sans voile : le jeu reste utilisable
   const badge = h("span.badge.cache"), cloche = h("button.icone.cloche.cache", { type: "button", title: "Demandes pour regarder la partie", "aria-label": "Demandes", html: svg("cloche", 22), onclick: () => tiroir.classList.toggle("cache") });
@@ -2351,7 +2351,7 @@ async function partie() {
       advZone)
     // téléphone (8.18) : tout sur un écran, sans défiler : adversaires en haut, ma grille au milieu, clavier en bas (11.28 : puis le bouton du chat)
     : h("div.centre.jeu-tel", {}, h("div.stats", { style: { gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, advZone, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "4px 0 2px" } }, msg, lienDef), suivant, basTel));
-  if (!large) zoneMoi.style.marginTop = "6px";
+  if (!large) zoneMoi.style.marginTop = "6px"; else retailler();
   // 11.28 : repères du chat (style.css) : message reçu affiché juste au-dessus de ma grille ; haut du clavier, pour le bouton quand l'écran est trop petit pour sa bande
   const reperes = () => { if (!zoneMoi.isConnected) return; const s = document.body.style; s.setProperty("--bulle", `${Math.round(Math.max(70, zoneMoi.getBoundingClientRect().top - 2))}px`); s.setProperty("--clavier", `${Math.round(basTel.getBoundingClientRect().top + window.scrollY)}px`); };
   if (!spect) { document.body.classList.add("chat-partie"); reperes(); nettoyageEcran.push(() => document.body.classList.remove("chat-partie", "chat-serre")); }
