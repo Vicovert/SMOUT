@@ -1986,26 +1986,6 @@ const Notifs = {
     if (abo) d.abo = String(abo).slice(0, 12); if (err) d.err = String(err).slice(0, 120);
     FB.ok("PUT", `push/${FB.uid}/diag/${app}`, d);
   },
-  /* 11.15 : invitation à activer les notifications (accueil, une fois par lancement, au plus tous les 7 jours) : la fenêtre mène aux Réglages ;
-     l'interrupteur « Ne plus me demander » la supprime pour de bon. Pas pour qui les a coupées lui-même, ni si le navigateur les bloque. */
-  async inviter() {
-    if (this.invitee || !enAccueil || document.querySelector(".voile:not(.cache)")) return;
-    if (/[?&]test=1/.test(location.search) && !/[?&]invite=1/.test(location.search)) return;  // les robots de test ne sont pas dérangés
-    const c = lireConfig(); if (c.notifs_invite_non || c.notifs_voulues === false || Date.now() - (Number(c.notifs_invite_t) || 0) < 7 * 864e5) return;
-    if (!(this.possible() || this.iosNavigateur()) || this.bloquees() || await this.actives()) return;
-    if (!enAccueil || document.querySelector(".voile:not(.cache)")) return;
-    this.invitee = true; majConfig({ notifs_invite_t: Date.now() });
-    const v = await new Promise(fin => {
-      const fermer = x => { o.remove(); fin(x); }, plusTard = bouton("Plus tard", () => fermer(false), { variante: "discret", largeur: 130 }); plusTard.classList.add("dlg-non");  // (« retour » du téléphone : comme « Plus tard »)
-      const o = superposition(h("div.col.dialogue", {}, h("div.titre", { style: { fontSize: "25px" } }, "Activer les notifications ?"),
-        h("div.t2", { style: { margin: "6px 0 14px" } }, "Reçois une alerte pour le mot du jour, les invitations et les demandes d'amis."),
-        ligneReglage("cloche", "Ne plus me demander", interrupteur(false, x => majConfig({ notifs_invite_non: x || null }))),  // 11.27 : retenu dès qu'on le touche (perdu si on fermait la fenêtre autrement que par « Plus tard »)
-        h("div.ligne", { style: { gap: "10px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "16px" } },
-          plusTard, bouton("Activer", () => fermer(true), { largeur: 130 }))), 480);
-      nettoyageEcran.push(() => fermer(false)); o.montrer();
-    });
-    if (v) reglages();
-  },
   async desactiver() {
     majConfig({ notifs_voulues: false });
     const a = await this.abonnement(); if (!a) return;
@@ -3105,7 +3085,7 @@ chargerTheme();
     apresSynchro: () => { chargerTheme(); actualiserAccueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
   restaurerPage();  // 11.18 : page rechargée (F5, tirer vers le bas) : on y retourne
   Taches.demarrer();  // classements et corrections de l'administrateur (comptes seulement)
-  setTimeout(() => Notifs.reparer(), 2500); setTimeout(() => Notifs.inviter(), 4000);  // 11.15 : invitation (jamais avant que l'accueil soit prêt)  // 10.10 : abonnement aux notifications perdu → refait
+  setTimeout(() => Notifs.reparer(), 2500);  // 10.10 : abonnement aux notifications perdu → refait
   if (/[?&](ouvrir|salon)=/.test(location.search)) { const l = location.search; setTimeout(() => Notifs.ouvrir(l), 600); }  // 10.0 : ouvert depuis une notification
   if (/[?&](maj|ouvrir|salon)=/.test(location.search)) { const q = new URLSearchParams(location.search), fb = q.get("test") === "1" && q.get("fb"); history.replaceState(null, "", location.pathname + (fb ? "?test=1&fb=" + encodeURIComponent(fb) : "")); }  // (11.8 : tests : faux serveur gardé)  // adresse propre après une mise à jour
   MiseAJour.verifier();  // 9.5 : version obsolète → proposer de charger la nouvelle

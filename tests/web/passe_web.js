@@ -79,14 +79,12 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       const essai = await ev(p, () => { const l = document.querySelector(".grille").cases[0]; return MOTS.liste.find(m => m[0] === l[0].textContent && m.length === l.length); }); await taper(p, essai); await sleep(200); const m = await ev(p, () => MOT); if (m !== essai) await taper(p, m); await sleep(2000);
       ok("navigateur qui bloque l'enregistrement : le marathon continue quand même, mot après mot", avant === "partie" && (await ecranActuel(p)) === "partie" && (await ev(p, () => marathon && marathon.mots)) === 1, `${avant}, ${await ecranActuel(p)}, ${await ev(p, () => marathon && marathon.mots)} mot`);
     },
-    async "ne plus me demander"() {
-      for (const cas of ["retour du téléphone", "appli fermée", "Plus tard"]) {
-        const ctx = await b.createBrowserContext(), p = await ouvrir({ ctx, site: SITE + "&invite=1" }); await toucher(p);
-        await ev(p, () => { Notifs.possible = () => true; Notifs.bloquees = () => false; Notifs.actives = async () => false; Notifs.invitee = false; Notifs.inviter(); }); await attendre(p, () => /Activer les notifications/.test(document.querySelector(".voile:not(.cache)")?.textContent || ""), 6000);
-        await ev(p, () => document.querySelector(".voile:not(.cache) .rg-sw").click()); await sleep(100);
-        if (cas === "retour du téléphone") await retour(p); else if (cas === "Plus tard") await ev(p, () => [...document.querySelectorAll(".voile:not(.cache) button")].find(x => x.textContent === "Plus tard").click());
-        const ferme = cas === "appli fermée" || (await ecranActuel(p)) === "accueil"; await p.close(); const q = await ouvrir({ ctx }); ok(`« Ne plus me demander » puis ${cas} : le choix est gardé`, ferme && await ev(q, () => !!lireConfig().notifs_invite_non));
-      }
+    async "pas de fenêtre notifications"() {  // 11.29 : la fenêtre « Activer les notifications ? » de l'accueil est retirée ; tout se passe dans les Réglages
+      const p = await ouvrir({ site: SITE }); await ev(p, () => { Notifs.possible = () => true; Notifs.bloquees = () => false; Notifs.actives = async () => false; });
+      let vue = false; for (let i = 0; i < 24 && !vue; i++) { await sleep(250); vue = await ev(p, () => !!document.querySelector(".voile:not(.cache)")); }
+      ok("accueil, notifications jamais activées : aucune fenêtre ne s'ouvre toute seule (6 s)", !vue, await ev(p, () => (document.querySelector(".voile:not(.cache)")?.textContent || "").slice(0, 120)));
+      await ev(p, () => document.querySelectorAll(".voile:not(.cache)").forEach(x => x.remove())); await compte(p); await ev(p, () => reglages()); await sleep(500);
+      ok("Réglages (avec un compte) : l'interrupteur des notifications est toujours là", await ev(p, () => [...document.querySelectorAll("#app .rg-l")].some(x => x.querySelector(".rg-n")?.textContent === "Notifications" && x.querySelector(".rg-sw"))));
     },
     async "réseau lent"() {
       const p = await ouvrir({ compteMdj: false }); await compte(p); await ralentir(p, 9000, r => r.method() === "GET" && /socle\/comptes\//.test(r.url()));
