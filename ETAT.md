@@ -2,10 +2,10 @@
 
 _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travail »). Historique détaillé des versions : `claude/feuille-de-route.md`._
 
-**Dernière mise à jour : 20/12/2026**
+**Dernière mise à jour : 24/12/2026**
 
 ## En ligne
-- Version : **11.26** (20/12/2026) : mot du jour sans vérification de connexion pour tout le monde (demande de retrait équivalente écrite pour REMOMY dans la boîte du socle). Avant : 11.25. En attente : socle 1.18 à 1.20 à intégrer (chat de salon, fiche depuis l'en-tête, page figée, notifications), notifications du socle étapes 2-3 ; résultats de Leila à vérifier par Victor, faille du mot calculé dans le navigateur (non traitée).
+- Version : **11.27** (24/12/2026) : chrono en pause en Solo, Marathon et mot du jour quand la page n'est plus à l'écran, passe globale des bugs (compte sur plusieurs appareils, bouton « retour », réseau lent, hors connexion, affichage téléphone et fenêtre redimensionnée). Avant : 11.26. En attente : socle 1.18 à **1.21** à intégrer (chat de salon, fiche depuis l'en-tête, page figée, notifications ; la 1.21 corrige la déconnexion du compte sur une panne passagère du serveur, que SMOUT 11.27 a encore, et rend inutiles les contournements `Compte.pousser` / « retour » de la 11.27 avec `reunir: true`), fichiers de l'ancienne version servis juste après une publication (`outils/export_web.py`, signalé par RÉMOMY, à reproduire), notifications du socle étapes 2-3 ; résultats de Leila à vérifier par Victor, faille du mot calculé dans le navigateur (non traitée).
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
@@ -18,6 +18,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 - [x] Secret GitHub `FIREBASE_SA` ajouté par Victor (25/11/2026) : les règles sont publiées automatiquement ; règles 9.7 publiées et vérifiées par le workflow « Règles Firebase ».
 - [x] Copine de Victor (PC) : 9.5 installée, classement du mot du jour vérifié par Victor.
 - [x] Fenêtre « Version obsolète » et « Mettre à jour » vérifiées par Victor (9.7, 25/11/2026) ; classement marathon en points vérifié.
+- [ ] 11.27 : sur le téléphone (iPhone surtout, pas testé par Claude), lancer un Solo, éteindre l'écran 30 s, rallumer : le chrono ne doit pas avoir avancé ; pareil au mot du jour en changeant d'appli
 - [ ] 11.12 : sur le téléphone, essayer le mot du jour en coupant le réseau (mode avion) en pleine partie : un essai tapé doit rester non coloré, puis se jouer au retour du réseau ; essayer aussi de tuer l'appli en plein Marathon puis de la rouvrir (« En cours » dans le menu Solo)
 - [ ] 11.13 : en Marathon, quitter avec la flèche puis rouvrir (reprise au même mot) ; vérifier que le classement en jeu affiche ton record, pas 0
 - [ ] 11.11 : après la mise à jour, attendre 5 s puis Réglages → Notifications : interrupteur allumé ou éteint ? (Claude lit ensuite le relevé avec « Inspecter un compte »)
@@ -42,6 +43,8 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 - GitHub Pages doit rester sur la source « GitHub Actions » (incident du 24/11 : passée en « Deploy from a branch », site cassé puis rétabli).
 - Zoom au double appui : bloqué et testé dans Chrome sans écran ; à confirmer sur un vrai iPhone et un vrai Android.
 - Téléphone très petit (360×640) à 8 joueurs : la page de jeu dépasse encore d'environ 60 px.
+- Copie de sécurité poussée sur `claude/...` avant `travail-X.Y` : si le dernier commit ne touche que de la documentation, le CI ne démarre pas tout seul (11.27) ; le lancer avec workflow_dispatch sur la branche.
+- CI : la relance automatique d'un job en échec ne part pas pour les jobs `base-*` (le `cp` des journaux échoue avant, dans `release.yml`) : à corriger avec `|| true`.
 - Les fils cloud poussent sur des branches `claude/...` alors que le CI ne teste que `travail-*` : à trancher.
 
 ## Notes techniques
