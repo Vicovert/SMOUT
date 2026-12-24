@@ -222,9 +222,12 @@ t("podium : moyenne et temps absurdes refusés (9.26)", req("PUT", f"smout/podiu
 t("podium : jamais réécrit", req("PUT", f"smout/podiums/{SEM}", G, {"nb": 1, "p1": {"uid": ug, "pseudo": "GAEL", "mots": 5}}), 401)
 t("podium : lisible par tous", req("GET", "smout/podiums", Hh), 200)
 t("classement : essais absurdes refusés", req("PATCH", f"smout/classements/mdj/{ug}", G, {"essais": 50}), 401)
-t("classement : record marathon", req("PUT", f"smout/classements/marathon/{ug}", G, {"pseudo": "GAEL", "record": 31, "maj": SV}), 200)
+MAR = {"pseudo": "GAEL", "record": 31, "score": 45210, "mots": 23, "essais": 7, "lmin": 6, "lmax": 10, "difficile": False, "maj": SV}  # 11.30 : règle unique
+for nom, x, attendu in [("record marathon, 7 essais, 6 à 10 lettres", {}, 200), ("marathon, 6 essais, 6 à 10 lettres (ancien réglage gardé)", {"essais": 6}, 200), ("marathon, 5 essais refusé", {"essais": 5}, 401), ("marathon, 8 essais refusé", {"essais": 8}, 401),
+                        ("marathon, 7 à 10 lettres refusé", {"lmin": 7}, 401), ("marathon, 6 à 7 lettres refusé", {"lmax": 7}, 401), ("marathon, mode difficile refusé", {"difficile": True}, 401), ("marathon sans ses réglages refusé", {"essais": None}, 401), ("marathon sans score refusé", {"score": None}, 401)]:
+    t("classement : " + nom, req("PUT", f"smout/classements/marathon/{ug}", G, {k: v for k, v in {**MAR, **x}.items() if v is not None}), attendu)
 t("classement : score marathon (9.7)", req("PATCH", f"smout/classements/marathon/{ug}", G, {"score": 45210}), 200)
-t("classement : détail du marathon (9.10)", req("PATCH", f"smout/classements/marathon/{ug}", G, {"mots": 23, "essais": 6, "lmin": 6, "lmax": 10, "difficile": True}), 200)
+t("classement : détail du marathon (9.10)", req("PATCH", f"smout/classements/marathon/{ug}", G, {"mots": 24, "essais": 6, "lmin": 6, "lmax": 10, "difficile": False}), 200)
 t("classement : temps du marathon (10.10)", req("PATCH", f"smout/classements/marathon/{ug}", G, {"temps": 754}), 200)
 t("classement : temps du marathon absurde refusé", req("PATCH", f"smout/classements/marathon/{ug}", G, {"temps": 999999}), 401)
 t("classement : essais du marathon absurdes refusés", req("PATCH", f"smout/classements/marathon/{ug}", G, {"essais": 12}), 401)

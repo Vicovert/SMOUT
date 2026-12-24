@@ -236,7 +236,7 @@
     "marathon": {
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['pseudo', 'record', 'maj'])",
+        ".validate": "newData.hasChildren(['pseudo', 'record', 'score', 'mots', 'essais', 'lmin', 'lmax', 'maj'])",
         "pseudo": {
           ".validate": "newData.isString() && newData.val().length <= 30"
         },
@@ -253,16 +253,16 @@
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500"
         },
         "essais": {
-          ".validate": "newData.isNumber() && newData.val() >= 4 && newData.val() <= 8"
+          ".validate": "newData.val() === 7 || newData.val() === 6"
         },
         "lmin": {
-          ".validate": "newData.isNumber() && newData.val() >= 6 && newData.val() <= 10"
+          ".validate": "newData.val() === 6"
         },
         "lmax": {
-          ".validate": "newData.isNumber() && newData.val() >= 6 && newData.val() <= 10"
+          ".validate": "newData.val() === 10"
         },
         "difficile": {
-          ".validate": "newData.isBoolean()"
+          ".validate": "newData.val() === false"
         },
         "temps": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400"

@@ -671,10 +671,11 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
     background: var(--fond); color: var(--texte); font-family: var(--f-texte); font-size: 22px; font-weight: 600; }
 }
 
-.cl-direct-tag { margin-left: 0; font-size: 11px; font-weight: 700; color: var(--bien-t); white-space: nowrap; }  /* 11.18 : score de Marathon en cours */
+/* 11.18 : Marathon en cours ; 11.30 : sur sa propre ligne, sous le pseudo et sous les colonnes (jamais coupé sur téléphone) */
+.cl-l:has(> .cl-direct-tag) { flex-wrap: wrap; row-gap: 0; height: auto; padding-top: 5px; padding-bottom: 6px; }
+.cl-l > .cl-direct-tag { flex: 0 0 100%; box-sizing: border-box; padding-left: 66px; margin-top: -2px; font-size: 11.5px; line-height: 1.3; font-weight: 700; color: var(--bien-t); }
 body:has(.voile:not(.cache)), body:has(.tiroir:not(.cache)) { overflow: hidden; }  /* 11.21 : fenêtre ouverte : la page derrière ne défile plus. 11.27 : sur body seulement (reporté sur la fenêtre) : posé aussi sur html, la page remontait tout en haut */
 .voile { overscroll-behavior: contain; }
-.cl-l > .n > .cl-direct-tag { margin-left: 5px; }
 
 .tiroir-profil .ti-tete { cursor: pointer; } .tiroir-profil .ti-tete .ti-x { cursor: default; }  /* 11.24 : son nom ouvre sa fiche */
 
