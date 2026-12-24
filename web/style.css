@@ -209,7 +209,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .carte-theme .nm { margin-top: 16px; font-weight: 600; font-size: 16px; }
 .carte-theme .ok { position: absolute; right: 18px; bottom: 18px; }
 .carte-theme .x { position: absolute; right: 10px; top: 10px; width: 24px; height: 24px; border-radius: 6px; border: 0; cursor: pointer; font-weight: 700; }
-.carte-ajout { width: 206px; height: 108px; border-radius: 15px; border: 1.5px dashed var(--bordure); background: transparent; color: var(--texte2); font-weight: 600; font-size: 15px; cursor: pointer; }
+.carte-ajout { width: 100%; max-width: 206px; height: 108px; border-radius: 15px; border: 1.5px dashed var(--bordure); background: transparent; color: var(--texte2); font-weight: 600; font-size: 15px; cursor: pointer; }
 
 .tableau { border: 1px solid var(--bordure); border-radius: 16px; background: var(--panneau); padding: 8px; width: min(736px, 94vw); }
 .tableau .r { display: flex; align-items: center; height: 50px; padding: 0 28px; border-bottom: 1px solid var(--bordure); font-weight: 600; font-size: 17px; }

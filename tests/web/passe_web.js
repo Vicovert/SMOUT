@@ -104,6 +104,11 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       }
       for (const l of [320, 360]) { await p.setViewport({ width: l, height: 740, isMobile: true, hasTouch: true }); await ev(p, () => themes()); await sleep(300); const [b, c] = await ev(p, () => [".theme-apercu .btn", ".theme-apercu"].map(s => Math.round(document.querySelector(s).getBoundingClientRect().right))); ok(`page Thèmes à ${l} px : le bouton reste dans son cadre`, b < c, `${b} pour ${c}`); }
     },
+    async "thème personnel sur téléphone"() {
+      const p = await ouvrir({ conf: { custom_themes: { "Mon thème": { fond: "#101020", texte: "#ffffff" } } } }), r = [];
+      for (const l of [320, 390, 412]) { await p.setViewport({ width: l, height: 844, isMobile: true, hasTouch: true }); await ev(p, () => themes()); await sleep(250); const [d, sw] = await ev(p, () => [Math.round(document.querySelector(".carte-ajout").getBoundingClientRect().right), document.scrollingElement.scrollWidth]); if (d > l || sw > l) r.push(`${l} px : bouton jusqu'à ${d}, page de ${sw}`); }
+      ok("page Thèmes avec un thème personnel : « + Créer mon thème » reste dans l'écran (toute la page glissait sur le côté)", !r.length, r.join(" ; "));
+    },
     async "grille agrandie"() {
       await Promise.all([[390, 844, 6], [360, 640, 10], [768, 1024, 10]].map(async ([l, h, n]) => {
         const p = await ouvrir({ conf: { nb_lettres_min: n, nb_lettres_max: n, user_zoom: 1.6 } }); await p.setViewport({ width: l, height: h, isMobile: true, hasTouch: true });
