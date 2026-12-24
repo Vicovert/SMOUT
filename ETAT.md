@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 24/12/2026**
 
 ## En ligne
-- Version : **11.28** (24/12/2026) : chat dans les salons multijoueurs (module du socle, filtre contre la triche pendant une manche), socle 1.21 (contournements de la 11.27 retirés), nouvelle version servie entière juste après une publication, grille et clavier agrandis entiers sur ordinateur. Avant : 11.27. Sauvegarde : `sauvegarde/20261224-1127`.
+- Version : **11.28** (24/12/2026) : chat dans les salons multijoueurs (module du socle, filtre contre la triche pendant une manche), socle 1.21 (contournements de la 11.27 retirés), nouvelle version servie entière juste après une publication, grille et clavier agrandis entiers sur ordinateur. Avant : 11.27. Sauvegarde : `sauvegarde/20261224-1127`. En attente : notifications du socle étapes 2-3 ; résultats de Leila à vérifier par Victor ; faille du mot calculé dans le navigateur (non traitée).
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
