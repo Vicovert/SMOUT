@@ -525,10 +525,12 @@ function avatar(nom, taille = 44, index = 0, onclick = null) {
 function ajusterStats(barre) {
   if (!barre || !barre.classList.contains("stats") || !barre.isConnected) return;
   barre.style.setProperty("--k", "1"); barre.style.gap = "";
-  const dispo = Math.min(barre.parentElement.clientWidth || innerWidth, innerWidth) - 16;
-  if (barre.scrollWidth <= dispo) return;
+  const dispo = Math.min(barre.parentElement.clientWidth || innerWidth, innerWidth) - 16, vus = [...barre.children].filter(e => e.offsetWidth); if (!vus.length) return;
+  // 11.27 : vraie largeur, du premier au dernier (barre centrée : scrollWidth ignorait ce qui dépassait à gauche, elle rétrécissait trop peu et restait coupée des deux côtés dans un long Marathon)
+  const large = () => vus[vus.length - 1].getBoundingClientRect().right - vus[0].getBoundingClientRect().left;
+  if (large() <= dispo) return;
   barre.style.gap = "min(" + getComputedStyle(barre).columnGap + ", 4vw)";
-  if (barre.scrollWidth > dispo) barre.style.setProperty("--k", String(Math.max(0.5, Math.floor(dispo / barre.scrollWidth * 100) / 100)));
+  for (let k = 1, i = 0; i < 8 && k > 0.5 && large() > dispo; i++) { k = Math.max(0.5, Math.floor(k * dispo / large() * 100) / 100); barre.style.setProperty("--k", String(k)); }  // plusieurs passes : les titres ne rétrécissent pas
 }
 addEventListener("resize", () => document.querySelectorAll(".stats").forEach(ajusterStats));
 function stat(titre, valeur, couleur, taille = 44) {
@@ -1003,7 +1005,7 @@ async function solo(mode = "libre") {
       stats = mode === "mdj" ? [["Temps", mmss(ec)], ["Essais", essaisTxt]] : [["Temps", mmss(ec)], ["Score", nombre(sc), "var(--mal-t)"], ["Essais", essaisTxt]];
       if (mode === "mdj") rejouer = null;
     }
-    const tt = Math.max(26, Math.min(56, Math.floor((Math.min(window.innerWidth, 700) - 30) / mot.length) - 8));
+    const tt = Math.max(18, Math.min(56, Math.floor((Math.min(window.innerWidth, 700) - 30) / mot.length) - 8));
     const tl = h("div.ligne", { style: { gap: "8px", margin: "10px 0 20px" } }, [...mot].map(ch => { const t = tuile(tt); t.maj(ch, victoire ? "bien" : ""); return t; }));
     const hist = grilleTemps(detail.l, detail.tl, { derniers: 8, taille: 22, lettres: true, largeur: Math.min(innerWidth, 560) - 60 });  // 10.9 : temps de chaque essai à droite
     hist.style.marginBottom = "20px";

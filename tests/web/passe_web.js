@@ -109,6 +109,16 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       for (const l of [320, 390, 412]) { await p.setViewport({ width: l, height: 844, isMobile: true, hasTouch: true }); await ev(p, () => themes()); await sleep(250); const [d, sw] = await ev(p, () => [Math.round(document.querySelector(".carte-ajout").getBoundingClientRect().right), document.scrollingElement.scrollWidth]); if (d > l || sw > l) r.push(`${l} px : bouton jusqu'à ${d}, page de ${sw}`); }
       ok("page Thèmes avec un thème personnel : « + Créer mon thème » reste dans l'écran (toute la page glissait sur le côté)", !r.length, r.join(" ; "));
     },
+    async "gros scores"() {
+      const serie = { etat: { id: "abc", mots: 128, score: 234567, temps: 5000, detail: [] }, mot: "ABANDONNER", essais: 10, difficile: false, lignes: [], tc: [], inconnus: 0, ecoule: 3590 }, r = [];
+      await Promise.all([[320, 568], [360, 640], [390, 844], [430, 932]].map(async ([l, h]) => {
+        const p = await ouvrir({ conf: { nb_essais: 10, marathon_en_cours: serie } }); await p.setViewport({ width: l, height: h, isMobile: true, hasTouch: true }); await jouer(p, "marathon"); await sleep(400);
+        const bords = f => ev(p, f).then(([a, z]) => { if (a < 0 || z > l) r.push(`${l} px : ${Math.round(a)} → ${Math.round(z)}`); });
+        await bords(() => { const s = document.querySelector(".stats"); return [s.firstElementChild.getBoundingClientRect().left, s.lastElementChild.getBoundingClientRect().right]; });
+        await abandonner(p); await sleep(200); await bords(() => { const t = [...document.querySelectorAll(".voile:not(.cache) .tuile")].map(e => e.getBoundingClientRect()); return [Math.min(...t.map(q => q.left)), Math.max(...t.map(q => q.right))]; });
+      }));
+      ok("long Marathon : les chiffres (temps, score, essai, mots, total) et le mot de l'écran de résultat tiennent dans l'écran", !r.length, r.join(" ; "));
+    },
     async "grille agrandie"() {
       await Promise.all([[390, 844, 6], [360, 640, 10], [768, 1024, 10]].map(async ([l, h, n]) => {
         const p = await ouvrir({ conf: { nb_lettres_min: n, nb_lettres_max: n, user_zoom: 1.6 } }); await p.setViewport({ width: l, height: h, isMobile: true, hasTouch: true });
