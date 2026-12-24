@@ -44,6 +44,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
   const ecrire = async (p, texte) => { await attendre(p, () => Date.now() - Socle.Chat.dernierEnvoi > 2050, 3000); return ev(p, async t => { await Socle.Chat.envoyer(t, true); return Socle.Chat.el.err.textContent; }, texte); };
   ok("salon : message libre envoyé", (await ecrire(A, "Salut, prêts ?")) === "");
   ok("téléphone : le message reçu s'affiche avec le pseudo", await attendre(B, () => { const x = document.querySelector(".chat-bulle:not(.cache)"); return !!x && x.textContent === "Alice · Salut, prêts ?"; }));
+  ok("téléphone : le message reçu ne recouvre pas « Quitter »", await ev(B, () => { const x = document.querySelector(".chat-bulle").getBoundingClientRect(), q = [...document.querySelectorAll("#app button")].find(b => b.textContent.trim() === "Quitter").getBoundingClientRect(); return x.width > 0 && x.left >= q.right && x.right <= innerWidth; }));
   ok("téléphone : pastille « 1 »", await attendre(B, () => { const x = document.querySelector(".chat-pastille:not(.cache)"); return !!x && x.textContent === "1"; }));
   await B.click(".chat-bouton"); await sleep(400);
   ok("téléphone : le fil s'ouvre par le bas, la pastille s'efface", await ev(B, () => { const r = document.querySelector(".chat").getBoundingClientRect(); return Socle.Chat.ouvert && Math.abs(r.bottom - innerHeight) < 2 && Math.abs(r.height - innerHeight * 0.6) < 3 && !document.querySelector(".chat-pastille:not(.cache)"); }));
