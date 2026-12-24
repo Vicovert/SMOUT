@@ -59,7 +59,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       const [A, B] = await partieADeux("lecture", 2); await ev(B, () => { window.RATER = 0; const lire = M.lireSalon; M.lireSalon = async function () { if (RATER > 0) { RATER--; return null; } return lire.call(M); }; const p0 = partie, r0 = resultats; partie = function () { RATER = 2; return p0(); }; resultats = function () { RATER = 2; return r0(); }; });
       await trouver(A); await trouver(B); await visible(A, "Manche suivante"); await clic(A, "Manche suivante"); await attendre(B, () => M.G.round === 2);
       ok("lecture ratée au début d'une manche : les adversaires s'affichent quand même", await attendre(B, () => document.querySelectorAll(".adv").length === 1, 4000), `${await ev(B, () => document.querySelectorAll(".adv").length)} affiché`);
-      await trouver(A); await trouver(B); await visible(A, "Voir les résultats"); await clic(A, "Voir les résultats"); ok("lecture ratée en fin de partie : les résultats s'affichent quand même", await attendre(B, () => /remporte la partie|Égalité/i.test(document.querySelector("#app").textContent), 6000));
+      await attendre(A, () => M.G.round === 2 && !!document.querySelector(".clavier")); await trouver(A); await trouver(B); await visible(A, "Voir les résultats"); await clic(A, "Voir les résultats"); ok("lecture ratée en fin de partie : les résultats s'affichent quand même", await attendre(B, () => /remporte la partie|Égalité/i.test(document.querySelector("#app").textContent), 6000));
     },
   };
   await Promise.all(Object.keys(essais).filter(n => !process.argv[2] || n.includes(process.argv[2])).map(n => essais[n]().catch(e => ok(n + " : essai interrompu", false, e.message))));
