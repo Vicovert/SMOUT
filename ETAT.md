@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 24/12/2026**
 
 ## En ligne
-- Version : **11.27** (24/12/2026) : chrono en pause en Solo, Marathon et mot du jour quand la page n'est plus à l'écran, passe globale des bugs (compte sur plusieurs appareils, bouton « retour », réseau lent, hors connexion, affichage téléphone et fenêtre redimensionnée). Avant : 11.26. En attente : socle 1.18 à **1.21** à intégrer (chat de salon, fiche depuis l'en-tête, page figée, notifications ; la 1.21 corrige la déconnexion du compte sur une panne passagère du serveur, que SMOUT 11.27 a encore, et rend inutiles les contournements `Compte.pousser` / « retour » de la 11.27 avec `reunir: true`), fichiers de l'ancienne version servis juste après une publication (`outils/export_web.py`, signalé par RÉMOMY, à reproduire), notifications du socle étapes 2-3 ; résultats de Leila à vérifier par Victor, faille du mot calculé dans le navigateur (non traitée).
+- Version : **11.28** (24/12/2026) : chat dans les salons multijoueurs (module du socle, filtre contre la triche pendant une manche), socle 1.21 (contournements de la 11.27 retirés), nouvelle version servie entière juste après une publication, grille et clavier agrandis entiers sur ordinateur. Avant : 11.27. Sauvegarde : `sauvegarde/20261224-1127`.
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
@@ -18,6 +18,8 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 - [x] Secret GitHub `FIREBASE_SA` ajouté par Victor (25/11/2026) : les règles sont publiées automatiquement ; règles 9.7 publiées et vérifiées par le workflow « Règles Firebase ».
 - [x] Copine de Victor (PC) : 9.5 installée, classement du mot du jour vérifié par Victor.
 - [x] Fenêtre « Version obsolète » et « Mettre à jour » vérifiées par Victor (9.7, 25/11/2026) ; classement marathon en points vérifié.
+- [ ] 11.28 : essayer le chat à deux, téléphone et ordinateur (message reçu, bouton sous Entrée, mot refusé pendant la manche) ; iPhone pas testé par Claude
+- [ ] Dire si la fenêtre « Activer les notifications ? » de SMOUT doit être retirée (déjà retirée du socle et de RÉMOMY)
 - [ ] 11.27 : sur le téléphone (iPhone surtout, pas testé par Claude), lancer un Solo, éteindre l'écran 30 s, rallumer : le chrono ne doit pas avoir avancé ; pareil au mot du jour en changeant d'appli
 - [ ] 11.12 : sur le téléphone, essayer le mot du jour en coupant le réseau (mode avion) en pleine partie : un essai tapé doit rester non coloré, puis se jouer au retour du réseau ; essayer aussi de tuer l'appli en plein Marathon puis de la rouvrir (« En cours » dans le menu Solo)
 - [ ] 11.13 : en Marathon, quitter avec la flèche puis rouvrir (reprise au même mot) ; vérifier que le classement en jeu affiche ton record, pas 0
