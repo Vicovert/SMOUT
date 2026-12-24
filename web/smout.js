@@ -899,7 +899,7 @@ async function solo(mode = "libre") {
   if (lecture) lecture.then(() => { if (S.fini || autreOnglet()) return; const s = tempsGarde(); if (!S.pause && s > tempsJoue()) placerChrono(s); });  // réponse du compte arrivée après l'ouverture : partie finie ou plus avancée ailleurs
   if (mode === "marathon") { reprendreMarathon(); ecrireMarathon(); }
   document.onkeydown = e => {
-    if (S.fini || S.confirme || e.ctrlKey || e.metaKey || e.altKey || !aide.classList.contains("cache")) return;
+    if (S.fini || S.confirme || ecritTexte(e) || e.ctrlKey || e.metaKey || e.altKey || !aide.classList.contains("cache")) return;
     const c = e.key.length === 1 ? e.key.normalize("NFD")[0].toUpperCase() : "";  // 11.12 : é, è, à, ç… → E, E, A, C (clavier d'ordinateur)
     if (c && ALPHABET.includes(c)) ajouter(c); else if (e.key === "Backspace") effacer(); else if (e.key === "Enter") valider(); else return;
     e.preventDefault();
@@ -2131,12 +2131,67 @@ function lancerSalon(v, joueurs) {
   if (M.lobby) FB.patch(`lobbies/${M.lobby}`, raz);
   return ns;
 }
+/* 11.28 : chat pendant une manche : ni le mot, ni des indices sur ses lettres (libre dans le salon, une fois la manche finie pour tous, sur les résultats, et
+   en Coopératif). Deux contrôles :
+   - pour tous, sans regarder le mot à trouver (sinon un refus dirait « c'est bien ce mot », sans perdre d'essai) : lettres isolées, « commence par »…, mot du
+     dictionnaire qui pourrait être la réponse (même longueur, même 1re lettre) ;
+   - pour qui connaît déjà un mot (trouvé, ou choisi pour un autre) : ce mot, même déguisé : espacé, à l'envers, avec des chiffres, une faute, en plusieurs messages.
+   Un client modifié peut passer outre (aucun serveur ne connaît le mot) : on ne va pas plus loin. */
+const CHIFFRE_LETTRE = { 0: "O", 1: "I", 3: "E", 4: "A", 5: "S", 6: "G", 7: "T", 8: "B", 9: "G", "@": "A", "$": "S", "€": "E", "|": "I", "!": "I", L: "I" };  // (1 vaut I ou L : les deux sont confondus)
+const cleChat = t => t.normalize("NFKD").toUpperCase().replace(/Œ/g, "OE").replace(/Æ/g, "AE").replace(/[013-9@$€|!L]/g, c => CHIFFRE_LETTRE[c]).replace(/[^A-Z]/g, "");
+const sansDoubles = t => t.replace(/(.)\1+/g, "$1");
+// nombre de fautes entre deux mots (lettre changée, oubliée, ajoutée ou deux lettres inversées)
+function fautes(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
+// texte à envoyer → null, ou la raison du refus. connus : mots que ce joueur connaît ; longueur, premiere (null : inconnue) : mot qu'il cherche ; avant : ses messages de la manche
+function raisonChat(texte, { connus = [], longueur = 0, premiere = null, avant = [], dico = new Set() } = {}) {
+  const INDICE = "Pendant la manche, pas de lettres ni d'indices sur le mot.";
+  const propre = t => t.replace(/[:;=8xX]['-]?[)(DPpOo3*|\\/]+(?![\p{L}\d])|\b[xX]+[dD]+\b|<3/gu, " ").replace(/!+(?!\p{L})/gu, " ");  // émoticônes et ponctuation
+  const decouper = t => propre(t).split(/[^\p{L}\p{M}\d@$€|!'’]+/u).flatMap(m => m.split(/(?<=['’])/)).filter(m => /\p{L}/u.test(m));
+  if (/[\u{1F100}-\u{1F1FF}]/u.test(texte) || [...texte.normalize("NFKD")].some(c => /\p{L}/u.test(c) && !/\p{Script=Latin}|ª|º/u.test(c))) return INDICE;  // lettres dessinées (🇲 🅰) ou d'un autre alphabet
+  const mots = decouper(texte), cles = mots.map(cleChat), nets = mots.map(m => m.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase());
+  const plat = nets.map(m => m.replace(/['’]/g, "")).join(" ");
+  if (/\b(LETTRE|VOYELLE|CONSONNE|SYLLABE|RIME|ANAGRAMME)S?\b|\b(COMMENCE|DEBUTE|FINI|TERMINE)[A-Z]* (PAR|EN)\b/.test(plat)) return INDICE;
+  for (let i = 0; i < nets.length; i++) {  // lettre isolée : « un R », « R en 3 », « M A I S O N » ; pas « j'ai », « c est », « il y a »
+    if (nets[i].length !== 1) continue;
+    const avantLui = nets[i - 1] || "", apres = nets[i + 1] || "";
+    if (/^(LE|LA|LES|UN|DU|DE|DES|DEUX|ET|AVEC|SANS)$/.test(avantLui) || apres.length === 1 && avantLui.length === 1 || !(/[AYO]/.test(nets[i]) || (/[CDJLMNST]/.test(nets[i]) && /^[AEIOUYH]./.test(apres)))) return INDICE;
+  }
+  // mots écrits tels quels, ou coupés en deux ou trois morceaux qui se suivent
+  const suites = cles.flatMap((_, i) => [1, 2, 3].map(n => cles.slice(i, i + n)).filter(x => x.length && i + x.length <= cles.length).map(x => x.join("")));
+  if (longueur) {
+    const memes = new Set(); for (const m of dico) if (m.length === longueur && (!premiere || m[0] === premiere)) memes.add(cleChat(m));
+    if (suites.some(x => memes.has(x) || memes.has([...x].reverse().join("")))) return `Pendant la manche, pas de mot de ${longueur} lettres${premiere ? ` en ${premiere}` : ""}.`;
+  }
+  const tout = [...avant.flatMap(decouper).map(cleChat), ...cles].join(""), ici = cles.join("");
+  for (const c of connus.filter(Boolean)) {
+    const m = cleChat(c), envers = [...m].reverse().join(""), morceau = Math.max(5, m.length - 2);
+    if ([tout, ici].some(t => t.includes(m) || t.includes(envers) || sansDoubles(t).includes(sansDoubles(m)))
+      || suites.some(x => (x.length >= morceau && m.includes(x)) || (Math.abs(x.length - m.length) <= 1 && x.length >= 5 && fautes(x, m) <= 1))) return "Trop proche du mot : attends la fin de la manche.";
+  }
+  return null;
+}
+function filtrerChat(texte) {
+  const G = M.G, mode = (M.reglages || {}).game_mode || "CLASSIQUE"; if (!enJeu || !G || G.mancheFinie || mode === "COOP") return null;
+  const piege = mode === "PIEGE", finie = G.fini || G.elimine, mot = piege ? "" : G.mot;
+  const connus = piege ? [G.monMot, finie ? G.motReel : "", ...Object.values(G.mots || {}).map(x => x && x.mot)] : [...G.dejaTrouves(), finie ? mot : ""];
+  return raisonChat(texte, { connus, longueur: piege ? G.piegeN : mot.length, premiere: mode === "MYSTERE" ? null : piege ? G.premiere || null : mot[0], dico: MOTS.multiBanque,
+    avant: Socle.Chat.messages.filter(x => x.uid === FB.uid && x.t >= G.debut * 1000).map(x => x.texte) });
+}
+
 const MULTI = {
   reglages: REGLAGES_SALON,
   panneau: panneauSalon,
   lancer: lancerSalon,
   partie: () => { adopterReglages(M.reglages); M.reglages.round_num = Number(M.reglages.current_round || 1); partie(); },
   reprise: () => M.G && M.G.rush && M.lobby ? { rush: M.G.rush, graine: M.reglages.rush_seed } : undefined,  // Rush / Chaîne : mot en cours
+  chat: { filtrer: filtrerChat, bas: 8, droite: 10 },  // 11.28 : chat du salon (socle), bouton sous la touche Entrée
   apresInvitation: (ami, code) => Notifs.envoyer("invitation", ami, code),  // vraie notification sur le téléphone de l'ami
 };
 
@@ -2147,6 +2202,15 @@ function noterScore() { try { if (M.lobby && !M.spectateur) M.memoriser(); } cat
 // 11.27 : lecture redemandée tant qu'elle rate (réseau) et que l'écran attendu n'a pas changé. Avant, une seule lecture ratée au début d'une manche :
 // adversaires absents jusqu'à la suivante ; en fin de partie : résultats jamais affichés
 async function lirePartieSure(gen) { let d = null; while (gen === M.gen && !(d = await lirePartie())) await sommeil(400); return d; }
+// 11.28 : ordinateur : ce qu'on tape dans le chat ne va pas dans la grille ; message parti pendant une partie (ou Échap) : le clavier revient au jeu
+const ecritTexte = e => !!(e.target && e.target.closest && e.target.closest("input, textarea"));
+document.addEventListener("keydown", e => {
+  const c = e.target; if (!c || !c.classList || !c.classList.contains("chat-champ")) return;
+  if (e.key === "Escape") { c.blur(); if (Socle.Chat.ouvert) Socle.Chat.basculer(false); }
+  else if (e.key === "Enter") setTimeout(() => { if (enJeu && Socle.Chat.pc() && !c.value) c.blur(); }, 0);
+});
+// 11.28 : largeur laissée au jeu dans un salon : sur ordinateur, le chat occupe 290 px à droite
+const largeurJeu = () => innerWidth - (Socle.Chat.pc() ? 290 : 0);
 async function partie() {
   const gen = ++M.gen;
   while (gen === M.gen) { try { await MOTS.charger(); break; } catch (e) { await sommeil(1000); } }
@@ -2160,6 +2224,7 @@ async function partie() {
   const motsRush = piege ? ["?".repeat(conf.max || 7)] : mode === "CHAINE" ? await motsChaine(fList, graine) : await Promise.all(Array.from({ length: 100 }, (_, i) => motGraine(fList, graine, i)));
   if (gen !== M.gen) return;
   const G = { mot: motsRush[0], rush: 0, ligne: 0, fini: false, statut: {}, round: Number(conf.round_num || 1), debut: conf.start_time || FB.maintenant(), reste: conf.timer || 180, minuteur: true, scoresBlast: M._scoresBlast || new Set() };
+  G.dejaTrouves = () => RUSHS.includes(mode) ? motsRush.slice(0, G.rush) : [];  // Rush / Chaîne : les autres les cherchent peut-être encore (filtre du chat)
   M.G = G;  // état de la partie en cours (lu par les tests, comme PageJeu côté PC)
   M.dernierMot = piege ? "" : G.mot;
   G.tape = mode === "MYSTERE" ? [] : [G.mot[0]];
@@ -2199,10 +2264,10 @@ async function partie() {
     bMot.classList.remove("cache");
   }
   majMotOmni();
-  const kh = hauteurFenetre() >= 760 ? 50 : 40, large = window.innerWidth > 900 || spect;
+  const kh = hauteurFenetre() >= 760 ? 50 : 40, large = largeurJeu() > 900 || spect;
   let hautTel = null;  // téléphone : hauteur laissée à ma grille par les adversaires (en haut) et le clavier (en bas), mesurée par ajusterTel
-  const place = () => large && innerWidth > 900 ? innerWidth - 330 : innerWidth - 8;  // 11.27 : largeur pour ma grille (à côté des adversaires, ou toute la fenêtre)
-  const tailleMoi = () => Math.floor(Math.min(place() / Math.max(G.mot.length, 5) - (large ? 8 : 5), Math.max(large ? 24 : 18, Math.min(70, Math.min(58, (hautTel === null ? hauteurFenetre() - 250 - 3 * (kh + 8) : hautTel) / (conf.essais || 6) - (large ? 8 : 5), (large ? (Math.min(place(), 640) - 30) / Math.max(G.mot.length, 5) - 8 : (Math.min(window.innerWidth, 640) - 24) / Math.max(G.mot.length, 5) - 5)) * (lireConfig().user_zoom || 1)))));  // (11.27 : jamais plus large que la place)
+  const place = () => large && largeurJeu() > 900 ? largeurJeu() - 330 : largeurJeu() - 8;  // 11.27 : largeur pour ma grille (à côté des adversaires, ou toute la fenêtre)
+  const tailleMoi = () => Math.floor(Math.min(place() / Math.max(G.mot.length, 5) - (large ? 8 : 5), Math.max(large ? 24 : 18, Math.min(70, Math.min(58, (hautTel === null ? hauteurFenetre() - 250 - 3 * (kh + 8) : hautTel) / (conf.essais || 6) - (large ? 8 : 5), (large ? (Math.min(place(), 640) - 30) / Math.max(G.mot.length, 5) - 8 : (Math.min(largeurJeu(), 640) - 24) / Math.max(G.mot.length, 5) - 5)) * (lireConfig().user_zoom || 1)))));  // (11.27 : jamais plus large que la place)
   const info = h("div.milieu"), sM = stat("Manche", "1"), sT = stat("Temps", "00:00"), sS = stat("Score", nombre(M.score), "var(--mal-t)");
   const sCode = stat("Salon", M.lobby, "var(--texte2)");  // 9.1 : le code, pour le donner à quelqu'un qui veut regarder
   sM.set(String(G.round), null, ` / ${conf.rounds || 1}`);
@@ -2217,10 +2282,10 @@ async function partie() {
   const adv = {};
   const opp = Object.entries((dm || {}).players || {}).filter(([pid]) => pid !== FB.uid);
   const lignesAdv = mode === "COOP" ? 1 : conf.essais || 6;  // 10.3 : Coopératif : une ligne par joueur, tuiles plus grandes
-  const dispoLarge = denses => spect ? dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth - 32, 1500), hauteurFenetre() - 200, 44, denses)
-    : dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.max(300, window.innerWidth - 640), hauteurFenetre() - 140, 0, denses);  // adaptée au nombre de joueurs
+  const dispoLarge = denses => spect ? dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(largeurJeu() - 32, 1500), hauteurFenetre() - 200, 44, denses)
+    : dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.max(300, largeurJeu() - 640), hauteurFenetre() - 140, 0, denses);  // adaptée au nombre de joueurs
   const [colsAdv, tAdv, denseAdv] = large ? dispoLarge()
-    : dispositionAdvTel(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth, 640) - 24, hauteurFenetre() * (piege ? (opp.length > 4 ? 0.34 : 0.3) : opp.length > 4 ? 0.25 : 0.2) * (hauteurFenetre() < 700 ? 0.8 : 1), piege ? 16 : 0);
+    : dispositionAdvTel(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(largeurJeu(), 640) - 24, hauteurFenetre() * (piege ? (opp.length > 4 ? 0.34 : 0.3) : opp.length > 4 ? 0.25 : 0.2) * (hauteurFenetre() < 700 ? 0.7 : 1), piege ? 16 : 0);
   if (large) { advZone.style.gridTemplateColumns = `repeat(${colsAdv}, auto)`; advZone.style.rowGap = opp.length > 2 ? "14px" : "26px"; }
   else advZone.style.gridTemplateColumns = `repeat(${colsAdv}, minmax(0, 1fr))`;
   function construireAdv(pid, nom, longueur) {
@@ -2277,22 +2342,27 @@ async function partie() {
   const tiroir = h("div.tiroir.cache", {}, h("div.tete-tiroir", {}, titreDem, icone("fermer", () => tiroir.classList.add("cache"), false, "Fermer")), listeDem,
     h("div.t2", { style: { fontSize: "12px", marginTop: "auto" } }, "Le jeu continue : tu peux jouer pendant que ce panneau est ouvert."));
   let tInviter = null;  // 9.2 : inviter des amis pendant la partie (ils entrent en spectateurs) ; panneau créé au 1er clic, après ecran()
+  const basTel = h("div.bas-tel", {}, large ? null : kb);
   const barreDroite = spect ? h("div", { style: { width: "40px" } }) : h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("amis", () => (tInviter = tInviter || panneauInviter()).ouvrir(), false, "Inviter des amis"), cloche);
   ecran(h("div.entete", {}, h("div.ligne.gauche", {}, (e => { e.dataset.dialogue = "1"; return e; })(boutonRetour(quitterJeu, "Quitter", "Quitter")), btnSalon), info, barreDroite),
     spect ? h("div.centre.vue-spect", {}, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, sCode), h("div.bandeau-spect", {}, "👁  Spectateur · tu regardes la partie"), bMot, advZone) :
     large ? h("div.ligne", { style: { alignItems: "flex-start", flexWrap: "wrap", justifyContent: "center" } },
       h("div.centre.jeu-large", {}, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "8px 0 4px" } }, msg, lienDef), suivant, h("div", { style: { margin: "4px 0 16px" } }, kb)),
       advZone)
-    // téléphone (8.18) : tout sur un écran, sans défiler : adversaires en haut, ma grille au milieu, clavier en bas
-    : h("div.centre.jeu-tel", {}, h("div.stats", { style: { gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, advZone, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "4px 0 2px" } }, msg, lienDef), suivant, h("div.bas-tel", {}, kb)));
+    // téléphone (8.18) : tout sur un écran, sans défiler : adversaires en haut, ma grille au milieu, clavier en bas (11.28 : puis le bouton du chat)
+    : h("div.centre.jeu-tel", {}, h("div.stats", { style: { gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, advZone, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "4px 0 2px" } }, msg, lienDef), suivant, basTel));
   if (!large) zoneMoi.style.marginTop = "6px";
-  // téléphone : ma grille prend la hauteur qui reste entre les adversaires et le clavier
+  // 11.28 : repères du chat (style.css) : message reçu affiché juste au-dessus de ma grille ; haut du clavier, pour le bouton quand l'écran est trop petit pour sa bande
+  const reperes = () => { if (!zoneMoi.isConnected) return; const s = document.body.style; s.setProperty("--bulle", `${Math.round(Math.max(70, zoneMoi.getBoundingClientRect().top - 2))}px`); s.setProperty("--clavier", `${Math.round(basTel.getBoundingClientRect().top + window.scrollY)}px`); };
+  if (!spect) { document.body.classList.add("chat-partie"); reperes(); nettoyageEcran.push(() => document.body.classList.remove("chat-partie", "chat-serre")); }
+  // téléphone : ma grille prend la hauteur qui reste entre les adversaires et le clavier, suivi de la bande du chat (60 px) si elle tient
   function ajusterTel() {
     if (large || !zoneMoi.isConnected || G.agrandi) return;
-    const bas = kb.getBoundingClientRect().bottom + window.scrollY + 6, prise = bas - zoneMoi.offsetHeight;
-    const h0 = Math.max(120, hauteurFenetre() - prise);
-    if (hautTel !== null && Math.abs(h0 - hautTel) < 4) return;
-    hautTel = h0; retailler();
+    const bande = parseFloat(getComputedStyle(basTel).paddingBottom) || 0, autres = basTel.getBoundingClientRect().bottom + window.scrollY - bande - zoneMoi.offsetHeight;
+    const serre = hauteurFenetre() - autres - 60 < (conf.essais || 6) * 23 - 5; document.body.classList.toggle("chat-serre", serre);  // 23 : case la plus petite (18) et son espace
+    const h0 = Math.max(120, hauteurFenetre() - autres - (serre ? 8 : 60));
+    if (hautTel === null || Math.abs(h0 - hautTel) >= 4) { hautTel = h0; retailler(); }
+    reperes();
   }
   ajusterTel();
   surLargeur(() => {  // 11.27 : les grilles des adversaires aussi (sur ordinateur, elles gardaient toute leur place et coupaient la mienne)
@@ -2323,7 +2393,7 @@ async function partie() {
   enJeu = true; nettoyageEcran.push(() => { enJeu = false; }); Amis.signaler();  // pas de bandeau d'invitation en pleine partie
   info.textContent = "";  // 9.0 : plus de « mode · n lettres » (doublon avec le salon et la grille)
   document.onkeydown = e => {
-    if (spect || G.fini || e.ctrlKey || e.metaKey || e.altKey) return;  // le spectateur ne joue pas
+    if (spect || G.fini || ecritTexte(e) || e.ctrlKey || e.metaKey || e.altKey) return;  // le spectateur ne joue pas
     const c = e.key.length === 1 ? e.key.normalize("NFD")[0].toUpperCase() : "";  // 11.12 : é, è, à, ç… → E, E, A, C (clavier d'ordinateur)
     if (c && ALPHABET.includes(c)) ajouter(c); else if (e.key === "Backspace") effacer(); else if (e.key === "Enter") valider(); else return;
     e.preventDefault();
@@ -2345,7 +2415,7 @@ async function partie() {
     G.agrandi = true; if (large || !opp.length) return;
     zoneMoi.classList.add("cache"); kb.parentNode && kb.parentNode.classList.add("cache");
     const moi = gMoi instanceof Element && gMoi.cases.length;  // 9.20 : ma grille reste visible, en premier, à la taille des autres
-    const [cols, t] = dispositionAdv(opp.length + (moi ? 1 : 0), conf.essais || 6, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth, 640) - 24, hauteurFenetre() - 230, 44);
+    const [cols, t] = dispositionAdv(opp.length + (moi ? 1 : 0), conf.essais || 6, Math.max(G.mot.length, conf.max || 7), Math.min(largeurJeu(), 640) - 24, hauteurFenetre() - 230, 44);
     G.tAdv = t; advZone.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`; advZone.classList.add("adv-grand");
     Object.values(adv).forEach(a => a.g && a.g.cases.flat().forEach(x => x.taille(t)));
     if (moi) {
@@ -2799,7 +2869,7 @@ async function partie() {
       }
     }
     if (piege && roundFini && !piegeRecapsComplets(d, actifs)) roundFini = false;
-    if (roundFini) G.minuteur = false;
+    G.mancheFinie = roundFini; if (roundFini) G.minuteur = false;
     if (G.fini && !G.agrandi && !spect) agrandirAdv();  // 9.3, téléphone : manche finie → les grilles des autres prennent la place
     for (const [pid, a] of Object.entries(adv)) {
       const pd = p[pid] || {}; const deco = !(p[pid] && (serverNow === 0 || (serverNow - (pd.last_seen || 0)) / 1000 <= 90));
@@ -2927,7 +2997,7 @@ async function resultats() {
       coop ? zoneCoop : null,
       !coop && mot ? h("div.t2", { style: { fontSize: "17px" } }, "Le dernier mot était") : null,
       !coop && mot ? h("div.ligne", { style: { gap: "8px", margin: "8px 0 12px" } }, [...mot].map(ch => { const t = tuile(46); t.maj(ch, "bien"); return t; })) : null,
-      coop ? null : h("div.titre", { style: { fontSize: "46px", margin: "0 0 14px", textAlign: "center" } }, gagnants.length === 1 ? `${gagnants[0]} remporte la partie` : "Égalité : " + gagnants.join(" et ")),
+      coop ? null : h("div.titre", { style: { fontSize: "min(46px, 10vw)", margin: "0 0 14px", textAlign: "center" } }, gagnants.length === 1 ? `${gagnants[0]} remporte la partie` : "Égalité : " + gagnants.join(" et ")),
       coop ? null : podium, coop ? null : h("div", { style: { height: "18px" } }), coop ? null : tab, coop ? null : h("div", { style: { height: "14px" } }), coop ? null : recap,
       h("div.ligne", { style: { gap: "16px", marginTop: "10px", flexWrap: "wrap", justifyContent: "center" } },
         M.estHote ? bouton("Rejouer dans ce salon", rejouer, { largeur: 280, grand: true }) : (() => { const b = bouton("En attente de l'hôte…", () => {}, { largeur: 280, grand: true, variante: "discret" }); b.disabled = true; return b; })(),

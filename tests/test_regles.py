@@ -165,6 +165,15 @@ t("invitation : d'un ami présent dans le salon", req("PUT", f"smout/invitations
 t("invitation : à quelqu'un qui n'est pas ami refusée", req("PUT", f"smout/invitations/{ue}/5678", Hh, {"de": uh, "pseudo": "HUGO", "t": SV}), 401)
 t("invitation : l'invité entre en spectateur pendant la partie", req("PUT", f"smout/lobbies/5678/spectateurs/{ug}", G, {"name": "GAEL", "last_seen": SV}), 200)
 t("invitation : l'invité l'efface", req("DELETE", f"smout/invitations/{ug}/5678", G), 200)
+# ---- 11.28 : chat du salon (joueurs du salon 5678 : A (hôte), H ; spectateur : G)
+MSG = lambda u, **k: dict({"uid": u, "pseudo": "HUGO", "texte": "Bien joué", "t": SV}, **k); CH = "smout/lobbies/5678/chat/"
+t("chat : un joueur du salon écrit, l'hôte aussi", (req("PUT", CH + "m1", Hh, MSG(uh)), req("PUT", CH + "m2", A, MSG(ua))), (200, 200))
+t("chat : un spectateur et un inconnu ne peuvent pas écrire", (req("PUT", CH + "m3", G, MSG(ug)), req("PUT", CH + "m3", signup(), MSG("x"))), (401, 401))
+t("chat : au nom d'un autre refusé, même par l'hôte", (req("PUT", CH + "m4", Hh, MSG(ua)), req("PUT", CH + "m4", A, MSG(uh))), (401, 401))
+t("chat : message déjà écrit : pas réécrit", req("PUT", CH + "m1", Hh, MSG(uh, texte="autre")), 401)
+t("chat : vide, plus de 120 caractères, heure future, champ en trop refusés", (req("PUT", CH + "m5", Hh, MSG(uh, texte="")), req("PUT", CH + "m5", Hh, MSG(uh, texte="x" * 121)), req("PUT", CH + "m5", Hh, MSG(uh, t=9e12)), req("PUT", CH + "m5", Hh, MSG(uh, z=1))), (401, 401, 401, 401))
+t("chat : 120 caractères acceptés, les vieux messages s'effacent", (req("PUT", CH + "m6", Hh, MSG(uh, texte="x" * 120)), req("DELETE", CH + "m1", Hh)), (200, 200))
+t("chat : le spectateur lit le fil", req("GET", "smout/lobbies/5678/chat", G), 200)
 t("ami : chacun peut retirer l'autre", (req("DELETE", f"socle/amis/{uh}/{ug}", G), req("DELETE", f"socle/amis/{ug}/{uh}", G)), (200, 200))
 
 # ---- 10.0 : notifications (abonnements, préférences, dernier mot du jour joué)
