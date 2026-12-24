@@ -2,6 +2,16 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.27 (24/12/2026)
+- Chrono en pause en Solo (Normal, Marathon) et au mot du jour dès que la page n'est plus à l'écran (autre page, autre appli, autre onglet, écran éteint) ; il repart au retour. Multijoueur inchangé. Sur ordinateur, une fenêtre SMOUT restée visible à côté d'une autre continue de compter.
+- Passe globale des bugs, compte : avec plusieurs appareils, les avancements sont réunis au lieu de s'écraser (parties jouées hors ligne perdues, série du mot du jour revenue en arrière).
+- Téléphone : « retour » sur l'écran de résultat et avec un panneau de côté ouvert (il quittait le salon ou la partie) ; la page ne saute plus en haut quand une fenêtre s'ouvre ; un glissé rapide n'ouvre plus une partie ; « Ne plus me demander » retenu ; accueil rafraîchi sans fermer la fenêtre ouverte.
+- Réseau : « Chargement… » sur la carte touchée, une page lente ne s'ouvre plus par-dessus une autre, listes de mots et lectures ratées redemandées (adversaires ou résultats absents en multijoueur).
+- Marathon : série gardée après F5, un seul onglet à la fois ; multijoueur : « Manche suivante » ne compte qu'une fois.
+- Hors connexion : le jeu s'ouvre encore après « Mettre à jour », et n'efface plus les fichiers de RÉMOMY.
+- Affichage : chiffres du Marathon, grille agrandie, écran de résultat, page Thèmes, « Abandonner » et cloche de l'hôte restent dans l'écran du téléphone ; fenêtre de l'ordinateur redimensionnée en pleine partie : tout suit la largeur.
+- Tests : `chrono_pause`, `synchro_web`, `passe_web`, `manches_web`, `cache_web` (job `base-regles`).
+
 ## 11.26 (20/12/2026)
 - Mot du jour : vérification de la connexion avant chaque essai retirée pour tout le monde (demandé par Victor ; la liste `SANS_VERIF_RESEAU` de la 11.25 n'a plus d'objet). Les couleurs d'un essai s'affichent tout de suite, hors ligne comme en ligne.
 

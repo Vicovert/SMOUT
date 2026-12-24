@@ -1,4 +1,6 @@
 # Leçons apprises
+- (11.27) Des robots qui touchent au hasard, sur six formats d'écran, trouvent des débordements qu'aucun parcours écrit ne voyait ; mesurer une barre centrée avec `getBoundingClientRect` (premier → dernier élément), jamais `scrollWidth`, qui ignore ce qui dépasse à gauche.
+- (11.27) Une page peut être ouverte deux fois (deux onglets, deux appareils) et une lecture réseau peut rater : toute écriture d'avancement se fusionne avec ce qui existe, jamais d'écrasement à l'aveugle.
 - (11.12) Un `nettoyageEcran.push` fait AVANT `ecran()` est exécuté par ce même `ecran()` : minuteurs et écouteurs d'une page se créent après l'avoir affichée. Tester aussi le mot du jour à cheval sur minuit, dans deux onglets et sur deux appareils (le temps local ne suffit pas).
 - 01/12/2026 (10.0) : pour une refonte visuelle, faire un audit capturé de toutes les pages puis des avant/après injectés dans le vrai site (données réalistes : 8 joueurs, 10+ au classement) avant de coder ; Victor rejette les pages « empilées » sans conception.
 - Les parcours de test doivent vérifier TOUT l'état visible d'une partie reprise (chrono, score, essais, couleurs du clavier), pas seulement une partie de l'état (29/11/2026 : le chrono du mot du jour repartait de zéro malgré un parcours « quitter puis revenir »).
