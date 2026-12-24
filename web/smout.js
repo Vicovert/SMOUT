@@ -826,7 +826,7 @@ async function solo(mode = "libre") {
   const score = ec => scoreMot(mot.length, essais, S.ligne + 1, difficile, ec, S.inconnus);  // 9.7 : points si le mot est trouvé à cet essai
   const kh = hauteurFenetre() >= 760 ? 50 : 40;
   const mini = Math.max(18, Math.min(24, (hauteurFenetre() - 222 - (mode === "marathon" && innerWidth < 1180 ? 42 : 0) - 3 * (kh + 8)) / essais - 8));  // 11.27 : 24, ou un peu moins si l'écran est trop petit pour tout montrer (18 au minimum)
-  const taille = () => Math.floor(Math.max(mini, Math.min(80, Math.min(58, (hauteurFenetre() - 300 - (mode === "marathon" && innerWidth < 1180 ? 36 : 0) - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom())));
+  const taille = () => Math.floor(Math.min((innerWidth - 8) / mot.length - 8, Math.max(mini, Math.min(80, Math.min(58, (hauteurFenetre() - 300 - (mode === "marathon" && innerWidth < 1180 ? 36 : 0) - 3 * (kh + 8)) / essais - 8, (Math.min(window.innerWidth, 640) - 40) / mot.length - 8) * lireZoom()))));  // 11.27 : jamais plus large que l'écran (agrandie, un mot long était coupé des deux côtés du téléphone)
   let aide = null;
   const sT = stat("Temps", "00:00"), sS = stat("Score", "0", "var(--mal-t)"), sE = stat("Essai", "1");
   sE.set("1", null, ` / ${essais}`);
@@ -2223,7 +2223,7 @@ async function partie() {
   majMotOmni();
   const kh = hauteurFenetre() >= 760 ? 50 : 40, large = window.innerWidth > 900 || spect;
   let hautTel = null;  // téléphone : hauteur laissée à ma grille par les adversaires (en haut) et le clavier (en bas), mesurée par ajusterTel
-  const tailleMoi = () => Math.floor(Math.max(large ? 24 : 18, Math.min(70, Math.min(58, (hautTel === null ? hauteurFenetre() - 250 - 3 * (kh + 8) : hautTel) / (conf.essais || 6) - (large ? 8 : 5), (large ? (Math.min(window.innerWidth - 330, 640) - 30) / Math.max(G.mot.length, 5) - 8 : (Math.min(window.innerWidth, 640) - 24) / Math.max(G.mot.length, 5) - 5)) * (lireConfig().user_zoom || 1))));
+  const tailleMoi = () => Math.floor(Math.min(large ? (innerWidth - 330) / Math.max(G.mot.length, 5) - 8 : (innerWidth - 11) / Math.max(G.mot.length, 5) - 5, Math.max(large ? 24 : 18, Math.min(70, Math.min(58, (hautTel === null ? hauteurFenetre() - 250 - 3 * (kh + 8) : hautTel) / (conf.essais || 6) - (large ? 8 : 5), (large ? (Math.min(window.innerWidth - 330, 640) - 30) / Math.max(G.mot.length, 5) - 8 : (Math.min(window.innerWidth, 640) - 24) / Math.max(G.mot.length, 5) - 5)) * (lireConfig().user_zoom || 1)))));  // (11.27 : jamais plus large que la place)
   const info = h("div.milieu"), sM = stat("Manche", "1"), sT = stat("Temps", "00:00"), sS = stat("Score", nombre(M.score), "var(--mal-t)");
   const sCode = stat("Salon", M.lobby, "var(--texte2)");  // 9.1 : le code, pour le donner à quelqu'un qui veut regarder
   sM.set(String(G.round), null, ` / ${conf.rounds || 1}`);

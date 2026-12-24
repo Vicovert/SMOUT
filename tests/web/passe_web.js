@@ -104,6 +104,12 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       }
       for (const l of [320, 360]) { await p.setViewport({ width: l, height: 740, isMobile: true, hasTouch: true }); await ev(p, () => themes()); await sleep(300); const [b, c] = await ev(p, () => [".theme-apercu .btn", ".theme-apercu"].map(s => Math.round(document.querySelector(s).getBoundingClientRect().right))); ok(`page Thèmes à ${l} px : le bouton reste dans son cadre`, b < c, `${b} pour ${c}`); }
     },
+    async "grille agrandie"() {
+      await Promise.all([[390, 844, 6], [360, 640, 10], [768, 1024, 10]].map(async ([l, h, n]) => {
+        const p = await ouvrir({ conf: { nb_lettres_min: n, nb_lettres_max: n, user_zoom: 1.6 } }); await p.setViewport({ width: l, height: h, isMobile: true, hasTouch: true });
+        for (const m of ["libre", "marathon"]) { await ev(p, () => accueil()); await jouer(p, m); await sleep(300); const [g, d, L] = await ev(p, () => { const r = document.querySelector(".zone-grille .grille").getBoundingClientRect(); return [r.left, r.right, Math.max(innerWidth, document.scrollingElement.scrollWidth)]; }); ok(`taille 160 %, ${m}, mot de ${n} lettres à ${l} px : la grille reste entière à l'écran`, g >= 0 && d <= l && L === l, `${Math.round(g)} → ${Math.round(d)}`); }
+      }));
+    },
     async "mots ratés"() {
       let rater = 2; const p = await ouvrir({ avant: async p => { await p.setRequestInterception(true); p.on("request", r => { if (/mots.*\.txt/.test(r.url()) && rater > 0) { rater--; return r.respond({ status: 503, contentType: "text/html", body: "<html>\nindisponible\n</html>" }); } r.continue().catch(() => {}); }); } });
       await ev(p, () => { solo("libre").catch(() => {}); }); ok("liste des mots ratée au premier essai : la partie s'ouvre quand même", await enJeu(p) && await ev(p, () => MOTS.liste.length > 20000), await ev(p, () => MOTS.liste.length));

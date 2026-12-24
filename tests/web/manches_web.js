@@ -11,11 +11,11 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
     const p = await (await b.createBrowserContext()).newPage(); await p.setViewport(tel ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 860 }); p.on("pageerror", e => err.push(e.message));
     await p.evaluateOnNewDocument(n => { if (!localStorage.getItem("i_test")) { localStorage.setItem("smout_config", JSON.stringify({ pseudo: n })); localStorage.setItem("i_test", "1"); } }, nom); await p.goto(SITE, { waitUntil: "networkidle2" }); await ev(p, () => FB.jeton()); return p;
   };
-  const partieADeux = async (n, manches) => {
+  const partieADeux = async (n, manches, lettres = 0) => {
     const s = Math.random().toString(36).slice(2, 6).toUpperCase(), A = await joueur("ALI" + s, false), B = await joueur("BOB" + s, true);
     await ev(A, () => multiAccueil()); await attendre(A, () => !!document.querySelector("button.a-creer")); await ev(A, () => document.querySelector("button.a-creer").click()); await sleep(300);
     await ev(A, () => [...document.querySelectorAll("button")].find(x => x.textContent === "Créer le salon").click()); await attendre(A, () => !!M.lobby && !!document.querySelector('[data-cle="rounds"] button'));
-    await ev(A, r => { for (let i = 0; i < 12; i++) { const t = document.querySelector('[data-cle="rounds"]'), bs = [...t.querySelectorAll("button")]; if (t.valeur === r) break; (t.valeur > r ? bs[0] : bs[bs.length - 1]).click(); } }, manches); await sleep(300);
+    await ev(A, r => { for (let i = 0; i < 12; i++) { const t = document.querySelector('[data-cle="rounds"]'), bs = [...t.querySelectorAll("button")]; if (t.valeur === r) break; (t.valeur > r ? bs[0] : bs[bs.length - 1]).click(); } }, manches); if (lettres) await ev(A, l => document.querySelector('[data-cle="lettres"]').fixer(l, l), lettres); await sleep(300);
     const code = await ev(A, () => M.lobby); await ev(B, c => M.entrerParCode(c), code); await attendre(A, () => M.nbJoueurs >= 2 && !document.querySelector(".salon-partie button.lancer")?.disabled); await ev(A, () => document.querySelector(".salon-partie button.lancer").click());
     const lance = (await Promise.all([A, B].map(p => attendre(p, () => !!M.G && !!document.querySelector(".clavier"))))).every(Boolean); if (!lance) throw new Error("partie non lancée"); return [A, B];
   };
@@ -23,6 +23,14 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
   const visible = (p, t) => attendre(p, t => [...document.querySelectorAll("button")].some(x => x.textContent === t && x.offsetParent), 12000, t), clic = (p, t) => ev(p, t => [...document.querySelectorAll("button")].find(x => x.textContent === t).click(), t);
 
   const essais = {
+    async "grille agrandie"() {
+      const [A, B] = await partieADeux("zoom", 1, 10);
+      for (const [p, ou] of [[A, "ordinateur"], [B, "téléphone"]]) {
+        await ev(p, () => { for (let i = 0; i < 6; i++) document.querySelector('button[aria-label="Agrandir"]').click(); }); await sleep(400);
+        const r = await ev(p, () => { const g = [...document.querySelectorAll(".grille:not(.mini)")].find(x => x.offsetParent).getBoundingClientRect(), a = document.querySelector(".adversaires")?.getBoundingClientRect(); return { g: Math.round(g.left), d: Math.round(g.right), L: innerWidth, sw: document.scrollingElement.scrollWidth, adv: a && a.width ? [a.left, a.top, a.right, a.bottom].map(Math.round) : null, haut: Math.round(g.top), bas: Math.round(g.bottom) }; });
+        ok(`taille 160 % en partie (${ou}) : la grille reste entière à l'écran`, r.g >= 0 && r.d <= r.L && r.sw <= r.L, JSON.stringify(r));
+      }
+    },
     async "hôte sur un réseau lent"() {
       const [A, B] = await partieADeux("lent", 5); await trouver(A); await trouver(B); await visible(A, "Manche suivante");
       await A.setRequestInterception(true); A.on("request", async r => { if (r.url().includes(":9000/") && r.method() !== "GET") await sleep(1500); r.continue().catch(() => {}); });  // ses écritures mettent 1,5 s à arriver
