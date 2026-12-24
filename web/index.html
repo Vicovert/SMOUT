@@ -23,12 +23,21 @@
 <script src="socle/socle.js"></script>
 <script src="smout.js"></script>
 <script>
+// page rechargée une seule fois par version quittée (11.28 : une seule fois par onglet avant : les mises à jour suivantes attendaient la fermeture)
+function rechargerNouvelle() { if (sessionStorage.getItem("sw_recharge") === VERSION_APP) return false; sessionStorage.setItem("sw_recharge", VERSION_APP); location.reload(); return true; }
 if ("serviceWorker" in navigator && window.isSecureContext) {
-  // une nouvelle version du jeu prend le relais : on recharge tout de suite (une seule fois) pour ne pas rester sur l'ancienne
-  // (sinon un joueur resté sur une ancienne version ne voyait pas les salons des autres, de version différente)
-  const avait = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (avait && !(typeof enJeu !== "undefined" && enJeu) && !sessionStorage.getItem("sw_recharge")) { if (typeof enAccueil !== "undefined" && !enAccueil) { window.majEnAttente = true; return; } sessionStorage.setItem("sw_recharge", "1"); location.reload(); } });
-  navigator.serviceWorker.register("sw.js").then(r => { r.update().catch(() => {}); }).catch(() => {});
+  // une nouvelle version prend le relais : la page est rechargée si elle est encore de l'ancienne (sinon son joueur ne voyait pas les salons des autres),
+  // sur l'accueil seulement, ou dès qu'on y revient (majEnAttente, lu par accueil())
+  navigator.serviceWorker.addEventListener("controllerchange", async () => {
+    if (!(await caches.keys()).some(k => k.startsWith("smout-") && versionPlusRecente(k.split("-")[1], VERSION_APP))) return;  // 11.28 : première visite, ou page déjà à jour : rien à recharger
+    window.majEnAttente = true; if (enAccueil && !document.querySelector(".voile:not(.cache), .tiroir:not(.cache)")) rechargerNouvelle();
+  });
+  navigator.serviceWorker.register("sw.js").then(r => {
+    // 11.28 : prête mais encore en attente (mise à jour finie pendant un changement de page : Chrome patientait 30 s) : on lui redemande de prendre le relais
+    const relais = () => setTimeout(() => { if (r.waiting) r.waiting.postMessage("relais"); }, 1000);
+    relais(); r.addEventListener("updatefound", () => { if (r.installing) r.installing.addEventListener("statechange", relais); });
+    r.update().catch(() => {});
+  }).catch(() => {});
 }
 </script>
 </body>

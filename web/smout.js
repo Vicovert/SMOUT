@@ -708,7 +708,7 @@ function actualiserAccueil() {
 }
 function accueil() {
   clearTimeout(accueilPlusTard); noterPage(null);
-  if (window.majEnAttente && !sessionStorage.getItem("sw_recharge")) { sessionStorage.setItem("sw_recharge", "1"); location.reload(); return; }  // 11.15 : nouvelle version arrivée pendant un menu : rechargée ici, pas sous les doigts du joueur
+  if (window.majEnAttente && rechargerNouvelle()) return;  // 11.15 : nouvelle version arrivée pendant un menu : rechargée ici, pas sous les doigts du joueur
   setTimeout(() => Socle.exigerPseudo(), 400);  // 10.8 : compte sans pseudo : on en choisit un (fenêtre du socle)
   const [serie, joue] = serieMotDuJour();
   const badge = (serie || joue) ? [serie ? `Série ${serie}` : "", joue ? "Joué ✓" : ""].filter(Boolean).join(" · ") : null;
@@ -3033,12 +3033,10 @@ const MiseAJour = {
     this.montree = true;
     if (await dialogue("Version obsolète", `La version ${this.derniere} est disponible (tu as la ${VERSION_APP}).`, [["Plus tard", false, "discret"], ["Mettre à jour", true]])) this.charger();
   },
-  async charger() {  // retire les anciens fichiers gardés hors ligne puis recharge : la nouvelle version est téléchargée
+  async charger() {  // recharge la page : la nouvelle version vient du site (11.28 : les anciens fichiers gardés hors ligne restent jusqu'à ce que les nouveaux soient prêts)
     // 10.10 : on ne désinscrit plus le service worker : cela supprimait aussi l'abonnement aux notifications (plus jamais reçues, interrupteur désactivé au retour)
     try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await Promise.race([r.update(), new Promise(f => setTimeout(f, 3000))]); } catch (e) {}
-    // 11.27 : anciennes versions de SMOUT seulement (avant : tout, donc aussi la nouvelle version tout juste téléchargée et les fichiers de RÉMOMY)
-    try { for (const k of await caches.keys()) if (k.startsWith("smout-") && !k.startsWith(`smout-${this.derniere}-`)) await caches.delete(k); } catch (e) {}
-    sessionStorage.setItem("sw_recharge", "1"); location.replace(location.pathname + "?maj=" + Date.now());
+    sessionStorage.setItem("sw_recharge", VERSION_APP); location.replace(location.pathname + "?maj=" + Date.now());
   },
 };
 let masqueDepuis = 0;
