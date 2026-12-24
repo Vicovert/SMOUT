@@ -2,6 +2,9 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.29 (24/12/2026)
+- Fenêtre « Activer les notifications ? » de l'accueil retirée (confirmé par Victor) : elle revenait sans cesse. Les notifications s'activent dans Réglages ; celles déjà activées continuent.
+
 ## 11.28 (24/12/2026)
 - Chat du salon (Multi), de la salle d'attente aux résultats : texte libre et messages rapides (« Bien joué », « GG », « Allez ! », « Revanche ? »). Ordinateur : panneau de 290 px à droite, le jeu se décale à gauche, ce qui est tapé dans le chat ne va pas dans la grille. Téléphone : bouton 💬 sous la touche Entrée avec pastille des non lus, fil ouvert par le bas, message reçu affiché 4 s au-dessus de ma grille. Écran trop bas pour la bande (cases sous 24 px) : bouton entre la grille et le clavier. Spectateurs : lecture seule. Module du socle (`Socle.Chat`), SMOUT fournit le filtre (`raisonChat`), la place (`largeurJeu`, `ajusterTel`) et les styles ; aucun chat en Solo.
 - Chat, contre la triche pendant une manche : refus des lettres isolées, des indices (« commence par », « rime »…), des mots de la longueur cherchée avec la bonne première lettre, et, pour celui qui connaît le mot, du mot même coupé, inversé, chiffré ou en plusieurs messages. Celui qui cherche reçoit toujours la même réponse : le chat ne lui dit jamais s'il a le bon mot. Libre dès la fin de la manche ; jamais filtré en Coopératif.
