@@ -422,6 +422,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 
 /* 9.0 : bouton de l'hôte « Lobby » (retour de tous au salon) en haut à gauche (partie et fin de partie) */
 .entete .gauche { gap: 8px; flex: none; }
+@media (max-width: 355px) { .entete:has(.cloche) .icone[aria-label="Réduire"], .entete:has(.cloche) .icone[aria-label="Agrandir"] { display: none; } }  /* 11.27 : très petit téléphone : place à la cloche de l'hôte (elle sortait de l'écran) */
 .btn-salon { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; border-radius: 18px; border: 1.5px solid var(--mal); background: transparent; color: var(--mal-t); font-family: var(--f-texte); font-weight: 700; font-size: 14px; cursor: pointer; white-space: nowrap; flex: none; }
 .btn-salon:hover { background: var(--mal); color: var(--sur-mal); }
 .btn-salon .ico { display: inline-flex; }

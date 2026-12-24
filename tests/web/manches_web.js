@@ -25,7 +25,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
   const essais = {
     async "fenêtre redimensionnée"() {
       const [A, B] = await partieADeux("fen", 1, 9), r = [];
-      for (const [p, tel, tailles] of [[A, false, [[960, 860], [700, 700], [420, 700], [1500, 860]]], [B, true, [[844, 390], [390, 844]]]]) for (const [l, h] of tailles) {
+      for (const [p, tel, tailles] of [[A, false, [[960, 860], [700, 700], [420, 700], [320, 700], [1500, 860]]], [B, true, [[844, 390], [390, 844]]]]) for (const [l, h] of tailles) {
         await p.setViewport({ width: l, height: h, isMobile: tel, hasTouch: tel }); await sleep(400);
         const x = await ev(p, () => { const q = e => e.getBoundingClientRect(), g = q([...document.querySelectorAll(".grille:not(.mini)")].find(x => x.offsetParent)), k = q(document.querySelector(".clavier")); return g.left < 0 || g.right > innerWidth || g.width < 150 || k.left < 0 || k.right > innerWidth || document.scrollingElement.scrollWidth > innerWidth ? `${innerWidth} px : grille ${Math.round(g.left)} → ${Math.round(g.right)}, clavier ${Math.round(k.left)} → ${Math.round(k.right)}` : ""; }); if (x) r.push(x);
       }
