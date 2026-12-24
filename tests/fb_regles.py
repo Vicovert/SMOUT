@@ -168,6 +168,7 @@ def regle_ecriture(uid, niveau, D, N):
                 return sec is None or (n or {}).get("preuve") == sec
             return not existe(n) and existe(d) and (d.get("last_seen") or 0) < maintenant() - 25000
         joueur = existe(lire(d_lob, ["players", uid]))
+        if len(sous) == 2 and sous[0] == "chat": return joueur and existe(lire(d_lob, sous)) != existe(lire(n_lob, sous))  # 11.28 : message d'un joueur, jamais réécrit
         if len(sous) == 2 and sous[0] == "donnees": return uid == sous[1] and joueur  # 11.9 (modèle du socle) : données d'un joueur, écrites par lui
         if sous[:1] == ["partie"]:  # 11.9 : règles de la partie SMOUT (regles/partie.json)
             sous = sous[1:]; d_par = d_lob.get("partie") or {}
@@ -179,7 +180,7 @@ def regle_ecriture(uid, niveau, D, N):
             if len(sous) == 3 and sous[0] == "piege_recap": return uid != sous[2] and not existe(lire(d_par, sous)) and participant(D, code, uid)
     return False
 
-def valider(N, cible):
+def valider(N, cible, uid=None):
     """Règles .validate touchées par l'écriture."""
     if cible[:1] == ["socle"]: return valider_socle(N, cible)
     if len(cible) >= 3 and cible[1] == "pseudos":  # 9.14
@@ -205,6 +206,12 @@ def valider(N, cible):
             for pid, sp in (lob.get("spectateurs") or {}).items():
                 if not isinstance(sp, dict) or not isinstance(sp.get("name"), str) or len(sp["name"]) > 30: return False
             sous = cible[3:]
+            if sous[:1] == ["chat"]:  # 11.28 : chat du salon (socle 1.18) : signé par son auteur, 1 à 120 caractères
+                for i, m in (lob.get("chat") or {}).items():
+                    if len(sous) > 1 and sous[1] != i: continue
+                    if not isinstance(m, dict) or set(m) != {"uid", "pseudo", "texte", "t"} or m["uid"] != uid: return False
+                    if not isinstance(m["pseudo"], str) or len(m["pseudo"]) > 30 or not isinstance(m["texte"], str) or not 1 <= len(m["texte"]) <= 120: return False
+                    if not isinstance(m["t"], (int, float)) or isinstance(m["t"], bool) or m["t"] > maintenant() + 5000: return False
             if sous[:1] == ["partie"]: sous, lob = sous[1:], lob.get("partie") or {}  # 11.9 : données de la partie sous lobbies/<code>/partie
             v = lire(lob, sous) if sous else None
             if sous[:1] == ["piege_pret"] and len(sous) >= 2 and existe(lire(lob, sous[:2])) and not all(k in lire(lob, sous[:2]) for k in ("n", "p")): return False
@@ -390,7 +397,7 @@ def autorise(uid, ecritures):
     nettoyer(N)
     for p, v in ecritures:
         if not any(regle_ecriture(uid, p[:i], DATA, N) for i in range(1, len(p) + 1)): return None, p
-        if not valider(N, p): return None, p
+        if not valider(N, p, uid): return None, p
     return N, None
 
 class H(BaseHTTPRequestHandler):

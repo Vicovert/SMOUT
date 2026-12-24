@@ -708,7 +708,7 @@ function actualiserAccueil() {
 }
 function accueil() {
   clearTimeout(accueilPlusTard); noterPage(null);
-  if (window.majEnAttente && !sessionStorage.getItem("sw_recharge")) { sessionStorage.setItem("sw_recharge", "1"); location.reload(); return; }  // 11.15 : nouvelle version arrivée pendant un menu : rechargée ici, pas sous les doigts du joueur
+  if (window.majEnAttente && rechargerNouvelle()) return;  // 11.15 : nouvelle version arrivée pendant un menu : rechargée ici, pas sous les doigts du joueur
   setTimeout(() => Socle.exigerPseudo(), 400);  // 10.8 : compte sans pseudo : on en choisit un (fenêtre du socle)
   const [serie, joue] = serieMotDuJour();
   const badge = (serie || joue) ? [serie ? `Série ${serie}` : "", joue ? "Joué ✓" : ""].filter(Boolean).join(" · ") : null;
@@ -775,7 +775,7 @@ async function solo(mode = "libre") {
   if (mode === true) mode = "mdj"; if (mode === false) mode = "libre";
   if (mode === "mdj" && !Compte.email() && !window.MDJ_SANS_COMPTE) return demanderCompteMdj();  // (MDJ_SANS_COMPTE : certains tests hors ligne)  // 10.1 : le mot du jour se joue avec un compte
   // 9.17 : mot du jour : déjà joué sur un autre appareil du compte ? 11.27 : 4 s d'attente au plus (une réponse plus tardive est prise en compte pendant la partie)
-  const la = endroit(), pretes = chargementCarte(mode), lecture = mode === "mdj" && Compte.email() && navigator.onLine ? Compte.tirer().catch(() => false) : null;
+  const la = endroit(), pretes = chargementCarte(mode), lecture = mode === "mdj" && Compte.email() && navigator.onLine ? Compte.actualiser().catch(() => false) : null;
   try { await MOTS.charger(); if (lecture) await Promise.race([lecture, sommeil(4000)]); } catch (e) {
     if (endroit() !== la) return; if (!APP().querySelector(".page > *")) accueil();  // (encore sur « Chargement de SMOUT… »)
     return informer("La liste des mots n'a pas pu être chargée. Vérifie ta connexion, puis réessaie.", "Pas de réseau");
@@ -884,7 +884,7 @@ async function solo(mode = "libre") {
   let attente = null; const stockage = e => { if (e.key === "smout_config" && !attente) attente = setTimeout(() => { attente = null; autreOnglet(); }, 400); };  // la fin d'une partie écrit en plusieurs fois : on attend la dernière
   const revenir = () => {
     if (autreOnglet() || mode !== "mdj" || S.fini || relecture || !Compte.email()) return; relecture = true;
-    Compte.tirer().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
+    Compte.actualiser().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
   };
   // 11.26 : plus de vérification de connexion avant chaque essai du mot du jour (demandé par Victor)
   const vue = () => { if (document.hidden) { arreterChrono(); partir(); } else { repartirChrono(); revenir(); } };
@@ -899,7 +899,7 @@ async function solo(mode = "libre") {
   if (lecture) lecture.then(() => { if (S.fini || autreOnglet()) return; const s = tempsGarde(); if (!S.pause && s > tempsJoue()) placerChrono(s); });  // réponse du compte arrivée après l'ouverture : partie finie ou plus avancée ailleurs
   if (mode === "marathon") { reprendreMarathon(); ecrireMarathon(); }
   document.onkeydown = e => {
-    if (S.fini || S.confirme || e.ctrlKey || e.metaKey || e.altKey || !aide.classList.contains("cache")) return;
+    if (S.fini || S.confirme || ecritTexte(e) || e.ctrlKey || e.metaKey || e.altKey || !aide.classList.contains("cache")) return;
     const c = e.key.length === 1 ? e.key.normalize("NFD")[0].toUpperCase() : "";  // 11.12 : é, è, à, ç… → E, E, A, C (clavier d'ordinateur)
     if (c && ALPHABET.includes(c)) ajouter(c); else if (e.key === "Backspace") effacer(); else if (e.key === "Enter") valider(); else return;
     e.preventDefault();
@@ -1499,11 +1499,9 @@ const CLES_SYNCHRO = ["theme", "custom_themes", "daltonien", "user_zoom", "nb_es
   "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat"];  // (11.8 : le pseudo est dans la session du socle)
 const PAS_DE_RESEAU = Socle.Compte.PAS_DE_RESEAU;
 const Compte = Socle.Compte;
-/* 11.27 : un compte ouvert sur plusieurs appareils. Avant, un appareil en retard (téléphone resté en veille, partie jouée sans réseau) écrasait ce que
-   l'autre avait envoyé, ou perdait ce qu'il venait de jouer : mot du jour, série et parties disparaissaient. Maintenant :
-   - l'état du dernier échange avec le compte est gardé sur l'appareil (smout_echange : d ; t = envoi parti dont la réponse n'est pas revenue) ;
-   - à la relecture, ce qui a été joué ici depuis cet échange s'ajoute au compte (fusionAvancement) au lieu de disparaître ;
-   - avant un envoi, si le compte a avancé ailleurs, il est d'abord relu (Compte.pousser plus bas). */
+/* 11.27 : un compte ouvert sur plusieurs appareils : ce qui a été joué sur un appareil en retard (téléphone en veille, partie sans réseau) s'ajoute au
+   compte au lieu de l'écraser ou de disparaître. 11.28 : le socle (1.21, reunir) relit le compte avant chaque envoi, un échange à la fois ; SMOUT garde
+   en plus le contenu du dernier échange, pour additionner les compteurs (smout_echange : d ; t = envoi parti dont la réponse n'est peut-être pas revenue). */
 const CLE_ECHANGE = "smout_echange";
 const champsCompte = o => Object.fromEntries(CLES_SYNCHRO.filter(k => k in o).map(k => [k, o[k]]));
 const lireEchange = () => { try { const x = JSON.parse(localStorage.getItem(CLE_ECHANGE)); return x && x.d && x.uid === FB.uid && (Socle.session.lire().compte_sync || {}).smout ? x : null; } catch (e) { return null; } };  // (connexion : pas d'échange précédent, le compte remplace l'appareil)
@@ -1554,12 +1552,10 @@ function fusionAvancement(b, l, c) {
   if (deux("stats")) r.stats = fusionStats(b.stats, l.stats, c.stats, memeJour);
   return r;
 }
-let recuDuCompte = null;  // dernier état relu, tel quel : rien n'est renvoyé si la fusion n'y a rien ajouté
 // avancement du compte relu (socle : jeu.fusionner) : champs à écrire dans smout_config ; le mot du jour de l'appareil est protégé
 function fusionnerCompte(local, donnees) {
   const compte = champsCompte(donnees), ech = lireEchange(), base = ech && (ech.t && egal(ech.t, compte) ? ech.t : ech.d), vu = base ? fusionAvancement(base, champsCompte(local), compte) : compte;
   const maj = Object.fromEntries(CLES_SYNCHRO.map(k => [k, vu[k] === undefined ? null : vu[k]]));
-  noterEchange({ d: compte }); recuDuCompte = JSON.stringify({ smout_config: compte });
   // 9.17 : un mot du jour déjà joué sur cet appareil (même avant de se connecter) reste joué : pas de 2e partie le même jour
   const jour = local.last_mdj || "";
   // 10.1 : mot du jour débloqué par l'outil d'administration (debloquer-mdj.yml) : la partie de ce jour-là sur cet appareil ne bloque plus
@@ -1578,29 +1574,12 @@ function fusionnerCompte(local, donnees) {
   }
   return maj;  // (le socle renvoie ensuite le résultat au compte)
 }
-{  // 11.27 : envois l'un après l'autre, jamais par-dessus un état plus récent du compte
-  const envoyer = Compte.pousser; let file = Promise.resolve();
-  Compte.pousser = function (force = false) {
-    const rien = force && recuDuCompte !== null && this.donnees() === recuDuCompte; recuDuCompte = null;
-    if (rien) return Promise.resolve(true);  // relecture sans rien de nouveau ici : la renvoyer ferait relire l'autre appareil, qui la renverrait, sans fin
-    return file = file.then(() => suivant(force)).catch(() => false);
-  };
-  async function suivant(force) {
-    if (!Compte.email() || !(await FB.jeton())) return false;
-    if (Compte.incertain && ((await Compte.tirer()) || Compte.incertain)) return false;
-    const d = Compte.donnees(), ech = lireEchange(), t = JSON.parse(d).smout_config || {};
-    if (!force) {
-      if (ech ? !ech.t && egal(ech.d, t) : d === Compte.envoye) return true;
-      const m = await FB.req("GET", `${SOCLE}comptes/${FB.uid}/smout/maj`); if (!m.ok) return false;
-      if (typeof m.data === "number" && m.data > ((Socle.session.lire().compte_sync || {}).smout || 0)) return Compte.tirer();  // avancé sur un autre appareil : relu, réuni, puis renvoyé
-    }
-    noterEchange({ d: ech ? ech.d : null, t }); Compte.envoye = "";
-    const ok = await envoyer.call(Compte, true); if (ok) noterEchange({ d: t });
-    return ok;  // (sinon : nouvel essai toutes les 10 s, hors partie)
-  }
+{  // dernier échange avec le compte : gardé dès que le socle le note (envoi reçu, ou relecture), et juste avant chaque envoi
+  const noter = Compte.noter, dejaVu = Compte.dejaVu, appareil = () => Compte.avancement().smout_config || {};
+  Compte.noter = function (maj, contenu) { noter.call(this, maj, contenu); noterEchange({ d: contenu.smout_config || {}, t: appareil() }); };
+  Compte.dejaVu = async function () { const vu = await dejaVu.call(this), ech = vu && lireEchange(); if (ech) noterEchange({ d: ech.d, t: appareil() }); return vu; };
 }
 let envoiCompte = null;
-const envoyerTout = () => { if (envoiCompte) { clearTimeout(envoiCompte); envoiCompte = null; Compte.pousser(); } };  // 11.27 : appli quittée ou téléphone éteint : l'envoi en attente part tout de suite (sinon il attendait le retour)
 APRES_MAJ_CONFIG.push(cles => {  // envoi automatique, regroupé (au plus un envoi toutes les 2 s ; le socle renvoie aussi toutes les 10 s hors partie)
   if (Compte.bloque || !Compte.email() || !cles.some(k => CLES_SYNCHRO.includes(k)) || envoiCompte) return;
   envoiCompte = setTimeout(() => { envoiCompte = null; Compte.pousser(); }, 2000);
@@ -1640,13 +1619,13 @@ const Amis = Socle.Amis;
 {  // 10.0 : vraie notification à l'ami (demande d'ami, demande acceptée)
   const demander = Amis.demander, accepter = Amis.accepter;
   Amis.demander = async function (uid) { const r = await demander.call(this, uid); if (r === null) Notifs.envoyer("ami", uid); return r; };
-  Amis.accepter = async function (de) { await accepter.call(this, de); Notifs.envoyer("accepte", de); };
+  Amis.accepter = async function (de) { const r = await accepter.call(this, de); if (r === null) Notifs.envoyer("accepte", de); return r; };
 }
 // 11.9 : tâches de fond des comptes, toutes les 10 s : classements (si les valeurs ont changé), corrections de l'administrateur
 // (les invitations reçues sont relevées par le socle)
 const Taches = {
   n: 0,
-  demarrer() { setInterval(() => { if (!Amis.actif()) return; const n = this.n++; if (n % 3 === 1) Classements.pousser(); if (n % 3 === 2 && !enJeu) Compte.tirer().catch(() => {}); }, 10000); },
+  demarrer() { setInterval(() => { if (!Amis.actif()) return; const n = this.n++; if (n % 3 === 1) Classements.pousser(); if (n % 3 === 2 && !enJeu) Compte.actualiser().catch(() => {}); }, 10000); },
 };
 // 9.14 : série du mot du jour de chaque ami (🔥 après son nom dans le panneau Amis ; 11.9 : option amis.nom du socle 1.8)
 let seriesAmis = {}, lectureSeries = 0;
@@ -1658,17 +1637,12 @@ function seriesAJour(ctx) {
   }).catch(() => {});
 }
 // options de SMOUT pour le panneau Amis du socle (Socle.brancher({ amis })) ; le reste (salon de l'ami, invitations) vient du module Salons
-// 11.24 : toucher son nom (en-tête du panneau Profil / Amis du socle) ouvre sa fiche, comme dans le classement (demande faite au socle pour un vrai crochet)
-document.addEventListener("click", e => {
-  const t = e.target.closest && e.target.closest(".tiroir-profil .ti-tete");
-  if (t && !e.target.closest(".ti-x") && FB.uid && Compte.email()) ficheJoueur(FB.uid);
-});
 const OPTIONS_AMIS = {
   statut(p) {  // ami en ligne dans SMOUT : « En ligne » ou « Dans un salon · CODE » (pas « Joue à SMOUT ») ; sinon le statut du socle (autre jeu, hors ligne)
     if (FB.maintenant() * 1000 - (p.vu || 0) >= 75000 || (p.jeu && p.jeu !== "smout")) return null;
     return p.salon ? [`Dans un salon · ${p.salon}`, "jeu", true] : ["En ligne", "on", true];
   },
-  ouvrir(u) { ficheJoueur(u); },
+  ouvrir(u) { ficheJoueur(u); },  // un ami, ou soi-même en touchant son nom en haut du panneau
   nom(u, p, ctx) { seriesAJour(ctx); return seriesAmis[u] ? flamme(seriesAmis[u]) : null; },
 };
 /* ------------------------------------------------------------------ classements et fiche joueur (9.4)
@@ -2157,12 +2131,67 @@ function lancerSalon(v, joueurs) {
   if (M.lobby) FB.patch(`lobbies/${M.lobby}`, raz);
   return ns;
 }
+/* 11.28 : chat pendant une manche : ni le mot, ni des indices sur ses lettres (libre dans le salon, une fois la manche finie pour tous, sur les résultats, et
+   en Coopératif). Deux contrôles :
+   - pour tous, sans regarder le mot à trouver (sinon un refus dirait « c'est bien ce mot », sans perdre d'essai) : lettres isolées, « commence par »…, mot du
+     dictionnaire qui pourrait être la réponse (même longueur, même 1re lettre) ;
+   - pour qui connaît déjà un mot (trouvé, ou choisi pour un autre) : ce mot, même déguisé : espacé, à l'envers, avec des chiffres, une faute, en plusieurs messages.
+   Un client modifié peut passer outre (aucun serveur ne connaît le mot) : on ne va pas plus loin. */
+const CHIFFRE_LETTRE = { 0: "O", 1: "I", 3: "E", 4: "A", 5: "S", 6: "G", 7: "T", 8: "B", 9: "G", "@": "A", "$": "S", "€": "E", "|": "I", "!": "I", L: "I" };  // (1 vaut I ou L : les deux sont confondus)
+const cleChat = t => t.normalize("NFKD").toUpperCase().replace(/Œ/g, "OE").replace(/Æ/g, "AE").replace(/[013-9@$€|!L]/g, c => CHIFFRE_LETTRE[c]).replace(/[^A-Z]/g, "");
+const sansDoubles = t => t.replace(/(.)\1+/g, "$1");
+// nombre de fautes entre deux mots (lettre changée, oubliée, ajoutée ou deux lettres inversées)
+function fautes(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
+// texte à envoyer → null, ou la raison du refus. connus : mots que ce joueur connaît ; longueur, premiere (null : inconnue) : mot qu'il cherche ; avant : ses messages de la manche
+function raisonChat(texte, { connus = [], longueur = 0, premiere = null, avant = [], dico = new Set() } = {}) {
+  const INDICE = "Pendant la manche, pas de lettres ni d'indices sur le mot.";
+  const propre = t => t.replace(/[:;=8xX]['-]?[)(DPpOo3*|\\/]+(?![\p{L}\d])|\b[xX]+[dD]+\b|<3/gu, " ").replace(/!+(?!\p{L})/gu, " ");  // émoticônes et ponctuation
+  const decouper = t => propre(t).split(/[^\p{L}\p{M}\d@$€|!'’]+/u).flatMap(m => m.split(/(?<=['’])/)).filter(m => /\p{L}/u.test(m));
+  if (/[\u{1F100}-\u{1F1FF}\u249C-\u24E9]/u.test(texte) || [...texte.normalize("NFKD")].some(c => /\p{L}/u.test(c) && !/\p{Script=Latin}|ª|º/u.test(c))) return INDICE;  // lettres dessinées (🇲 🅰 ⓜ) ou d'un autre alphabet
+  const mots = decouper(texte), cles = mots.map(cleChat), nets = mots.map(m => m.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase());
+  const plat = nets.map(m => m.replace(/['’]/g, "")).join(" ");
+  if (/\b(LETTRE|VOYELLE|CONSONNE|SYLLABE|RIME|ANAGRAMME)S?\b|\b(COMMENCE|DEBUTE|FINI|TERMINE)[A-Z]* (PAR|EN)\b/.test(plat)) return INDICE;
+  for (let i = 0; i < nets.length; i++) {  // lettre isolée : « un R », « R en 3 », « M A I S O N » ; pas « j'ai », « c est », « il y a »
+    if (nets[i].length !== 1) continue;
+    const avantLui = nets[i - 1] || "", apres = nets[i + 1] || "";
+    if (/^(LE|LA|LES|UN|DU|DE|DES|DEUX|ET|AVEC|SANS)$/.test(avantLui) || apres.length === 1 && avantLui.length === 1 || !(/[AYO]/.test(nets[i]) || (/[CDJLMNST]/.test(nets[i]) && /^[AEIOUYH]./.test(apres)))) return INDICE;
+  }
+  // mots écrits tels quels, ou coupés en deux ou trois morceaux qui se suivent
+  const suites = cles.flatMap((_, i) => [1, 2, 3].map(n => cles.slice(i, i + n)).filter(x => x.length && i + x.length <= cles.length).map(x => x.join("")));
+  if (longueur) {
+    const memes = new Set(); for (const m of dico) if (m.length === longueur && (!premiere || m[0] === premiere)) memes.add(cleChat(m));
+    if (suites.some(x => memes.has(x) || memes.has([...x].reverse().join("")))) return `Pendant la manche, pas de mot de ${longueur} lettres${premiere ? ` en ${premiere}` : ""}.`;
+  }
+  const tout = [...avant.flatMap(decouper).map(cleChat), ...cles].join(""), ici = cles.join("");
+  for (const c of connus.filter(Boolean)) {
+    const m = cleChat(c), envers = [...m].reverse().join(""), morceau = Math.max(5, m.length - 2);
+    if ([tout, ici].some(t => t.includes(m) || t.includes(envers) || sansDoubles(t).includes(sansDoubles(m)))
+      || suites.some(x => (x.length >= morceau && m.includes(x)) || (Math.abs(x.length - m.length) <= 1 && x.length >= 5 && fautes(x, m) <= 1))) return "Trop proche du mot : attends la fin de la manche.";
+  }
+  return null;
+}
+function filtrerChat(texte) {
+  const G = M.G, mode = (M.reglages || {}).game_mode || "CLASSIQUE"; if (!enJeu || !G || G.mancheFinie || mode === "COOP") return null;
+  const piege = mode === "PIEGE", finie = G.fini || G.elimine, mot = piege ? "" : G.mot;
+  const connus = piege ? [G.monMot, finie ? G.motReel : "", ...Object.values(G.mots || {}).map(x => x && x.mot)] : [...G.dejaTrouves(), finie ? mot : ""];
+  return raisonChat(texte, { connus, longueur: piege ? G.piegeN : mot.length, premiere: mode === "MYSTERE" ? null : piege ? G.premiere || null : mot[0], dico: MOTS.multiBanque,
+    avant: Socle.Chat.messages.filter(x => x.uid === FB.uid && x.t >= G.debut * 1000).map(x => x.texte) });
+}
+
 const MULTI = {
   reglages: REGLAGES_SALON,
   panneau: panneauSalon,
   lancer: lancerSalon,
   partie: () => { adopterReglages(M.reglages); M.reglages.round_num = Number(M.reglages.current_round || 1); partie(); },
   reprise: () => M.G && M.G.rush && M.lobby ? { rush: M.G.rush, graine: M.reglages.rush_seed } : undefined,  // Rush / Chaîne : mot en cours
+  chat: { filtrer: filtrerChat, bas: 8, droite: 10 },  // 11.28 : chat du salon (socle), bouton sous la touche Entrée
   apresInvitation: (ami, code) => Notifs.envoyer("invitation", ami, code),  // vraie notification sur le téléphone de l'ami
 };
 
@@ -2173,6 +2202,15 @@ function noterScore() { try { if (M.lobby && !M.spectateur) M.memoriser(); } cat
 // 11.27 : lecture redemandée tant qu'elle rate (réseau) et que l'écran attendu n'a pas changé. Avant, une seule lecture ratée au début d'une manche :
 // adversaires absents jusqu'à la suivante ; en fin de partie : résultats jamais affichés
 async function lirePartieSure(gen) { let d = null; while (gen === M.gen && !(d = await lirePartie())) await sommeil(400); return d; }
+// 11.28 : ordinateur : ce qu'on tape dans le chat ne va pas dans la grille ; message parti pendant une partie (ou Échap) : le clavier revient au jeu
+const ecritTexte = e => !!(e.target && e.target.closest && e.target.closest("input, textarea"));
+document.addEventListener("keydown", e => {
+  const c = e.target; if (!c || !c.classList || !c.classList.contains("chat-champ")) return;
+  if (e.key === "Escape") { c.blur(); if (Socle.Chat.ouvert) Socle.Chat.basculer(false); }
+  else if (e.key === "Enter") setTimeout(() => { if (enJeu && Socle.Chat.pc() && !c.value) c.blur(); }, 0);
+});
+// 11.28 : largeur laissée au jeu dans un salon : sur ordinateur, le chat occupe 290 px à droite
+const largeurJeu = () => innerWidth - (Socle.Chat.pc() ? 290 : 0);
 async function partie() {
   const gen = ++M.gen;
   while (gen === M.gen) { try { await MOTS.charger(); break; } catch (e) { await sommeil(1000); } }
@@ -2186,6 +2224,7 @@ async function partie() {
   const motsRush = piege ? ["?".repeat(conf.max || 7)] : mode === "CHAINE" ? await motsChaine(fList, graine) : await Promise.all(Array.from({ length: 100 }, (_, i) => motGraine(fList, graine, i)));
   if (gen !== M.gen) return;
   const G = { mot: motsRush[0], rush: 0, ligne: 0, fini: false, statut: {}, round: Number(conf.round_num || 1), debut: conf.start_time || FB.maintenant(), reste: conf.timer || 180, minuteur: true, scoresBlast: M._scoresBlast || new Set() };
+  G.dejaTrouves = () => RUSHS.includes(mode) ? motsRush.slice(0, G.rush) : [];  // Rush / Chaîne : les autres les cherchent peut-être encore (filtre du chat)
   M.G = G;  // état de la partie en cours (lu par les tests, comme PageJeu côté PC)
   M.dernierMot = piege ? "" : G.mot;
   G.tape = mode === "MYSTERE" ? [] : [G.mot[0]];
@@ -2225,14 +2264,14 @@ async function partie() {
     bMot.classList.remove("cache");
   }
   majMotOmni();
-  const kh = hauteurFenetre() >= 760 ? 50 : 40, large = window.innerWidth > 900 || spect;
-  let hautTel = null;  // téléphone : hauteur laissée à ma grille par les adversaires (en haut) et le clavier (en bas), mesurée par ajusterTel
-  const place = () => large && innerWidth > 900 ? innerWidth - 330 : innerWidth - 8;  // 11.27 : largeur pour ma grille (à côté des adversaires, ou toute la fenêtre)
-  const tailleMoi = () => Math.floor(Math.min(place() / Math.max(G.mot.length, 5) - (large ? 8 : 5), Math.max(large ? 24 : 18, Math.min(70, Math.min(58, (hautTel === null ? hauteurFenetre() - 250 - 3 * (kh + 8) : hautTel) / (conf.essais || 6) - (large ? 8 : 5), (large ? (Math.min(place(), 640) - 30) / Math.max(G.mot.length, 5) - 8 : (Math.min(window.innerWidth, 640) - 24) / Math.max(G.mot.length, 5) - 5)) * (lireConfig().user_zoom || 1)))));  // (11.27 : jamais plus large que la place)
+  const kh = hauteurFenetre() >= 760 ? 50 : 40, large = largeurJeu() > 900 || spect;
+  let zoneMoi = null, hautTel = null;  // téléphone : hauteur laissée à ma grille par les adversaires (en haut) et le clavier (en bas), mesurée par ajusterTel
+  const place = () => large && largeurJeu() > 900 ? Math.min(largeurJeu() - 330, zoneMoi && zoneMoi.isConnected && !spect ? zoneMoi.parentNode.clientWidth - 4 : 1e4) : largeurJeu() - 8;  // largeur pour ma grille : sa colonne, à côté des adversaires (11.28 : mesurée), ou toute la fenêtre
+  const tailleMoi = () => Math.floor(Math.min(place() / Math.max(G.mot.length, 5) - (large ? 8 : 5), Math.max(large ? 24 : 18, Math.min(70, Math.min(58, (hautTel === null ? hauteurFenetre() - 250 - 3 * (kh + 8) : hautTel) / (conf.essais || 6) - (large ? 8 : 5), (large ? (Math.min(place(), 640) - 30) / Math.max(G.mot.length, 5) - 8 : (Math.min(largeurJeu(), 640) - 24) / Math.max(G.mot.length, 5) - 5)) * (lireConfig().user_zoom || 1)))));  // (11.27 : jamais plus large que la place)
   const info = h("div.milieu"), sM = stat("Manche", "1"), sT = stat("Temps", "00:00"), sS = stat("Score", nombre(M.score), "var(--mal-t)");
   const sCode = stat("Salon", M.lobby, "var(--texte2)");  // 9.1 : le code, pour le donner à quelqu'un qui veut regarder
   sM.set(String(G.round), null, ` / ${conf.rounds || 1}`);
-  const zoneMoi = h("div", { style: { marginTop: "16px" } }); let gMoi = grille(conf.essais || 6, G.mot.length, tailleMoi()); zoneMoi.append(gMoi);
+  zoneMoi = h("div", { style: { marginTop: "16px" } }); let gMoi = grille(conf.essais || 6, G.mot.length, tailleMoi()); zoneMoi.append(gMoi);
   const msg = h("div.msg", { style: { margin: "10px 0 6px", fontSize: "15px" } });
   const lienDef = h("button.lien.cache", { onclick: () => window.open(`https://www.google.com/search?q=D%C3%A9finition+du+mot+${G.mot}`, "_blank") }, "Définition ↗");
   const suivant = bouton("Manche suivante", clicSuivant, { largeur: 300, hauteur: 52 }); suivant.classList.add("cache");
@@ -2243,10 +2282,10 @@ async function partie() {
   const adv = {};
   const opp = Object.entries((dm || {}).players || {}).filter(([pid]) => pid !== FB.uid);
   const lignesAdv = mode === "COOP" ? 1 : conf.essais || 6;  // 10.3 : Coopératif : une ligne par joueur, tuiles plus grandes
-  const dispoLarge = denses => spect ? dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth - 32, 1500), hauteurFenetre() - 200, 44, denses)
-    : dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.max(300, window.innerWidth - 640), hauteurFenetre() - 140, 0, denses);  // adaptée au nombre de joueurs
+  const dispoLarge = denses => spect ? dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(largeurJeu() - 32, 1500), hauteurFenetre() - 200, 44, denses)
+    : dispositionAdv(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.max(300, largeurJeu() - 640), hauteurFenetre() - 140, 0, denses);  // adaptée au nombre de joueurs
   const [colsAdv, tAdv, denseAdv] = large ? dispoLarge()
-    : dispositionAdvTel(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth, 640) - 24, hauteurFenetre() * (piege ? (opp.length > 4 ? 0.34 : 0.3) : opp.length > 4 ? 0.25 : 0.2) * (hauteurFenetre() < 700 ? 0.8 : 1), piege ? 16 : 0);
+    : dispositionAdvTel(opp.length, lignesAdv, Math.max(G.mot.length, conf.max || 7), Math.min(largeurJeu(), 640) - 24, hauteurFenetre() * (piege ? (opp.length > 4 ? 0.34 : 0.3) : opp.length > 4 ? 0.25 : 0.2) * (hauteurFenetre() < 700 ? 0.7 : 1), piege ? 16 : 0);
   if (large) { advZone.style.gridTemplateColumns = `repeat(${colsAdv}, auto)`; advZone.style.rowGap = opp.length > 2 ? "14px" : "26px"; }
   else advZone.style.gridTemplateColumns = `repeat(${colsAdv}, minmax(0, 1fr))`;
   function construireAdv(pid, nom, longueur) {
@@ -2294,7 +2333,7 @@ async function partie() {
     }
   }
   const zm = h("span.t2.zm-pct", { style: { fontSize: "13px", minWidth: "44px", textAlign: "center" } }, `${Math.round((lireConfig().user_zoom || 1) * 100)} %`);
-  const retailler = () => { gMoi.cases.flat().forEach(t => t.taille(tailleMoi())); G.casesChoix?.forEach?.(t => t.taille(tailleMoi())); };
+  const retailler = () => { const c = tailleMoi(); gMoi.cases.flat().forEach(t => t.taille(c)); G.casesChoix?.forEach?.(t => t.taille(c)); };
   const zoom = d => { const z = Math.round(Math.max(0.6, Math.min(1.6, (lireConfig().user_zoom || 1) + d)) * 100) / 100; majConfig({ user_zoom: z }); zm.textContent = `${Math.round(z * 100)} %`; retailler(); kb.zoom(z); };
   // 9.1 : cloche de l'hôte (demandes pour regarder la partie) et panneau latéral, sans voile : le jeu reste utilisable
   const badge = h("span.badge.cache"), cloche = h("button.icone.cloche.cache", { type: "button", title: "Demandes pour regarder la partie", "aria-label": "Demandes", html: svg("cloche", 22), onclick: () => tiroir.classList.toggle("cache") });
@@ -2303,22 +2342,29 @@ async function partie() {
   const tiroir = h("div.tiroir.cache", {}, h("div.tete-tiroir", {}, titreDem, icone("fermer", () => tiroir.classList.add("cache"), false, "Fermer")), listeDem,
     h("div.t2", { style: { fontSize: "12px", marginTop: "auto" } }, "Le jeu continue : tu peux jouer pendant que ce panneau est ouvert."));
   let tInviter = null;  // 9.2 : inviter des amis pendant la partie (ils entrent en spectateurs) ; panneau créé au 1er clic, après ecran()
+  const basTel = h("div.bas-tel", {}, large ? null : kb);
   const barreDroite = spect ? h("div", { style: { width: "40px" } }) : h("div.ligne", {}, icone("moins", () => zoom(-0.1), false, "Réduire"), zm, icone("plus", () => zoom(0.1), false, "Agrandir"), icone("amis", () => (tInviter = tInviter || panneauInviter()).ouvrir(), false, "Inviter des amis"), cloche);
   ecran(h("div.entete", {}, h("div.ligne.gauche", {}, (e => { e.dataset.dialogue = "1"; return e; })(boutonRetour(quitterJeu, "Quitter", "Quitter")), btnSalon), info, barreDroite),
     spect ? h("div.centre.vue-spect", {}, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, sCode), h("div.bandeau-spect", {}, "👁  Spectateur · tu regardes la partie"), bMot, advZone) :
     large ? h("div.ligne", { style: { alignItems: "flex-start", flexWrap: "wrap", justifyContent: "center" } },
       h("div.centre.jeu-large", {}, h("div.stats", { style: { marginTop: "4px", gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "8px 0 4px" } }, msg, lienDef), suivant, h("div", { style: { margin: "4px 0 16px" } }, kb)),
       advZone)
-    // téléphone (8.18) : tout sur un écran, sans défiler : adversaires en haut, ma grille au milieu, clavier en bas
-    : h("div.centre.jeu-tel", {}, h("div.stats", { style: { gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, advZone, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "4px 0 2px" } }, msg, lienDef), suivant, h("div.bas-tel", {}, kb)));
-  if (!large) zoneMoi.style.marginTop = "6px";
-  // téléphone : ma grille prend la hauteur qui reste entre les adversaires et le clavier
+    // téléphone (8.18) : tout sur un écran, sans défiler : adversaires en haut, ma grille au milieu, clavier en bas (11.28 : puis le bouton du chat)
+    : h("div.centre.jeu-tel", {}, h("div.stats", { style: { gap: "min(68px, 7.5vw)" } }, sM, sT, mode === "COOP" ? null : sS, sCode), bMot, advZone, zoneMoi, h("div.ligne", { style: { gap: "8px", margin: "4px 0 2px" } }, msg, lienDef), suivant, basTel));
+  if (!large) zoneMoi.style.marginTop = "6px"; else retailler();
+  // 11.28 : repères du chat (style.css) : message reçu affiché juste au-dessus de ma grille ; haut du clavier, pour le bouton quand l'écran est trop petit pour sa bande
+  const reperes = () => { if (!zoneMoi.isConnected) return; const s = document.body.style; s.setProperty("--bulle", `${Math.round(Math.max(70, zoneMoi.getBoundingClientRect().top - 2))}px`); s.setProperty("--clavier", `${Math.round(basTel.getBoundingClientRect().top + window.scrollY)}px`); };
+  if (!spect) { document.body.classList.add("chat-partie"); reperes(); nettoyageEcran.push(() => document.body.classList.remove("chat-partie", "chat-serre")); }
+  // téléphone : ma grille prend la hauteur qui reste entre les adversaires et le clavier, suivi de la bande du chat (60 px) si les cases restent lisibles
   function ajusterTel() {
     if (large || !zoneMoi.isConnected || G.agrandi) return;
-    const bas = kb.getBoundingClientRect().bottom + window.scrollY + 6, prise = bas - zoneMoi.offsetHeight;
-    const h0 = Math.max(120, hauteurFenetre() - prise);
-    if (hautTel !== null && Math.abs(h0 - hautTel) < 4) return;
-    hautTel = h0; retailler();
+    const bande = parseFloat(getComputedStyle(basTel).paddingBottom) || 0, autres = basTel.getBoundingClientRect().bottom + window.scrollY - bande - zoneMoi.offsetHeight;
+    const libre = b => Math.max(120, hauteurFenetre() - autres - b), avant = hautTel, taille = h => { hautTel = h; return tailleMoi(); };
+    const t60 = taille(libre(60)), serre = t60 < 24 && t60 < taille(9999); hautTel = avant;  // cases sous 24 px faute de hauteur : on se passe de la bande
+    document.body.classList.toggle("chat-serre", serre);
+    const h0 = libre(serre ? 8 : 60);
+    if (hautTel === null || Math.abs(h0 - hautTel) >= 4) { hautTel = h0; retailler(); }
+    reperes();
   }
   ajusterTel();
   surLargeur(() => {  // 11.27 : les grilles des adversaires aussi (sur ordinateur, elles gardaient toute leur place et coupaient la mienne)
@@ -2349,7 +2395,7 @@ async function partie() {
   enJeu = true; nettoyageEcran.push(() => { enJeu = false; }); Amis.signaler();  // pas de bandeau d'invitation en pleine partie
   info.textContent = "";  // 9.0 : plus de « mode · n lettres » (doublon avec le salon et la grille)
   document.onkeydown = e => {
-    if (spect || G.fini || e.ctrlKey || e.metaKey || e.altKey) return;  // le spectateur ne joue pas
+    if (spect || G.fini || ecritTexte(e) || e.ctrlKey || e.metaKey || e.altKey) return;  // le spectateur ne joue pas
     const c = e.key.length === 1 ? e.key.normalize("NFD")[0].toUpperCase() : "";  // 11.12 : é, è, à, ç… → E, E, A, C (clavier d'ordinateur)
     if (c && ALPHABET.includes(c)) ajouter(c); else if (e.key === "Backspace") effacer(); else if (e.key === "Enter") valider(); else return;
     e.preventDefault();
@@ -2371,7 +2417,7 @@ async function partie() {
     G.agrandi = true; if (large || !opp.length) return;
     zoneMoi.classList.add("cache"); kb.parentNode && kb.parentNode.classList.add("cache");
     const moi = gMoi instanceof Element && gMoi.cases.length;  // 9.20 : ma grille reste visible, en premier, à la taille des autres
-    const [cols, t] = dispositionAdv(opp.length + (moi ? 1 : 0), conf.essais || 6, Math.max(G.mot.length, conf.max || 7), Math.min(window.innerWidth, 640) - 24, hauteurFenetre() - 230, 44);
+    const [cols, t] = dispositionAdv(opp.length + (moi ? 1 : 0), conf.essais || 6, Math.max(G.mot.length, conf.max || 7), Math.min(largeurJeu(), 640) - 24, hauteurFenetre() - 230, 44);
     G.tAdv = t; advZone.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`; advZone.classList.add("adv-grand");
     Object.values(adv).forEach(a => a.g && a.g.cases.flat().forEach(x => x.taille(t)));
     if (moi) {
@@ -2825,7 +2871,7 @@ async function partie() {
       }
     }
     if (piege && roundFini && !piegeRecapsComplets(d, actifs)) roundFini = false;
-    if (roundFini) G.minuteur = false;
+    G.mancheFinie = roundFini; if (roundFini) G.minuteur = false;
     if (G.fini && !G.agrandi && !spect) agrandirAdv();  // 9.3, téléphone : manche finie → les grilles des autres prennent la place
     for (const [pid, a] of Object.entries(adv)) {
       const pd = p[pid] || {}; const deco = !(p[pid] && (serverNow === 0 || (serverNow - (pd.last_seen || 0)) / 1000 <= 90));
@@ -2953,7 +2999,7 @@ async function resultats() {
       coop ? zoneCoop : null,
       !coop && mot ? h("div.t2", { style: { fontSize: "17px" } }, "Le dernier mot était") : null,
       !coop && mot ? h("div.ligne", { style: { gap: "8px", margin: "8px 0 12px" } }, [...mot].map(ch => { const t = tuile(46); t.maj(ch, "bien"); return t; })) : null,
-      coop ? null : h("div.titre", { style: { fontSize: "46px", margin: "0 0 14px", textAlign: "center" } }, gagnants.length === 1 ? `${gagnants[0]} remporte la partie` : "Égalité : " + gagnants.join(" et ")),
+      coop ? null : h("div.titre", { style: { fontSize: "min(46px, 10vw)", margin: "0 0 14px", textAlign: "center" } }, gagnants.length === 1 ? `${gagnants[0]} remporte la partie` : "Égalité : " + gagnants.join(" et ")),
       coop ? null : podium, coop ? null : h("div", { style: { height: "18px" } }), coop ? null : tab, coop ? null : h("div", { style: { height: "14px" } }), coop ? null : recap,
       h("div.ligne", { style: { gap: "16px", marginTop: "10px", flexWrap: "wrap", justifyContent: "center" } },
         M.estHote ? bouton("Rejouer dans ce salon", rejouer, { largeur: 280, grand: true }) : (() => { const b = bouton("En attente de l'hôte…", () => {}, { largeur: 280, grand: true, variante: "discret" }); b.disabled = true; return b; })(),
@@ -2986,13 +3032,15 @@ async function resultats() {
   addEventListener("keydown", armer, { once: true, capture: true });
   addEventListener("popstate", () => {
     if (history.state && history.state.smout === 1) return;  // avance : rien à faire
-    const ouvert = [...document.querySelectorAll(".voile:not(.cache), .tiroir:not(.cache)")].pop();  // 11.27 : panneaux de côté aussi (« retour » quittait le salon ou la partie derrière eux)
+    const ouvert = [...document.querySelectorAll(".voile:not(.cache), .tiroir:not(.cache)")].pop(), chat = Socle.Chat.ouvert && !Socle.Chat.pc();  // 11.27 : panneaux de côté aussi (« retour » quittait le salon ou la partie derrière eux)
     if (enAccueil && !ouvert) { history.back(); return; }  // sur l'accueil : le retour quitte vraiment la page
     armer();
     if (ouvert) {  // une fenêtre ouverte : on la ferme d'abord, par son propre bouton (11.27 : le panneau Profil / Amis était seulement caché : plus de bandeau d'invitation ensuite)
+      if (ouvert.fermer) { ouvert.fermer(); return; }  // fermeture propre à une fenêtre du socle
       const d = ouvert.querySelector(".dlg-non") || [...ouvert.querySelectorAll("button")].find(x => (x.getAttribute("aria-label") || x.textContent) === "Fermer") || ouvert.querySelector(".dlg-oui");
       if (d) d.click(); else ouvert.classList.add("cache"); return;
     }
+    if (chat) { Socle.Chat.basculer(false); return; }
     const b = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]');
     const ab = !b && document.querySelector("button.abandonner");  // 11.12 : marathon (pas de flèche) : « Abandonner », confirmé et compté
     if (ab) { ab.click(); return; }
@@ -3033,20 +3081,15 @@ const MiseAJour = {
     this.montree = true;
     if (await dialogue("Version obsolète", `La version ${this.derniere} est disponible (tu as la ${VERSION_APP}).`, [["Plus tard", false, "discret"], ["Mettre à jour", true]])) this.charger();
   },
-  async charger() {  // retire les anciens fichiers gardés hors ligne puis recharge : la nouvelle version est téléchargée
+  async charger() {  // recharge la page : la nouvelle version vient du site (11.28 : les anciens fichiers gardés hors ligne restent jusqu'à ce que les nouveaux soient prêts)
     // 10.10 : on ne désinscrit plus le service worker : cela supprimait aussi l'abonnement aux notifications (plus jamais reçues, interrupteur désactivé au retour)
     try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await Promise.race([r.update(), new Promise(f => setTimeout(f, 3000))]); } catch (e) {}
-    // 11.27 : anciennes versions de SMOUT seulement (avant : tout, donc aussi la nouvelle version tout juste téléchargée et les fichiers de RÉMOMY)
-    try { for (const k of await caches.keys()) if (k.startsWith("smout-") && !k.startsWith(`smout-${this.derniere}-`)) await caches.delete(k); } catch (e) {}
-    sessionStorage.setItem("sw_recharge", "1"); location.replace(location.pathname + "?maj=" + Date.now());
+    sessionStorage.setItem("sw_recharge", VERSION_APP); location.replace(location.pathname + "?maj=" + Date.now());
   },
 };
 let masqueDepuis = 0;
-document.addEventListener("visibilitychange", () => { if (document.hidden) { masqueDepuis = Date.now(); envoyerTout(); return; }
-  if (masqueDepuis && Date.now() - masqueDepuis > 15000) {
-    if (rafraichir && !document.querySelector(".voile:not(.cache), .tiroir:not(.cache)")) redessiner(rafraichir);  // 11.15 : classement remis à jour au retour
-    if (!enJeu && Compte.email()) Compte.tirer().catch(() => {});  // 11.27 : avancement d'un autre appareil relu aussitôt (jusqu'à 30 s d'attente avant)
-  }
+document.addEventListener("visibilitychange", () => { if (document.hidden) { masqueDepuis = Date.now(); return; }
+  if (masqueDepuis && Date.now() - masqueDepuis > 15000 && rafraichir && !document.querySelector(".voile:not(.cache), .tiroir:not(.cache)")) redessiner(rafraichir);  // 11.15 : classement remis à jour au retour (avancement et amis : le socle)
   { MiseAJour.verifier(); if (!Notifs.repare) Notifs.reparer("retour"); } });  // appli restée ouverte en arrière-plan ; 11.11 : notifications réessayées au retour
 
 /* ------------------------------------------------------------------ démarrage */
@@ -3057,7 +3100,7 @@ chargerTheme();
   Object.defineProperty(Socle, "enAccueil", { get: () => enAccueil, set() {}, configurable: true });
   Object.defineProperty(Socle, "enJeu", { get: () => enJeu, set() {}, configurable: true });
   Socle.accueil = accueil; Socle.chargerTheme = chargerTheme;
-  Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte,
+  Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte, reunir: true,
     reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
     apresSynchro: () => { chargerTheme(); actualiserAccueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
   restaurerPage();  // 11.18 : page rechargée (F5, tirer vers le bas) : on y retourne

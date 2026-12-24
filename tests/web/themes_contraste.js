@@ -84,6 +84,9 @@ const SCAN = () => {
   const code = await ev(A, () => M.lobby);
   await ev(B, () => multiAccueil()); await sleep(400); await ev(B, () => document.querySelector("button.a-rejoindre").click()); await sleep(600);
   await B.type('input[placeholder="CODE"]', code); await B.keyboard.press("Enter"); await attendre(A, () => M.nbJoueurs >= 2);
+  // 11.28 : chat du salon : un message de chacun (le panneau est affiché sur toutes les pages du salon)
+  for (const p of [A, B]) { await attendre(p, () => !!(window.Socle && Socle.Chat && Socle.Chat.racine)); await ev(p, () => Socle.Chat.envoyer("Bien joué", false)); }
+  if (!(await attendre(A, () => document.querySelectorAll(".chat-msg").length === 2 && document.querySelectorAll(".chat-msg.moi").length === 1))) sansEcran.add("chat : les deux messages ne sont pas affichés");
   const pages = [  // [nom, préparation (sur Alice)]
     ["accueil", () => accueil()], ["solo (menu)", () => menuSolo()], ["statistiques", () => statistiques()], ["paramètres", () => parametres()], ["réglages", () => reglages()], ["thèmes", () => themes()],
     ["profil", () => panneauProfil("profil")], ["amis", () => panneauProfil("amis")], ["compte", () => ouvrirCompte()], ["aide", () => fenetreAide()],
@@ -91,6 +94,7 @@ const SCAN = () => {
     ["solo : partie", async () => { await solo("libre"); }], ["marathon : partie", async () => { await solo("marathon"); }],
     ["multi (accueil)", () => multiAccueil()], ["créer un salon", () => Socle.Salons.ecranCreer()],
     ["salon", () => Socle.Salons.salon()], ["multi : partie", async () => { await partie(); }], ["multi : résultats", async () => { await resultats(); }],
+    ["salon : chat (refus, lecture seule)", async () => { await Socle.Salons.salon(); await new Promise(r => setTimeout(r, 300)); const e = Socle.Chat.el; e.err.textContent = "Trop proche du mot : attends la fin de la manche."; e.lectureSeule.classList.remove("cache"); }],
     ["mot du jour : déjà joué (résumé)", async () => { accueil(); await solo("mdj"); }],
     ["mot du jour : partie", async () => { majConfig({ last_mdj: "" }); await solo("mdj"); }],
     ["solo : fin de partie", async () => { await solo("libre"); await new Promise(r => setTimeout(r, 600)); [...document.querySelectorAll("button.lien")].find(x => x.textContent === "Abandonner").click(); document.querySelector(".voile:not(.cache) .dlg-oui").click(); }],

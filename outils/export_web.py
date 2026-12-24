@@ -67,25 +67,32 @@ def construire(sortie):
             fichiers.append(chemin); empreinte.update(chemin.encode()); empreinte.update(open(os.path.join(d, f), "rb").read())
     cache = f"smout-{donnees['version']}-{empreinte.hexdigest()[:10]}"
     with open(os.path.join(sortie, "sw.js"), "w", encoding="utf-8") as f:
-        f.write(SW.replace("__CACHE__", cache).replace("__FICHIERS__", json.dumps(["./"] + [x for x in fichiers if x != "index.html"])))
+        f.write(SW.replace("__CACHE__", cache).replace("__VERSION__", donnees["version"]).replace("__FICHIERS__", json.dumps(["./"] + [x for x in fichiers if x != "index.html"])))
     print("Version web construite dans", sortie, "- version", donnees["version"], "-", len(donnees["themes"]), "thèmes")
 
 SW = """// Généré par outils/export_web.py : met le jeu en cache pour qu'il s'ouvre sans connexion (le multijoueur, lui, a besoin d'internet).
-const CACHE = "__CACHE__";
+const CACHE = "__CACHE__", VERSION = "__VERSION__";
 const FICHIERS = __FICHIERS__;
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS)).then(() => self.skipWaiting())); });
+// 11.28 : « reload » : fichiers pris sur le site, jamais dans ceux que le navigateur garde 10 min (GitHub Pages) : la nouvelle version se remplissait avec l'ancien code, et y restait
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())); });
+self.addEventListener("message", e => { if (e.data === "relais") self.skipWaiting(); });
 // 11.27 : seulement les anciens caches de SMOUT (tous étaient effacés, y compris ceux de RÉMOMY, à la même adresse)
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith("smout-") && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())); });
 const garder = (cle, r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(cle, c)).catch(() => {}); } return r; };
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.endsWith("/version.json")) return;  // Firebase, connexion et numéro de version : toujours en ligne
-  const page = e.request.mode === "navigate";
-  // pages : réseau d'abord (dernière version), cache si hors ligne ou site en panne ; fichiers : cache d'abord
+  const garde = (q = e.request) => caches.match(q, { ignoreSearch: true, cacheName: CACHE });
+  // pages : réseau d'abord (dernière version), cache si hors ligne ou site en panne ; gardée seulement si elle est de cette version (11.28 : hors ligne, une page neuve s'ouvrait avec l'ancien code)
+  if (e.request.mode === "navigate") return e.respondWith(fetch(u.href, { cache: "no-cache" }).then(r => {
+    if (r.status >= 500) return garde("./").then(c => c || r);
+    if (r.ok) e.waitUntil(r.clone().text().then(t => t.includes(`smout.js?v=${VERSION}"`) && caches.open(CACHE).then(x => x.put("./", new Response(t, { headers: r.headers })))).catch(() => {}));
+    return r;
+  }).catch(() => garde("./")));
+  // fichiers : cache d'abord, sauf ceux d'une autre version (?v=…), demandés par une page plus récente que ce cache : pris sur le site (11.28 : la nouvelle page recevait l'ancien code)
+  const v = u.searchParams.get("v"); if (v && v !== VERSION) return e.respondWith(fetch(e.request).catch(() => garde()));
   // 11.27 : un fichier absent du cache y est rangé dès qu'il est relu (cache effacé par une mise à jour, un autre jeu ou le navigateur : le jeu ne s'ouvrait plus hors ligne)
-  e.respondWith(page
-    ? fetch(e.request).then(r => r.status >= 500 ? caches.match("./").then(c => c || r) : garder("./", r)).catch(() => caches.match("./"))
-    : caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request).then(r => garder(e.request, r))));
+  e.respondWith(garde().then(r => r || fetch(e.request).then(r => garder(e.request, r))));
 });
 // 10.0 : vraies notifications (envoyées par le serveur serveur/notifs) : affichées même appli fermée
 self.addEventListener("push", e => {

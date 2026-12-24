@@ -2,6 +2,14 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.28 (24/12/2026)
+- Chat du salon (Multi), de la salle d'attente aux résultats : texte libre et messages rapides (« Bien joué », « GG », « Allez ! », « Revanche ? »). Ordinateur : panneau de 290 px à droite, le jeu se décale à gauche, ce qui est tapé dans le chat ne va pas dans la grille. Téléphone : bouton 💬 sous la touche Entrée avec pastille des non lus, fil ouvert par le bas, message reçu affiché 4 s au-dessus de ma grille. Écran trop bas pour la bande (cases sous 24 px) : bouton entre la grille et le clavier. Spectateurs : lecture seule. Module du socle (`Socle.Chat`), SMOUT fournit le filtre (`raisonChat`), la place (`largeurJeu`, `ajusterTel`) et les styles ; aucun chat en Solo.
+- Chat, contre la triche pendant une manche : refus des lettres isolées, des indices (« commence par », « rime »…), des mots de la longueur cherchée avec la bonne première lettre, et, pour celui qui connaît le mot, du mot même coupé, inversé, chiffré ou en plusieurs messages. Celui qui cherche reçoit toujours la même réponse : le chat ne lui dit jamais s'il a le bon mot. Libre dès la fin de la manche ; jamais filtré en Coopératif.
+- Socle 1.21 : compte réuni entre appareils et page figée gérés par le socle ; contournements de la 11.27 retirés.
+- Juste après une publication, le site ne mélange plus anciens et nouveaux fichiers, et l'accueil propose la bonne version sans attendre.
+- Partie multi sur ordinateur : grille agrandie à 160 % entière même quand les adversaires prennent plus de place. Résultats multi sur téléphone : titre sur deux lignes au lieu de toucher les bords.
+- CI : le « nouvel essai » automatique se lance vraiment (la copie des journaux l'arrêtait). Test `chat_web`, chat ajouté au test des 40 thèmes.
+
 ## 11.27 (24/12/2026)
 - Chrono en pause en Solo (Normal, Marathon) et au mot du jour dès que la page n'est plus à l'écran (autre page, autre appli, autre onglet, écran éteint) ; il repart au retour. Multijoueur inchangé. Sur ordinateur, une fenêtre SMOUT restée visible à côté d'une autre continue de compter.
 - Passe globale des bugs, compte : avec plusieurs appareils, les avancements sont réunis au lieu de s'écraser (parties jouées hors ligne perdues, série du mot du jour revenue en arrière).

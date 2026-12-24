@@ -26,8 +26,8 @@ etape "Copie /v7 → /smout (11.6)"; $PY "$ICI/test_migrer_smout.py" 2>&1 | tee 
 etape "Publication des règles en fusion (SMOUT ne touche que /lobbies, /v5, /v7, /smout)"; $PY "$ICI/test_fusion_regles.py" 2>&1 | tee /tmp/t_fusion.txt | grep -E "ÉCHEC|conformes|Traceback"; verifier /tmp/t_fusion.txt
 etape "Comptes"; (cd "$ICI/web" && timeout 300 node compte_web.js) 2>&1 | tee /tmp/t_compte.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_compte.txt
 etape "Salon et partie : donner l'hôte, pause et reprise, relais au premier arrivé"; (cd "$ICI/web" && timeout 300 node hote_web.js) 2>&1 | tee /tmp/t_hote.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_hote.txt
-# 11.27 : chrono en pause, compte sur plusieurs appareils, passe de bugs, manches sur réseau lent, fichiers hors ligne (ici plutôt que dans base-web : ce job est le plus court)
-pages chrono_pause synchro_web passe_web manches_web cache_web
+# 11.27 : chrono en pause, compte sur plusieurs appareils, passe de bugs, manches sur réseau lent, fichiers hors ligne, chat du salon (ici plutôt que dans base-web : ce job est le plus court)
+pages chrono_pause synchro_web passe_web manches_web cache_web chat_web
 fi
 if groupe base-web; then
 pages flux_web solo_web solo72_web hors_ligne captures_multi clavier_tel jeu_tel spectateur_web amis_web socle_web socle_embarque frappe_web classements_web selection_web retour_tel horloge_decalee reveil_tel reprise_web repar_mdj
