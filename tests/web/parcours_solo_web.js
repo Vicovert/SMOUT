@@ -120,7 +120,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("marathon : un appui sur le classement ouvre la liste complète, moi en surbrillance", await ev(A, () => { const v = document.querySelector(".voile:not(.cache)"); return !!v && /Classement du marathon/.test(v.innerText) && !!v.querySelector(".cl-l.moi") && /Toi/.test(v.querySelector(".cl-l.moi").innerText); }));
   await ev(A, () => [...document.querySelectorAll(".voile:not(.cache) button")].find(x => x.textContent === "Fermer").click()); await sleep(300);
   ok("marathon : « Fermer » : la partie reprend (aucune fenêtre ouverte)", await ev(A, () => !document.querySelector(".voile:not(.cache)") && !!document.querySelector(".clavier")));
-  const ess = await ev(A, () => configSolo().nb_essais);
+  const ess = await ev(A, () => REGLE_MARATHON.essais);
   for (let i = 0; i < ess; i++) { const m = await motValide(A, ess); if (!m) break; await taper(A, m.slice(1)); if (/Marathon terminé/.test(await ev(A, () => document.body.innerText))) break; }
   ok("marathon : terminé", await attendre(A, () => /Marathon terminé/.test(document.body.innerText), 8000));
   const st = await ev(A, () => lireStats().marathon.parties);

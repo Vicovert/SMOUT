@@ -74,9 +74,9 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
     // 9. calculs : records, thèmes personnels, séries
     async "calculs"() {
       const p = await appareil("CALC");
-      const r = await ev(p, () => { const base = { theme: "A", custom_themes: { UN: { x: 1 }, DEUX: { x: 2 } }, last_mdj: "2026-12-20", mdj_serie: 5, mdj_dernier_gagne: "2026-12-20", stats: { solo: { parties: 10, repartition: { 3: 4 }, meilleur_score: 100 }, marathon: { parties: 2, record: 5, record_score: 500, meilleur_points: 500, meilleur_detail: { mots: 5 } }, multi: { parties: 1, vues: ["a"], modes: { RUSH: 1 } }, historique: [] } };
+      const r = await ev(p, () => { const base = { theme: "A", custom_themes: { UN: { x: 1 }, DEUX: { x: 2 } }, last_mdj: "2026-12-20", mdj_serie: 5, mdj_dernier_gagne: "2026-12-20", stats: { solo: { parties: 10, repartition: { 3: 4 }, meilleur_score: 100 }, marathon: { parties: 2, record: 5, record_score: 500, meilleur_points: 500, meilleur_detail: { mots: 5, essais: 6, lmin: 6, lmax: 10 } }, multi: { parties: 1, vues: ["a"], modes: { RUSH: 1 } }, historique: [] } };
         const cp = o => JSON.parse(JSON.stringify(o)), l = cp(base), c = cp(base);
-        Object.assign(l.stats.marathon, { parties: 3, record: 9, record_score: 700, meilleur_points: 900, meilleur_detail: { mots: 9 } }); Object.assign(c.stats.marathon, { parties: 4, record: 7, record_score: 990, meilleur_points: 990, meilleur_detail: { mots: 7 } });
+        Object.assign(l.stats.marathon, { parties: 3, record: 9, record_score: 700, meilleur_points: 900, meilleur_detail: { mots: 9, essais: 7, lmin: 6, lmax: 10 } }); Object.assign(c.stats.marathon, { parties: 4, record: 7, record_score: 990, meilleur_points: 990, meilleur_detail: { mots: 7, essais: 7, lmin: 6, lmax: 10 } });
         l.stats.multi = { parties: 2, vues: ["b", "a"], modes: { RUSH: 1, COOP: 1 } }; c.stats.multi = { parties: 2, vues: ["c", "a"], modes: { RUSH: 2 } };
         delete l.custom_themes.UN; c.custom_themes.TROIS = { x: 3 }; l.theme = "B";
         Object.assign(l, { last_mdj: "2026-12-21", mdj_serie: 6, mdj_dernier_gagne: "2026-12-21" }); Object.assign(c, { last_mdj: "2026-12-22", mdj_serie: 1, mdj_dernier_gagne: "2026-12-22" });

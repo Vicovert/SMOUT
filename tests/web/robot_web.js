@@ -21,9 +21,9 @@ async function clicTexte(sel, txt) { return ev((s, t) => { const e = [...documen
 // Mot piégé : choisit le mot de sa cible (S.choix : valide | invalide | rien), puis devine le sien (S.jeu : gagne | perd)
 async function jeuPiege(manche) {
   const [mi, ma] = await ev(() => [M.reglages.min || 6, M.reglages.max || 7]);
-  const txt = () => ev(() => document.body.innerText), msg = () => ev(() => document.querySelector(".msg")?.textContent || "");
-  const enChoix = () => ev(() => document.body.innerText.includes("Choisis le mot que")), enDevine = () => ev(() => (M.G && M.G.phase === "devine"));
-  if (!(await attendre(() => /Choisis le mot que|Mot envoyé|Temps écoulé|Mot choisi par|Tu regardes/.test(document.body.innerText), 30000))) { log("ÉCHEC pas de phase de choix"); return fin(false); }
+  const txt = () => ev(() => texteJeu()), msg = () => ev(() => document.querySelector(".msg")?.textContent || "");
+  const enChoix = () => ev(() => texteJeu().includes("Choisis le mot que")), enDevine = () => ev(() => (M.G && M.G.phase === "devine"));
+  if (!(await attendre(() => /Choisis le mot que|Mot envoyé|Temps écoulé|Mot choisi par|Tu regardes/.test(texteJeu()), 30000))) { log("ÉCHEC pas de phase de choix"); return fin(false); }
   let choix = S.choix || "valide"; if (!(await enChoix())) { choix = "deja"; log(`manche ${manche} : mot de sa cible déjà choisi (reprise)`); }
   const effacer = async n => { for (let i = 0; i < n; i++) await p.keyboard.press("Backspace"); };
   if (choix === "invalide") {  // trop court, puis inconnu : refusés avec un message, sans rien envoyer
@@ -38,7 +38,7 @@ async function jeuPiege(manche) {
     const lg = manche % 2 ? mi : ma;  // alterne la longueur choisie (mini, puis maxi) : toute longueur permise est possible
     const mot = await ev((lg) => { const l = MOTS.multiListe.filter(m => m.length === lg && /^[A-Z]+$/.test(m)); return l[Math.floor(Math.random() * l.length)]; }, lg);
     await p.keyboard.type(mot.toLowerCase(), { delay: 15 }); await p.keyboard.press("Enter");
-    if (!(await attendre(() => !document.body.innerText.includes("Choisis le mot que"), 20000))) { log("ÉCHEC envoi du mot choisi"); return fin(false); }
+    if (!(await attendre(() => !texteJeu().includes("Choisis le mot que"), 20000))) { log("ÉCHEC envoi du mot choisi"); return fin(false); }
     (R.choisis ||= []).push(mot); log(`manche ${manche} : mot choisi pour sa cible`, mot);
     // on voit le mot qu'on a choisi, sous la mini-grille de sa cible
     if (S.cache) {  // cible cachée : le mot choisi n'est affiché sous la grille de personne
@@ -51,7 +51,7 @@ async function jeuPiege(manche) {
     await sleep(S.forcer_apres * 1000); log("démarrage forcé par l'hôte"); await clicTexte("button", "Forcer le démarrage");
   }
   if (S.planter_apres_choix === manche) { log("PLANTAGE simulé après le choix"); R.config = await ev(() => JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("smout_config") || "{}"), JSON.parse(localStorage.getItem("socle_session") || "{}"))));  /* 11.8 : session (même joueur) dans socle_session */ fs.writeFileSync(S.sortie, JSON.stringify(Object.assign(R, { ok: true, plante: true }))); b.process().kill("SIGKILL"); process.exit(0); }
-  if (!(await attendre(() => (M.G && M.G.phase === "devine") || /Manche terminée|Bien joué|Tu regardes/.test(document.body.innerText), 90000))) { log("ÉCHEC pas de mot à deviner"); return fin(false); }
+  if (!(await attendre(() => (M.G && M.G.phase === "devine") || /Manche terminée|Bien joué|Tu regardes/.test(texteJeu()), 90000))) { log("ÉCHEC pas de mot à deviner"); return fin(false); }
   if (!(await enDevine())) return;
   const uid = await ev(() => FB.uid), pid = await ev(() => M.reglages.piege_id), code = R.code;
   const secret = (await db()).smout.pieges[code][pid][uid].mot;  // le robot « triche » via l'admin du faux serveur
@@ -80,7 +80,7 @@ async function jeuPiege(manche) {
     if (!verdict) { log("ÉCHEC pas de verdict pour", coups[k]); return fin(false); }
     nb = k + 1; if (/^B+$/.test(verdict)) trouve = true;
     await sleep(900);
-    if (await ev(() => /Manche terminée|Bien joué/.test(document.body.innerText))) break;
+    if (await ev(() => /Manche terminée|Bien joué/.test(texteJeu()))) break;
   }
   (R.devinettes ||= []).push([secret, trouve ? nb : 0]);
   log(`manche ${manche} : mot`, secret, trouve ? "trouvé en" : "pas trouvé ·", nb);
@@ -91,6 +91,8 @@ async function jeuPiege(manche) {
   p.on("pageerror", e => { R.erreurs.push(e.message); log("ERREUR PAGE", e.message); });
   p.on("console", m => { if (m.type() === "error" && !/401|Failed to load resource/.test(m.text())) { R.erreurs.push(m.text()); log("console", m.text()); } });
   p.on("dialog", async d => { R.evenements.push("alerte: " + d.message()); log("alerte", d.message()); if (d.type() === "confirm") await d.accept(); else await d.dismiss(); });  // « Forcer le démarrage », « Retour au salon » : on confirme
+  // 11.28 : texte de l'écran sans le chat du salon (ses messages rapides, « Bien joué »…, ne disent rien de la partie)
+  await p.evaluateOnNewDocument(() => { window.texteJeu = () => [...document.body.children].filter(x => !x.classList.contains("chat-racine")).map(x => x.innerText || "").join("\n"); });
   await p.evaluateOnNewDocument(() => { window.SMOUT_FLUX_URL = "http://127.0.0.1:9000/"; }); await p.setRequestInterception(true);  // 11.1 : flux temps réel vers le faux serveur
   p.on("request", async r => {
     const u = r.url(); let c = null;
@@ -147,7 +149,7 @@ async function jeuPiege(manche) {
     if (!(await attendre(() => M.lobby !== "", 15000))) { log("ÉCHEC rejoindre"); return fin(!!S.attendu_refus); }
     R.code = await ev(() => M.lobby); log("a rejoint", R.code);
     await sleep(1500);  // l'invité voit les réglages de l'hôte (en lecture seule : pas de curseurs)
-    const inv = await ev(() => ({ salon: !!document.querySelector(".salon-partie"), t: document.body.innerText, curseurs: [...document.querySelectorAll(".salon-partie input[type=range], .salon-partie .tuile-reglage .pas")].filter(x => x.offsetParent !== null).length }));
+    const inv = await ev(() => ({ salon: !!document.querySelector(".salon-partie"), t: texteJeu(), curseurs: [...document.querySelectorAll(".salon-partie input[type=range], .salon-partie .tuile-reglage .pas")].filter(x => x.offsetParent !== null).length }));
     R.reglages_invite = !inv.salon || ((/manches/i.test(inv.t) || /temps de jeu/i.test(inv.t)) && /essais/i.test(inv.t) && /lettres/i.test(inv.t) && inv.curseurs === 0);  // (partie déjà lancée : rien à vérifier)
     log(R.reglages_invite ? "réglages de l hôte visibles sans curseurs" : "ÉCHEC réglages de l hôte non visibles", JSON.stringify({ curseurs: inv.curseurs, t: inv.t.slice(0, 400) }));
     if (!R.reglages_invite && !S.attendu_refus) return fin(false);
@@ -173,9 +175,9 @@ async function jeuPiege(manche) {
     if (S.role === "reprise") { await attendre(() => document.querySelector(".clavier") && document.querySelector(".stat .v"), 90000); debut = await ev(() => +document.querySelector(".stat .v").textContent || 1); log("reprend à la manche", debut); }
     for (let manche = debut; manche <= (S.manches || 1); manche++) {
       if (manche > 1 && await ev(() => !!document.querySelector(".podium, .fin-coop"))) { log("partie terminée avant la manche", manche); break; }
-      if (!(await attendre(m => document.querySelector(".podium, .fin-coop") || (document.querySelector(".clavier") || document.body.innerText.includes("Tu es éliminé")) && document.querySelector(".stat .v")?.textContent === String(m) && (M.reglages.game_mode === "PIEGE" || M.dernierMot), 90000, manche))) { log("ÉCHEC manche pas commencée", manche, JSON.stringify(await ev(() => ({ t: document.body.innerText.slice(0, 200), clavier: !!document.querySelector(".clavier"), v: document.querySelector(".stat .v")?.textContent, mot: M.dernierMot })))); return fin(false); }
+      if (!(await attendre(m => document.querySelector(".podium, .fin-coop") || (document.querySelector(".clavier") || texteJeu().includes("Tu es éliminé")) && document.querySelector(".stat .v")?.textContent === String(m) && (M.reglages.game_mode === "PIEGE" || M.dernierMot), 90000, manche))) { log("ÉCHEC manche pas commencée", manche, JSON.stringify(await ev(() => ({ t: texteJeu().slice(0, 200), clavier: !!document.querySelector(".clavier"), v: document.querySelector(".stat .v")?.textContent, mot: M.dernierMot })))); return fin(false); }
       if (await ev(() => !!document.querySelector(".podium, .fin-coop"))) { log("partie terminée avant la manche", manche, "(fin anticipée)"); break; }  // 10.4 : Élimination : la manche peut finir très vite
-      if (await ev(() => document.body.innerText.includes("Tu es éliminé"))) { log(`manche ${manche} : éliminé, spectateur`); R.elimine = manche; await attendre(m => document.querySelector(".podium, .fin-coop") || +document.querySelector(".stat .v").textContent > m, 300000, manche); continue; }
+      if (await ev(() => texteJeu().includes("Tu es éliminé"))) { log(`manche ${manche} : éliminé, spectateur`); R.elimine = manche; await attendre(m => document.querySelector(".podium, .fin-coop") || +document.querySelector(".stat .v").textContent > m, 300000, manche); continue; }
       await sleep(1200);
       const mot = S.mode === "PIEGE" ? "" : await ev(() => M.dernierMot); if (mot) R.mots.push(mot);
       if (S.capture_jeu && manche === 1) { await p.keyboard.type("ab"); await sleep(200); await p.screenshot({ path: S.capture_jeu }); await p.keyboard.press("Backspace"); await p.keyboard.press("Backspace");

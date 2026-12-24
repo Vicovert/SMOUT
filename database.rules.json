@@ -780,6 +780,27 @@
                 }
               }
             }
+          },
+          "chat": {
+            "$id": {
+              ".write": "auth != null && ((!data.exists() && newData.exists() && data.parent().parent().child('players/' + auth.uid).exists()) || (data.exists() && !newData.exists() && data.parent().parent().child('players/' + auth.uid).exists()))",
+              ".validate": "newData.hasChildren(['uid', 'pseudo', 'texte', 't']) && newData.child('uid').val() === auth.uid",
+              "uid": {
+                ".validate": "newData.isString()"
+              },
+              "pseudo": {
+                ".validate": "newData.isString() && newData.val().length <= 30"
+              },
+              "texte": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
+              },
+              "t": {
+                ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+              },
+              "$autre": {
+                ".validate": false
+              }
+            }
           }
         }
       },
@@ -1063,7 +1084,7 @@
         "marathon": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid",
-            ".validate": "newData.hasChildren(['pseudo', 'record', 'maj'])",
+            ".validate": "newData.hasChildren(['pseudo', 'record', 'score', 'mots', 'essais', 'lmin', 'lmax', 'maj'])",
             "pseudo": {
               ".validate": "newData.isString() && newData.val().length <= 30"
             },
@@ -1080,16 +1101,16 @@
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500"
             },
             "essais": {
-              ".validate": "newData.isNumber() && newData.val() >= 4 && newData.val() <= 8"
+              ".validate": "newData.val() === 7 || newData.val() === 6"
             },
             "lmin": {
-              ".validate": "newData.isNumber() && newData.val() >= 6 && newData.val() <= 10"
+              ".validate": "newData.val() === 6"
             },
             "lmax": {
-              ".validate": "newData.isNumber() && newData.val() >= 6 && newData.val() <= 10"
+              ".validate": "newData.val() === 10"
             },
             "difficile": {
-              ".validate": "newData.isBoolean()"
+              ".validate": "newData.val() === false"
             },
             "temps": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400"

@@ -53,7 +53,7 @@ jobs:
           TRANCHE: ${{ matrix.tranche }}
           NB_TRANCHES: '4'
           THEMES_PART: ${{ matrix.themes_part }}
-        run: tests/lancer_tests.sh || (mkdir -p /tmp/essai1 && cp -r /tmp/t*.txt /tmp/sc /tmp/fb_refus.log /tmp/essai1/ 2>/dev/null; echo "Nouvel essai…" && tests/lancer_tests.sh)
+        run: tests/lancer_tests.sh || (mkdir -p /tmp/essai1; cp -r /tmp/t*.txt /tmp/sc /tmp/fb_refus.log /tmp/essai1/ 2>/dev/null || true; echo "Nouvel essai…"; tests/lancer_tests.sh)
       - name: Journaux en cas d'échec
         if: failure()
         uses: actions/upload-artifact@v4
