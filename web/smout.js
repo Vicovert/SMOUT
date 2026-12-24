@@ -775,7 +775,7 @@ async function solo(mode = "libre") {
   if (mode === true) mode = "mdj"; if (mode === false) mode = "libre";
   if (mode === "mdj" && !Compte.email() && !window.MDJ_SANS_COMPTE) return demanderCompteMdj();  // (MDJ_SANS_COMPTE : certains tests hors ligne)  // 10.1 : le mot du jour se joue avec un compte
   // 9.17 : mot du jour : déjà joué sur un autre appareil du compte ? 11.27 : 4 s d'attente au plus (une réponse plus tardive est prise en compte pendant la partie)
-  const la = endroit(), pretes = chargementCarte(mode), lecture = mode === "mdj" && Compte.email() && navigator.onLine ? Compte.tirer().catch(() => false) : null;
+  const la = endroit(), pretes = chargementCarte(mode), lecture = mode === "mdj" && Compte.email() && navigator.onLine ? Compte.actualiser().catch(() => false) : null;
   try { await MOTS.charger(); if (lecture) await Promise.race([lecture, sommeil(4000)]); } catch (e) {
     if (endroit() !== la) return; if (!APP().querySelector(".page > *")) accueil();  // (encore sur « Chargement de SMOUT… »)
     return informer("La liste des mots n'a pas pu être chargée. Vérifie ta connexion, puis réessaie.", "Pas de réseau");
@@ -884,7 +884,7 @@ async function solo(mode = "libre") {
   let attente = null; const stockage = e => { if (e.key === "smout_config" && !attente) attente = setTimeout(() => { attente = null; autreOnglet(); }, 400); };  // la fin d'une partie écrit en plusieurs fois : on attend la dernière
   const revenir = () => {
     if (autreOnglet() || mode !== "mdj" || S.fini || relecture || !Compte.email()) return; relecture = true;
-    Compte.tirer().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
+    Compte.actualiser().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
   };
   // 11.26 : plus de vérification de connexion avant chaque essai du mot du jour (demandé par Victor)
   const vue = () => { if (document.hidden) { arreterChrono(); partir(); } else { repartirChrono(); revenir(); } };
@@ -1499,11 +1499,9 @@ const CLES_SYNCHRO = ["theme", "custom_themes", "daltonien", "user_zoom", "nb_es
   "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat"];  // (11.8 : le pseudo est dans la session du socle)
 const PAS_DE_RESEAU = Socle.Compte.PAS_DE_RESEAU;
 const Compte = Socle.Compte;
-/* 11.27 : un compte ouvert sur plusieurs appareils. Avant, un appareil en retard (téléphone resté en veille, partie jouée sans réseau) écrasait ce que
-   l'autre avait envoyé, ou perdait ce qu'il venait de jouer : mot du jour, série et parties disparaissaient. Maintenant :
-   - l'état du dernier échange avec le compte est gardé sur l'appareil (smout_echange : d ; t = envoi parti dont la réponse n'est pas revenue) ;
-   - à la relecture, ce qui a été joué ici depuis cet échange s'ajoute au compte (fusionAvancement) au lieu de disparaître ;
-   - avant un envoi, si le compte a avancé ailleurs, il est d'abord relu (Compte.pousser plus bas). */
+/* 11.27 : un compte ouvert sur plusieurs appareils : ce qui a été joué sur un appareil en retard (téléphone en veille, partie sans réseau) s'ajoute au
+   compte au lieu de l'écraser ou de disparaître. 11.28 : le socle (1.21, reunir) relit le compte avant chaque envoi, un échange à la fois ; SMOUT garde
+   en plus le contenu du dernier échange, pour additionner les compteurs (smout_echange : d ; t = envoi parti dont la réponse n'est peut-être pas revenue). */
 const CLE_ECHANGE = "smout_echange";
 const champsCompte = o => Object.fromEntries(CLES_SYNCHRO.filter(k => k in o).map(k => [k, o[k]]));
 const lireEchange = () => { try { const x = JSON.parse(localStorage.getItem(CLE_ECHANGE)); return x && x.d && x.uid === FB.uid && (Socle.session.lire().compte_sync || {}).smout ? x : null; } catch (e) { return null; } };  // (connexion : pas d'échange précédent, le compte remplace l'appareil)
@@ -1554,12 +1552,10 @@ function fusionAvancement(b, l, c) {
   if (deux("stats")) r.stats = fusionStats(b.stats, l.stats, c.stats, memeJour);
   return r;
 }
-let recuDuCompte = null;  // dernier état relu, tel quel : rien n'est renvoyé si la fusion n'y a rien ajouté
 // avancement du compte relu (socle : jeu.fusionner) : champs à écrire dans smout_config ; le mot du jour de l'appareil est protégé
 function fusionnerCompte(local, donnees) {
   const compte = champsCompte(donnees), ech = lireEchange(), base = ech && (ech.t && egal(ech.t, compte) ? ech.t : ech.d), vu = base ? fusionAvancement(base, champsCompte(local), compte) : compte;
   const maj = Object.fromEntries(CLES_SYNCHRO.map(k => [k, vu[k] === undefined ? null : vu[k]]));
-  noterEchange({ d: compte }); recuDuCompte = JSON.stringify({ smout_config: compte });
   // 9.17 : un mot du jour déjà joué sur cet appareil (même avant de se connecter) reste joué : pas de 2e partie le même jour
   const jour = local.last_mdj || "";
   // 10.1 : mot du jour débloqué par l'outil d'administration (debloquer-mdj.yml) : la partie de ce jour-là sur cet appareil ne bloque plus
@@ -1578,29 +1574,12 @@ function fusionnerCompte(local, donnees) {
   }
   return maj;  // (le socle renvoie ensuite le résultat au compte)
 }
-{  // 11.27 : envois l'un après l'autre, jamais par-dessus un état plus récent du compte
-  const envoyer = Compte.pousser; let file = Promise.resolve();
-  Compte.pousser = function (force = false) {
-    const rien = force && recuDuCompte !== null && this.donnees() === recuDuCompte; recuDuCompte = null;
-    if (rien) return Promise.resolve(true);  // relecture sans rien de nouveau ici : la renvoyer ferait relire l'autre appareil, qui la renverrait, sans fin
-    return file = file.then(() => suivant(force)).catch(() => false);
-  };
-  async function suivant(force) {
-    if (!Compte.email() || !(await FB.jeton())) return false;
-    if (Compte.incertain && ((await Compte.tirer()) || Compte.incertain)) return false;
-    const d = Compte.donnees(), ech = lireEchange(), t = JSON.parse(d).smout_config || {};
-    if (!force) {
-      if (ech ? !ech.t && egal(ech.d, t) : d === Compte.envoye) return true;
-      const m = await FB.req("GET", `${SOCLE}comptes/${FB.uid}/smout/maj`); if (!m.ok) return false;
-      if (typeof m.data === "number" && m.data > ((Socle.session.lire().compte_sync || {}).smout || 0)) return Compte.tirer();  // avancé sur un autre appareil : relu, réuni, puis renvoyé
-    }
-    noterEchange({ d: ech ? ech.d : null, t }); Compte.envoye = "";
-    const ok = await envoyer.call(Compte, true); if (ok) noterEchange({ d: t });
-    return ok;  // (sinon : nouvel essai toutes les 10 s, hors partie)
-  }
+{  // dernier échange avec le compte : gardé dès que le socle le note (envoi reçu, ou relecture), et juste avant chaque envoi
+  const noter = Compte.noter, dejaVu = Compte.dejaVu, appareil = () => Compte.avancement().smout_config || {};
+  Compte.noter = function (maj, contenu) { noter.call(this, maj, contenu); noterEchange({ d: contenu.smout_config || {}, t: appareil() }); };
+  Compte.dejaVu = async function () { const vu = await dejaVu.call(this), ech = vu && lireEchange(); if (ech) noterEchange({ d: ech.d, t: appareil() }); return vu; };
 }
 let envoiCompte = null;
-const envoyerTout = () => { if (envoiCompte) { clearTimeout(envoiCompte); envoiCompte = null; Compte.pousser(); } };  // 11.27 : appli quittée ou téléphone éteint : l'envoi en attente part tout de suite (sinon il attendait le retour)
 APRES_MAJ_CONFIG.push(cles => {  // envoi automatique, regroupé (au plus un envoi toutes les 2 s ; le socle renvoie aussi toutes les 10 s hors partie)
   if (Compte.bloque || !Compte.email() || !cles.some(k => CLES_SYNCHRO.includes(k)) || envoiCompte) return;
   envoiCompte = setTimeout(() => { envoiCompte = null; Compte.pousser(); }, 2000);
@@ -1640,13 +1619,13 @@ const Amis = Socle.Amis;
 {  // 10.0 : vraie notification à l'ami (demande d'ami, demande acceptée)
   const demander = Amis.demander, accepter = Amis.accepter;
   Amis.demander = async function (uid) { const r = await demander.call(this, uid); if (r === null) Notifs.envoyer("ami", uid); return r; };
-  Amis.accepter = async function (de) { await accepter.call(this, de); Notifs.envoyer("accepte", de); };
+  Amis.accepter = async function (de) { const r = await accepter.call(this, de); if (r === null) Notifs.envoyer("accepte", de); return r; };
 }
 // 11.9 : tâches de fond des comptes, toutes les 10 s : classements (si les valeurs ont changé), corrections de l'administrateur
 // (les invitations reçues sont relevées par le socle)
 const Taches = {
   n: 0,
-  demarrer() { setInterval(() => { if (!Amis.actif()) return; const n = this.n++; if (n % 3 === 1) Classements.pousser(); if (n % 3 === 2 && !enJeu) Compte.tirer().catch(() => {}); }, 10000); },
+  demarrer() { setInterval(() => { if (!Amis.actif()) return; const n = this.n++; if (n % 3 === 1) Classements.pousser(); if (n % 3 === 2 && !enJeu) Compte.actualiser().catch(() => {}); }, 10000); },
 };
 // 9.14 : série du mot du jour de chaque ami (🔥 après son nom dans le panneau Amis ; 11.9 : option amis.nom du socle 1.8)
 let seriesAmis = {}, lectureSeries = 0;
@@ -1658,17 +1637,12 @@ function seriesAJour(ctx) {
   }).catch(() => {});
 }
 // options de SMOUT pour le panneau Amis du socle (Socle.brancher({ amis })) ; le reste (salon de l'ami, invitations) vient du module Salons
-// 11.24 : toucher son nom (en-tête du panneau Profil / Amis du socle) ouvre sa fiche, comme dans le classement (demande faite au socle pour un vrai crochet)
-document.addEventListener("click", e => {
-  const t = e.target.closest && e.target.closest(".tiroir-profil .ti-tete");
-  if (t && !e.target.closest(".ti-x") && FB.uid && Compte.email()) ficheJoueur(FB.uid);
-});
 const OPTIONS_AMIS = {
   statut(p) {  // ami en ligne dans SMOUT : « En ligne » ou « Dans un salon · CODE » (pas « Joue à SMOUT ») ; sinon le statut du socle (autre jeu, hors ligne)
     if (FB.maintenant() * 1000 - (p.vu || 0) >= 75000 || (p.jeu && p.jeu !== "smout")) return null;
     return p.salon ? [`Dans un salon · ${p.salon}`, "jeu", true] : ["En ligne", "on", true];
   },
-  ouvrir(u) { ficheJoueur(u); },
+  ouvrir(u) { ficheJoueur(u); },  // un ami, ou soi-même en touchant son nom en haut du panneau
   nom(u, p, ctx) { seriesAJour(ctx); return seriesAmis[u] ? flamme(seriesAmis[u]) : null; },
 };
 /* ------------------------------------------------------------------ classements et fiche joueur (9.4)
@@ -2986,13 +2960,15 @@ async function resultats() {
   addEventListener("keydown", armer, { once: true, capture: true });
   addEventListener("popstate", () => {
     if (history.state && history.state.smout === 1) return;  // avance : rien à faire
-    const ouvert = [...document.querySelectorAll(".voile:not(.cache), .tiroir:not(.cache)")].pop();  // 11.27 : panneaux de côté aussi (« retour » quittait le salon ou la partie derrière eux)
+    const ouvert = [...document.querySelectorAll(".voile:not(.cache), .tiroir:not(.cache)")].pop(), chat = Socle.Chat.ouvert && !Socle.Chat.pc();  // 11.27 : panneaux de côté aussi (« retour » quittait le salon ou la partie derrière eux)
     if (enAccueil && !ouvert) { history.back(); return; }  // sur l'accueil : le retour quitte vraiment la page
     armer();
     if (ouvert) {  // une fenêtre ouverte : on la ferme d'abord, par son propre bouton (11.27 : le panneau Profil / Amis était seulement caché : plus de bandeau d'invitation ensuite)
+      if (ouvert.fermer) { ouvert.fermer(); return; }  // fermeture propre à une fenêtre du socle
       const d = ouvert.querySelector(".dlg-non") || [...ouvert.querySelectorAll("button")].find(x => (x.getAttribute("aria-label") || x.textContent) === "Fermer") || ouvert.querySelector(".dlg-oui");
       if (d) d.click(); else ouvert.classList.add("cache"); return;
     }
+    if (chat) { Socle.Chat.basculer(false); return; }
     const b = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]');
     const ab = !b && document.querySelector("button.abandonner");  // 11.12 : marathon (pas de flèche) : « Abandonner », confirmé et compté
     if (ab) { ab.click(); return; }
@@ -3040,11 +3016,8 @@ const MiseAJour = {
   },
 };
 let masqueDepuis = 0;
-document.addEventListener("visibilitychange", () => { if (document.hidden) { masqueDepuis = Date.now(); envoyerTout(); return; }
-  if (masqueDepuis && Date.now() - masqueDepuis > 15000) {
-    if (rafraichir && !document.querySelector(".voile:not(.cache), .tiroir:not(.cache)")) redessiner(rafraichir);  // 11.15 : classement remis à jour au retour
-    if (!enJeu && Compte.email()) Compte.tirer().catch(() => {});  // 11.27 : avancement d'un autre appareil relu aussitôt (jusqu'à 30 s d'attente avant)
-  }
+document.addEventListener("visibilitychange", () => { if (document.hidden) { masqueDepuis = Date.now(); return; }
+  if (masqueDepuis && Date.now() - masqueDepuis > 15000 && rafraichir && !document.querySelector(".voile:not(.cache), .tiroir:not(.cache)")) redessiner(rafraichir);  // 11.15 : classement remis à jour au retour (avancement et amis : le socle)
   { MiseAJour.verifier(); if (!Notifs.repare) Notifs.reparer("retour"); } });  // appli restée ouverte en arrière-plan ; 11.11 : notifications réessayées au retour
 
 /* ------------------------------------------------------------------ démarrage */
@@ -3055,7 +3028,7 @@ chargerTheme();
   Object.defineProperty(Socle, "enAccueil", { get: () => enAccueil, set() {}, configurable: true });
   Object.defineProperty(Socle, "enJeu", { get: () => enJeu, set() {}, configurable: true });
   Socle.accueil = accueil; Socle.chargerTheme = chargerTheme;
-  Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte,
+  Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte, reunir: true,
     reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
     apresSynchro: () => { chargerTheme(); actualiserAccueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
   restaurerPage();  // 11.18 : page rechargée (F5, tirer vers le bas) : on y retourne
