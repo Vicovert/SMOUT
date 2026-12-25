@@ -22,6 +22,11 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
   const abandonner = async p => { await ev(p, () => document.querySelector("button.abandonner").click()); await sleep(150); await ev(p, () => document.querySelector(".voile:not(.cache) .dlg-oui").click()); await sleep(250); };
   const menu = async p => { await ev(p, () => menuSolo()); await attendre(p, () => document.querySelector(".classement-marathon")?.dataset.frais === "1"); };
   const ligne = (p, nom) => ev(p, n => { const l = [...document.querySelectorAll(".classement-marathon .cl-l")].find(x => x.querySelector(".n").textContent.trim() === n); return l && { score: l.querySelector(".cl-meil").textContent.replace(/\s/g, ""), mots: l.querySelector(".cl-mots").textContent, temps: l.querySelector(".cl-tps").textContent, texte: l.textContent.replace(/\s/g, " ") }; }, nom);
+  // record affiché sur la fiche d'un joueur (ouverte en touchant sa ligne du classement)
+  const fiche = async (p, nom) => {
+    await ev(p, n => [...document.querySelectorAll(".classement-marathon .cl-l")].find(x => x.querySelector(".n").textContent.trim() === n).click(), nom); if (!(await attendre(p, () => !!document.querySelector(".fiche-joueur:not(.cache)")))) return null;
+    const r = await ev(p, () => { const f = document.querySelector(".fiche-joueur:not(.cache)"), s = [...f.querySelectorAll(".stat")].find(x => /Record marathon/i.test(x.textContent)); const t = s.textContent.replace(/\s/g, " ").replace(/^.*marathon/i, ""); f.click(); return t; }); await attendre(p, () => !document.querySelector(".fiche-joueur:not(.cache)")); return r;
+  };
   // un joueur déjà classé : écrit par lui-même (les règles de la base s'appliquent) ; renvoie false si elle refuse
   const joueur = async (nom, record, direct, jours = 0) => {
     const u = (await (await fetch(BASE + "/signup", { method: "POST", body: "{}" })).json()).localId, put = (d, v) => fetch(`${BASE}/smout/classements/${d}/${u}.json?auth=tok-${u}`, { method: "PUT", body: J(Object.assign({ pseudo: nom, maj: Date.now() - jours * 864e5 }, v)) }).then(r => r.ok);
@@ -41,6 +46,9 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       ok("personne en cours : rien sous le pseudo, plus de réglages affichés", !!l && l.score === "13320" && !/en cours|essais|lettres/.test(l.texte), J(l));
       ok("téléphone : le texte « en cours » ne touche pas la pastille du score (11.31)", await ev(p, () => [...document.querySelectorAll(".classement-marathon .cl-direct-tag")].every(t => t.getBoundingClientRect().top >= t.closest(".cl-l").querySelector(".cl-meil .puce").getBoundingClientRect().bottom + 1)));
       ok("téléphone : le texte « en cours » n'est pas coupé et ne touche rien", await ev(p, () => [...document.querySelectorAll(".classement-marathon .cl-direct-tag")].every(t => { const r = t.getBoundingClientRect(), l = t.closest(".cl-l").getBoundingClientRect(); return t.scrollWidth <= t.clientWidth + 1 && r.left >= l.left && r.right <= l.right && r.bottom <= l.bottom + 1 && r.height < 20; })));
+      const f = {}; for (const x of ["Joana", "Jorice", "Lula", "Nouvelle"]) f[x] = await fiche(p, x);  // 11.31 : le plus haut entre record terminé et série en cours (choisi par Victor)
+      ok("fiche : série en cours plus haute que le record → c'est elle, marquée « en cours »", /^21.?239● en cours$/.test(f.Jorice), J(f)); ok("fiche : record plus haut que la série en cours → le record, sans rien d'autre", /^20.?391$/.test(f.Joana) && /^13.?320$/.test(f.Lula), J(f));
+      ok("fiche : première série à 0 mot → 0", f.Nouvelle === "0", J(f));
       for (const [nom, tel] of [["ordinateur (colonne)", false], ["téléphone (fenêtre)", true]]) {
         const q = await ouvrir({}, tel); await jouer(q, "marathon"); if (tel) { await attendre(q, () => /Classement : \d/.test(document.querySelector(".cl-direct")?.textContent || "")); await ev(q, () => document.querySelector(".cl-direct").click()); }
         ok(`pendant la partie, ${nom} : on voit aussi où en sont les autres`, await attendre(q, s => { const x = [...document.querySelectorAll(s)].find(e => /Joana/.test(e.textContent)); const t = x && x.querySelector(".cl-direct-tag"); return !!t && /^● en cours · 4 mots · 3\s120 pts$/.test(t.textContent) && t.getBoundingClientRect().height < 20; }, 6000, tel ? ".voile:not(.cache) .cl-l" : ".classement-marathon .cl-l"));
@@ -53,7 +61,8 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       await fetch(BASE + `/__supprimer?chemin=smout/classements/marathon_live/${u}`, { method: "POST" }); await p.reload({ waitUntil: "networkidle2" });
       ok("appli rouverte : la série gardée sur l'appareil est de nouveau annoncée, sans avoir à y rejouer", await base(c => !!(c.marathon_live || {})[u]));
       await jouer(p, "marathon"); await sleep(1100); await taper(p, (await conf(p)).marathon_en_cours.mot); ok("mot trouvé : score, mots et temps à jour", await base(c => c.marathon_live[u].mots === 1 && c.marathon_live[u].score > 0 && c.marathon_live[u].temps >= 1), J((await cl()).marathon_live[u]));
-      await sleep(1800); await abandonner(p); ok("série abandonnée : plus en cours", await base(c => !(c.marathon_live || {})[u]));
+      await sleep(1800); { const sc = Math.trunc((await conf(p)).marathon_en_cours.etat.score); await menu(p); const f = await fiche(p, "Serie"); ok("ma fiche : ma série en cours, plus haute que mon record", !!f && f.replace(/\D/g, "") === String(sc) && /● en cours$/.test(f), J([sc, f])); await jouer(p, "marathon"); }
+      await abandonner(p); await menu(p); { const f = await fiche(p, "Serie"); ok("ma fiche, série terminée : mon record, plus « en cours »", !!f && +f.replace(/\D/g, "") > 0 && !/en cours/.test(f), J(f)); } ok("série abandonnée : plus en cours", await base(c => !(c.marathon_live || {})[u]));
       const d = (await conf(p)).stats.marathon.meilleur_detail; ok("record enregistré avec la règle unique, et envoyé au classement", d.essais === 7 && d.lmin === 6 && d.lmax === 10 && !d.difficile && await base(c => (c.marathon || {})[u]?.essais === 7 && c.marathon[u].mots === 1), J(d));
     },
     async "finie sans réseau"() {
