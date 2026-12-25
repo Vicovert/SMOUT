@@ -1222,9 +1222,9 @@ function statistiques() {
   const hist = st.historique.slice(0, 10).map(x => {
     const g = NOMS_GENRES[x.g] || x.g, d = `${x.d.slice(8, 10)}/${x.d.slice(5, 7)}/${x.d.slice(0, 4)}`;
     const res = x.g === "marathon" ? `${x.e} mot${x.e > 1 ? "s" : ""}` : x.v ? `${x.e} ess.` : "perdu";
-    return h("div.rg-l.hist-l", { title: "Voir le résumé", onclick: () => resumePartie(x), style: { color: x.v ? null : "var(--texte2)" } },
-      h("div.rg-t", {}, h("div.rg-n", {}, g, x.m ? h("span.chiffres", { style: { marginLeft: "8px" } }, x.m) : null), h("div.rg-d", {}, x.c ? `${d} · en cours` : d)),
-      val(x.v || x.g === "marathon" ? `${res} · ${nombre(x.s || 0)} pts` : res), h("span.hist-ch", { html: svg("chevron", 16) }));
+    return h("div.rg-l.hist-l" + (x.g === "marathon" ? ".hist-m" : ""), { title: "Voir le résumé", onclick: () => resumePartie(x), style: { color: x.v ? null : "var(--texte2)" } },
+      h("div.rg-t", {}, h("div.rg-n", {}, h("span.hist-g", {}, g), x.m ? h("span.chiffres", {}, x.m) : null), h("div.rg-d", {}, x.c ? `${d} · en cours` : d)),
+      x.v || x.g === "marathon" ? h("div.st-v.chiffres", {}, h("span", {}, res), h("i", {}, " · "), h("span", {}, `${nombre(x.s || 0)} pts`)) : val(res), h("span.hist-ch", { html: svg("chevron", 16) }));
   });
   ecran(entete("", accueil), h("div.rg.page-stats", {}, h("div.rg-titre", {}, "Statistiques"),
     ...groupeReglages("Total", ligne("stats", "Parties jouées", nombre(partiesTotales(st)),

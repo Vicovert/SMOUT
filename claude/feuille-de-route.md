@@ -5,6 +5,7 @@ Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la pro
 ## 11.32 (25/12/2026)
 - Statistiques, dernières parties : la série de Marathon en cours y est dès le premier mot trouvé ; son résumé (mots, essais, temps, points) se complète à chaque mot trouvé et la ligne remonte en tête à ce moment-là seulement (demandé par Victor). Jamais épinglée : dix autres parties la font sortir de la liste. Une seule ligne par série (`id`, `c: 1` tant qu'elle est en cours) ; série perdue : ligne terminée sur place, ou remise en tête si elle n'était plus parmi les 10 affichées. Les compteurs (Parties, Record, Plus de mots) changent toujours à la fin seulement.
 - Résumé d'une longue série (plus de 60 mots) : les mots sont numérotés à leur vraie place.
+- Dernières parties sur téléphone : pour le Marathon, mots et points l'un sous l'autre (un mot de 10 lettres passait sous les points).
 
 ## 11.31 (25/12/2026)
 - Classement du Marathon : chaque série en cours affiche ses mots, ses points et son temps sous le pseudo, y compris quand elle a dépassé le record (avant : « en cours » seulement, demandé par Victor). Le temps de la série est aussi dans la colonne Temps quand elle a pris la place du record. Temps envoyé avec la série (`marathon_live/<uid>/temps`, facultatif : absent tant que le joueur n'a pas rouvert l'appli) ; c'est le temps passé sur les mots déjà joués. Liste affichée pendant la partie : mots et points seulement (trop étroite pour le temps).
