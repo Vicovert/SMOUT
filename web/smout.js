@@ -1905,13 +1905,17 @@ function blocGrilleAmi(g, moi = false) {
 let ficheJeton = 0, ficheOuverte = null;  // 11.16 : une seule fiche à la fois (plusieurs clics de suite : la dernière gagne)
 async function ficheJoueur(uid) {
   const mon = ++ficheJeton, la = endroit(); if (ficheOuverte) { ficheOuverte.remove(); ficheOuverte = null; }
-  const [pr, cm, cr, places] = await Promise.all([FB.get(`${SOCLE}profils/${uid}`).then(x => x || FB.get(`${V7}profils/${uid}`)), FB.get(`classements/mdj/${uid}`), FB.get(`classements/marathon/${uid}`), Classements.places().catch(() => ({}))]);
+  const [pr, cm, cr, places, cd] = await Promise.all([FB.get(`${SOCLE}profils/${uid}`).then(x => x || FB.get(`${V7}profils/${uid}`)), FB.get(`classements/mdj/${uid}`), FB.get(`classements/marathon/${uid}`), Classements.places().catch(() => ({})), FB.get(`classements/marathon_live/${uid}`).catch(() => null)]);
   if (mon !== ficheJeton || endroit() !== la) return;  // (11.27 : partie lancée entre-temps : la fiche ne s'ouvre pas dessus)
   const p = pr || {}, nom = capitaliser(p.pseudo || (cm || {}).pseudo || (cr || {}).pseudo || "?");
   const depuis = p.cree ? new Date(p.cree).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : null;
   const moi = uid === FB.uid, msg = h("div.gras", { style: { fontSize: "14px", minHeight: "18px", color: "var(--succes)" } });
   // 9.15 : déjà ami ou demande déjà envoyée → vérifié dans la base avant de proposer « Ajouter en ami »
   const [ami, envoyee] = moi || !Compte.email() ? [false, false] : await Promise.all([FB.get(`${SOCLE}amis/${FB.uid}/${uid}`), FB.get(`${SOCLE}amis_demandes/${uid}/${FB.uid}`)]);
+  // 11.31 : marathon : le plus haut entre le record terminé et la série en cours (choisi par Victor), comme dans le classement ; la série est signalée « en cours »
+  const record = Math.max(marathonConforme(cr) ? Number(cr.score) || 0 : 0, moi ? Number(lireStats().marathon.meilleur_points) || 0 : 0), maSerie = moi ? (lireConfig().marathon_en_cours || {}).etat : null;
+  const serie = Math.max(maSerie ? Number(maSerie.score) || 0 : 0, moi && lireConfig().marathon_direct_fini ? 0 : Number((cd || {}).score) || 0);  // (série finie sans réseau : sa ligne n'est pas encore effacée)
+  const statMarathon = stat("Record marathon", nombre(Math.max(record, serie)), "var(--mal-t)", 28); if (serie > record) statMarathon.append(h("span.cl-direct-tag", {}, "● en cours"));
   // 10.6 : grille du jour d'un ami, visible seulement quand j'ai moi aussi fini le mot du jour (vérifié par la base)
   let grilleAmi = null;
   if (ami || moi) {  // 11.16 : sa propre fiche montre aussi la grille du jour
@@ -1931,7 +1935,7 @@ async function ficheJoueur(uid) {
   else if (!moi && Compte.email()) { const b = bouton("Ajouter en ami", async () => { const e = await Amis.demander(uid);
       msg.style.color = e && !e.startsWith("✓") ? "var(--danger)" : "var(--succes)"; msg.textContent = e ? (e.startsWith("✓") ? e.slice(2) + " ✓" : e) : "Demande envoyée ✓"; b.remove(); }, { largeur: 180 }); btns.push(b); }
   o = superposition(h("div.fiche", {}, avatar(nom, 64, 3), h("div.titre", { style: { fontSize: "26px" } }, nom, flamme(serieEnCours(cm), ".grande")), h("div.t2", {}, depuis ? `Joueur depuis ${depuis}` : "Ancienneté inconnue"),
-    h("div.stats2", {}, stat("Total de mots du jour trouvés", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), statPodium(places[uid] || [0, 0, 0]), stat("Record marathon", nombre(Math.max(marathonConforme(cr) ? Number(cr.score) || 0 : 0, moi ? Number(lireStats().marathon.meilleur_points) || 0 : 0)), "var(--mal-t)", 28)), grilleAmi, msg,
+    h("div.stats2", {}, stat("Total de mots du jour trouvés", String((cm || {}).trouves || 0), "var(--bleu-t)", 28), statPodium(places[uid] || [0, 0, 0]), statMarathon), grilleAmi, msg,
     h("div.ligne", { style: { gap: "10px", justifyContent: "center" } }, btns)), 420);
   o.classList.add("fiche-joueur", "voile-resume"); o.montrer(); ficheOuverte = o;  // 11.16 : fenêtre sur la page (fond voilé), un appui à côté la ferme
   o.addEventListener("click", ev => { if (ev.target === o) { o.remove(); if (ficheOuverte === o) ficheOuverte = null; } });
