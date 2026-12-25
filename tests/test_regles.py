@@ -226,6 +226,10 @@ MAR = {"pseudo": "GAEL", "record": 31, "score": 45210, "mots": 23, "essais": 7, 
 for nom, x, attendu in [("record marathon, 7 essais, 6 à 10 lettres", {}, 200), ("marathon, 6 essais, 6 à 10 lettres (ancien réglage gardé)", {"essais": 6}, 200), ("marathon, 5 essais refusé", {"essais": 5}, 401), ("marathon, 8 essais refusé", {"essais": 8}, 401),
                         ("marathon, 7 à 10 lettres refusé", {"lmin": 7}, 401), ("marathon, 6 à 7 lettres refusé", {"lmax": 7}, 401), ("marathon, mode difficile refusé", {"difficile": True}, 401), ("marathon sans ses réglages refusé", {"essais": None}, 401), ("marathon sans score refusé", {"score": None}, 401)]:
     t("classement : " + nom, req("PUT", f"smout/classements/marathon/{ug}", G, {k: v for k, v in {**MAR, **x}.items() if v is not None}), attendu)
+DIR = {"pseudo": "GAEL", "score": 3120, "mots": 4, "temps": 130, "maj": SV}  # 11.31 : série en cours, avec son temps
+for nom, x, attendu in [("avec son temps", {}, 200), ("sans temps", {"temps": None}, 200), ("temps négatif refusé", {"temps": -1}, 401), ("temps absurde refusé", {"temps": 90000}, 401), ("temps en texte refusé", {"temps": "2:10"}, 401), ("champ inconnu refusé", {"pirate": 1}, 401)]:
+    t("classement : marathon en cours, " + nom, req("PUT", f"smout/classements/marathon_live/{ug}", G, {k: v for k, v in {**DIR, **x}.items() if v is not None}), attendu)
+t("classement : marathon en cours d'un autre joueur refusé", req("PUT", f"smout/classements/marathon_live/{uf}", G, DIR), 401)
 t("classement : score marathon (9.7)", req("PATCH", f"smout/classements/marathon/{ug}", G, {"score": 45210}), 200)
 t("classement : détail du marathon (9.10)", req("PATCH", f"smout/classements/marathon/{ug}", G, {"mots": 24, "essais": 6, "lmin": 6, "lmax": 10, "difficile": False}), 200)
 t("classement : temps du marathon (10.10)", req("PATCH", f"smout/classements/marathon/{ug}", G, {"temps": 754}), 200)
