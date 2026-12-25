@@ -991,12 +991,13 @@ async function solo(mode = "libre") {
       marathon.temps += ec; marathon.detail = [...(marathon.detail || []), Object.assign({ m: mot, v: !!victoire, e: nEssais, s: Math.trunc(sc) }, detail)].slice(-60);
       if (victoire) {
         marathon.mots++; marathon.score += sc; sTot.set(nombre(marathon.score)); Classements.direct(marathon.score, marathon.mots, marathon.temps);  // 11.18 : score en cours visible dans le classement
-        majConfig({ marathon_en_cours: { etat: marathon } });  // 11.12 : mot trouvé gardé (appli tuée avant le mot suivant : un nouveau mot, pas le même)
+        const st = lireStats(); noterSerie(st, marathon, mot);  // 11.32 : résumé complété à chaque mot trouvé
+        majConfig({ marathon_en_cours: { etat: marathon }, stats: st });  // 11.12 : mot trouvé gardé (appli tuée avant le mot suivant : un nouveau mot, pas le même)
         message(`Trouvé ! +${nombre(sc)} pts · mot suivant…`, "var(--succes)", 5000);
         setTimeout(() => { if (!marathon || !document.body.contains(msg)) return; if (ailleurs() === "finie") serieFinieAilleurs(); else solo("marathon"); }, 1300); return;
       }
       majConfig({ marathon_en_cours: null }); Classements.finDirect(); setTimeout(() => Classements.pousser().catch(() => {}), 300);  // 11.21 : record envoyé tout de suite (fiche et classement à jour)
-      const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, REGLE_MARATHON, { t: m.temps, w: m.detail });
+      const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, REGLE_MARATHON, { t: m.temps, w: m.detail, id: m.id });
       note = record && m.score ? "Nouveau record !" : `Record : ${nombre(Math.max(ancien, m.score))} pts`;
       titreFin = "Marathon terminé"; stats = [["Mots trouvés", String(m.mots)], ["Score total", nombre(m.score), "var(--mal-t)"], ["Temps", mmss(m.temps)]];
       partage = `SMOUT · Marathon · ${m.mots} mot${m.mots > 1 ? "s" : ""} · ${nombre(m.score)} pts` + (difficile ? " · difficile" : "") + `\n${D.url_web}`;
@@ -1141,13 +1142,21 @@ function enregistrerMulti(cle, o = {}) {
   majConfig({ stats: st });
 }
 const partiesTotales = st => st.solo.parties + st.mdj.parties + st.marathon.parties + st.multi.parties;
+/* 11.32 : série de Marathon dans les dernières parties (demandé par Victor) : une seule ligne par série (id), complétée et remontée en tête à chaque mot trouvé, jamais autrement (c = 1 : encore en cours).
+   Fin de la série : la ligne est terminée sur place ; si elle n'est plus parmi les 10 affichées, elle est remise en tête (son résumé serait introuvable). */
+function noterSerie(st, m, dernier, finie = false) {
+  const x = { d: aujourdhui(), g: "marathon", m: dernier, v: m.mots > 0, e: m.mots, s: Math.trunc(m.score), x: "" }, i = m.id ? st.historique.findIndex(y => y.g === "marathon" && y.id === m.id) : -1;
+  if (Number.isFinite(m.temps)) x.t = m.temps; if (Array.isArray(m.detail)) x.w = m.detail; if (m.id) x.id = m.id; if (!finie) x.c = 1;
+  if (finie && i >= 0 && i < 10) st.historique[i] = Object.assign(x, { d: st.historique[i].d });
+  else st.historique = [x, ...st.historique.filter((_, k) => k !== i)].slice(0, 30);
+}
 function enregistrerMarathon(nb, score, dernier = "", reglages = null, plus = null) {
   const st = lireStats(), m = st.marathon;
   m.parties++; m.mots += nb;
   if (nb > m.record || (nb === m.record && score > m.record_score)) { m.record = nb; m.record_score = Math.trunc(score); }
   const nouveau = Math.trunc(score) > (m.meilleur_points || 0);  // 9.7 : le record du marathon est en points (nouveau calcul, repart de zéro)
   if (nouveau) { m.meilleur_points = Math.trunc(score); m.meilleur_detail = Object.assign({ mots: nb }, reglages || {}, plus && Number.isFinite(plus.t) ? { temps: Math.trunc(plus.t) } : {}); }  // 10.10 : temps de la partie  // 9.10 : mots et réglages de cette partie
-  st.historique = [Object.assign({ d: aujourdhui(), g: "marathon", m: dernier, v: nb > 0, e: nb, s: Math.trunc(score), x: "" }, plus || {}), ...st.historique].slice(0, 30);
+  noterSerie(st, { mots: nb, score, temps: (plus || {}).t, detail: (plus || {}).w, id: (plus || {}).id }, dernier, true);
   majConfig({ stats: st }); return nouveau;
 }
 
@@ -1173,12 +1182,13 @@ function resumePartie(x) {
   const largeur = Math.min(460, window.innerWidth - 24), interieur = Math.min(460, Math.floor(window.innerWidth * 0.94)) - 60;
   const tailleDe = n => Math.max(16, Math.min(30, Math.floor((interieur - 2 * 40) / Math.max(1, n)) - 4));
   const motTuiles = (m, v) => h("div.ligne", { style: { gap: "4px", justifyContent: "center" } }, [...m].map(ch => { const t = tuile(tailleDe(m.length), true); t.maj(ch, v ? "bien" : ""); return t; }));
-  const corps = [h("div.caps", {}, `${NOMS_GENRES[x.g] || x.g} · ${dateLongue(x.d)}`)];
+  const corps = [h("div.caps", {}, `${NOMS_GENRES[x.g] || x.g} · ${dateLongue(x.d)}${x.c ? " · en cours" : ""}`)];
   if (x.g === "marathon") {
+    const n0 = Array.isArray(x.w) && x.w.length ? Math.max(0, x.e + (x.w[x.w.length - 1].v ? 0 : 1) - x.w.length) : 0;  // 11.32 : longue série : seuls les 60 derniers mots sont gardés, numérotés à leur vraie place
     corps.push(h("div.titre", { style: { fontSize: "26px" } }, `${x.e} mot${x.e > 1 ? "s" : ""} trouvé${x.e > 1 ? "s" : ""}`),
       h("div.stats", { style: { gap: "28px" } }, stat("Score", nombre(x.s), "var(--mal-t)", 24), Number.isFinite(x.t) ? stat("Temps", mmss(x.t), null, 24) : null));
     if (Array.isArray(x.w) && x.w.length) corps.push(h("div.rp-mots", {}, ...x.w.map((w, i) => h("div.rp-mot", {},
-      h("div.rp-tete", {}, h("span.gras", {}, `${i + 1}. `, h("span.chiffres", {}, w.m)), h("span.t2", {}, [w.v ? `${w.e} essai${w.e > 1 ? "s" : ""}` : "raté", Number.isFinite(w.t) ? mmss(w.t) : null, w.v ? `${nombre(w.s)} pts` : null].filter(Boolean).join(" · "))),
+      h("div.rp-tete", {}, h("span.gras", {}, `${n0 + i + 1}. `, h("span.chiffres", {}, w.m)), h("span.t2", {}, [w.v ? `${w.e} essai${w.e > 1 ? "s" : ""}` : "raté", Number.isFinite(w.t) ? mmss(w.t) : null, w.v ? `${nombre(w.s)} pts` : null].filter(Boolean).join(" · "))),
       grilleTemps(w.l || [], w.tl, { taille: Math.min(22, tailleDe(w.m.length)), lettres: true, largeur: interieur })))));
     else corps.push(h("div.t2", {}, `Dernier mot : ${x.m}`), h("div.t2.rp-ancien", {}, "Détail non enregistré (partie jouée avant la 10.9)"));
   } else {
@@ -1213,7 +1223,7 @@ function statistiques() {
     const g = NOMS_GENRES[x.g] || x.g, d = `${x.d.slice(8, 10)}/${x.d.slice(5, 7)}/${x.d.slice(0, 4)}`;
     const res = x.g === "marathon" ? `${x.e} mot${x.e > 1 ? "s" : ""}` : x.v ? `${x.e} ess.` : "perdu";
     return h("div.rg-l.hist-l", { title: "Voir le résumé", onclick: () => resumePartie(x), style: { color: x.v ? null : "var(--texte2)" } },
-      h("div.rg-t", {}, h("div.rg-n", {}, g, x.m ? h("span.chiffres", { style: { marginLeft: "8px" } }, x.m) : null), h("div.rg-d", {}, d)),
+      h("div.rg-t", {}, h("div.rg-n", {}, g, x.m ? h("span.chiffres", { style: { marginLeft: "8px" } }, x.m) : null), h("div.rg-d", {}, x.c ? `${d} · en cours` : d)),
       val(x.v || x.g === "marathon" ? `${res} · ${nombre(x.s || 0)} pts` : res), h("span.hist-ch", { html: svg("chevron", 16) }));
   });
   ecran(entete("", accueil), h("div.rg.page-stats", {}, h("div.rg-titre", {}, "Statistiques"),
@@ -1533,7 +1543,8 @@ function fusionStats(b, l, c, memeJour) {
   [b, l, c] = [b, l, c].map(x => sansAncienMarathon(x || {})); const r = fusionObjet(b, l, c), txt = x => JSON.stringify(x), liste = x => Array.isArray(x) ? x : [];
   const hb = liste(b.historique).map(txt), hc = liste(c.historique), dejaC = hc.map(txt);
   const neufs = liste(l.historique).filter(x => !hb.includes(txt(x)) && !dejaC.includes(txt(x)) && !(x.g === "mdj" && hc.some(y => y.g === "mdj" && y.d === x.d)));  // un mot du jour par jour
-  r.historique = [...neufs, ...hc].sort((p, q) => p.d < q.d ? 1 : p.d > q.d ? -1 : 0).slice(0, 30);
+  const toutes = [...neufs, ...hc], avance = x => (x.c ? 0 : 1000) + (Number(x.e) || 0), double = (x, i) => x.g === "marathon" && x.id && toutes.some((y, j) => y.id === x.id && (avance(y) > avance(x) || (avance(y) === avance(x) && j < i)));  // 11.32 : une ligne par série, la plus avancée
+  r.historique = toutes.filter((x, i) => !double(x, i)).sort((p, q) => p.d < q.d ? 1 : p.d > q.d ? -1 : 0).slice(0, 30);
   if (r.multi) r.multi.vues = [...new Set([...liste((l.multi || {}).vues), ...liste((c.multi || {}).vues)])].slice(0, 20);
   if (r.marathon) {  // un record garde ses propres détails
     const m = r.marathon, lm = l.marathon || {}, cm = c.marathon || {}, dl = m.meilleur_points === lm.meilleur_points && m.meilleur_points !== cm.meilleur_points ? lm.meilleur_detail : cm.meilleur_detail || (m.meilleur_points === lm.meilleur_points ? lm.meilleur_detail : null);
