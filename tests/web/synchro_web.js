@@ -86,6 +86,9 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       ok("fusion : parties multijoueurs de chaque appareil", f.stats.multi.parties === 3 && f.stats.multi.modes.RUSH === 2 && f.stats.multi.modes.COOP === 1 && ["a", "b", "c"].every(x => f.stats.multi.vues.includes(x)), J(f.stats.multi));
       ok("fusion : thème choisi ici, thèmes personnels ajoutés et supprimés", f.theme === "B" && J(Object.keys(f.custom_themes).sort()) === J(["DEUX", "TROIS"]), J([f.theme, f.custom_themes]));
       ok("fusion : jours gagnés sur deux appareils → la série continue (5 + 21 + 22 déc. = 7)", f.mdj_serie === 7 && f.last_mdj === "2026-12-22" && f.mdj_dernier_gagne === "2026-12-22", J([f.mdj_serie, f.last_mdj]));
+      const h = await ev(p, () => { const x = (id, e, c) => Object.assign({ d: "2026-12-22", g: "marathon", m: "SALON", v: true, e, s: e * 100, x: "", id }, c ? { c: 1 } : {}), hist = (b, l, c) => fusionStats({ historique: b }, { historique: l, solo: { parties: 1 } }, { historique: c, solo: { parties: 2 } }).historique.map(y => `${y.id}:${y.e}${y.c ? "c" : ""}`).join(" ");
+        return [hist([x("a", 3, 1)], [x("a", 4, 1)], [x("b", 1, 1), x("a", 3, 1)]), hist([x("a", 3, 1)], [x("a", 3)], [x("a", 3, 1)]), hist([], [x("a", 2, 1)], [x("a", 5)])]; });
+      ok("fusion : série de marathon complétée au fur et à mesure → une seule ligne, la plus avancée (11.32)", J(h) === J(["a:4c b:1c", "a:3", "a:5"]), J(h));
       ok("fusion : rien de nouveau sur l'appareil → le compte fait foi (corrections de l'administrateur comprises)", r.pareil === 990 && r.correction === 2, J([r.pareil, r.correction]));
     },
   };

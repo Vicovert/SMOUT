@@ -65,6 +65,29 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       await abandonner(p); await menu(p); { const f = await fiche(p, "Serie"); ok("ma fiche, série terminée : mon record", !!f && +f.replace(/\D/g, "") > 0 && !/en cours/.test(f), J(f)); } ok("série abandonnée : plus en cours", await base(c => !(c.marathon_live || {})[u]));
       const d = (await conf(p)).stats.marathon.meilleur_detail; ok("record enregistré avec la règle unique, et envoyé au classement", d.essais === 7 && d.lmin === 6 && d.lmax === 10 && !d.difficile && await base(c => (c.marathon || {})[u]?.essais === 7 && c.marathon[u].mots === 1), J(d));
     },
+    // 11.32 : dernières parties : le résumé de la série se complète à chaque mot trouvé, et ne remonte en tête qu'à ce moment-là
+    async "résumé au fur et à mesure"() {
+      const solos = n => Array.from({ length: n }, (_, i) => ({ d: "2026-12-01", g: "solo", m: "SALON", v: true, e: 3, s: 100 + i })), p = await ouvrir({ stats: { historique: solos(3) } });
+      const lignes = async () => { await ev(p, () => statistiques()); return ev(p, () => [...document.querySelectorAll(".hist-l")].map(x => x.textContent.replace(/\s/g, " "))); }, rang = l => l.findIndex(x => /^Marathon/.test(x));
+      const trouver = async () => { await jouer(p, "marathon"); const m = (await conf(p)).marathon_en_cours.mot; await taper(p, m); await sleep(1700); return m; };
+      await jouer(p, "marathon"); let l = await lignes(); ok("série commencée, aucun mot trouvé : rien dans les dernières parties", l.length === 3 && rang(l) === -1, J(l));
+      const m1 = await trouver(), enJeu = (await conf(p)).marathon_en_cours.mot; l = await lignes(); let st = (await conf(p)).stats;
+      ok("1er mot trouvé : la série apparaît en tête, en cours, sans attendre la fin", rang(l) === 0 && l.length === 4 && l[0].includes(m1) && /1 mot · [\d ]+ pts/.test(l[0]) && /en cours/.test(l[0]), J(l[0]));
+      ok("le mot suivant, pas encore trouvé, n'est écrit nulle part ; la série n'est pas comptée comme finie", !!enJeu && !J(st).includes(enJeu) && !((st.marathon || {}).parties > 0), J([enJeu, st.marathon]));
+      await jouer(p, "libre"); await abandonner(p); l = await lignes(); ok("partie normale jouée ensuite : elle passe devant, la série n'est pas épinglée", rang(l) === 1 && l.length === 5, J(l));
+      await jouer(p, "marathon"); const faux = await ev(p, n => MOTS.liste.find(x => x.length === n.length && x[0] === n[0] && x !== n), (await conf(p)).marathon_en_cours.mot); await taper(p, faux); await sleep(300); l = await lignes();
+      ok("série reprise, essai raté : elle ne remonte pas et ne change pas", rang(l) === 1 && /1 mot ·/.test(l[1]), J(l));
+      const m2 = await trouver(); l = await lignes(); ok("2e mot trouvé : elle remonte en tête, une seule ligne, complétée", rang(l) === 0 && l.length === 5 && l[0].includes(m2) && /2 mots · [\d ]+ pts/.test(l[0]), J(l));
+      await ev(p, () => document.querySelector(".hist-l").click()); await sleep(200); const r = await ev(p, () => { const v = document.querySelector(".resume-partie"), t = v.textContent.replace(/\s/g, " "), n = v.querySelectorAll(".rp-mot").length; v.closest(".voile").click(); return [t, n]; });
+      ok("résumé ouvert : les 2 mots, leurs essais, le score, « en cours »", r[1] === 2 && r[0].includes(m1) && r[0].includes(m2) && /2 mots trouvés/.test(r[0]) && /en cours/i.test(r[0]), J(r));
+      await jouer(p, "libre"); await abandonner(p); await jouer(p, "marathon"); await abandonner(p); l = await lignes(); st = (await conf(p)).stats;
+      ok("série perdue : même ligne terminée sur place, sans doublon, comptée une fois", rang(l) === 1 && l.filter(x => /^Marathon/.test(x)).length === 1 && /2 mots/.test(l[1]) && !/en cours/.test(l[1]) && st.marathon.parties === 1 && st.historique[1].w.length === 3, J(l));
+      await trouver(); await ev(p, s => { const st = lireStats(); st.historique = [...s, ...st.historique]; majConfig({ stats: st }); }, solos(10)); l = await lignes(); ok("10 autres parties depuis : la série en cours sort de la liste", l.length === 10 && rang(l) === -1, J(l));
+      for (const large of [320, 360, 390]) { await p.setViewport({ width: large, height: 740, isMobile: true, hasTouch: true }); const g = await ev(p, () => { const st = lireStats(); st.historique = []; for (const [id, mots, score] of [["a", 128, 234567], ["b", 27, 26707]]) noterSerie(st, { id, mots, score, temps: 3190, detail: [] }, "MAGNIFIQUE"); st.historique.push({ d: "2026-12-01", g: "mdj", m: "MAGNIFIQUE", v: true, e: 3, s: 0 }); const av = lireStats(); majConfig({ stats: st }); statistiques(); majConfig({ stats: av });
+          return [...document.querySelectorAll(".hist-l")].map(e => { const v = e.querySelector(".st-v").getBoundingClientRect(), t = [...e.querySelectorAll(".rg-n span")].map(x => x.getBoundingClientRect()); return t.every(r => r.right <= v.left || r.bottom <= v.top || r.top >= v.bottom) && v.right <= e.getBoundingClientRect().right; }); });
+        ok(`dernières parties, écran de ${large} px : un mot de 10 lettres ne passe pas sous les points`, g.length === 3 && g.every(Boolean), J(g)); } await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      await jouer(p, "marathon"); await abandonner(p); l = await lignes(); ok("série perdue alors qu'elle n'était plus dans la liste : son résumé est en tête", rang(l) === 0 && l.length === 10 && !/en cours/.test(l[0]) && /1 mot ·/.test(l[0]), J(l));
+    },
     async "finie sans réseau"() {
       const p = await ouvrir({ pseudo: "COUPURE" }), u = await compte(p); await jouer(p, "marathon"); await base(c => !!(c.marathon_live || {})[u]);
       await p.setOfflineMode(true); await abandonner(p); await sleep(400); const reste = !!((await cl()).marathon_live || {})[u]; await p.setOfflineMode(false); await sleep(200); await menu(p);

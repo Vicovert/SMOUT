@@ -179,7 +179,8 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .st-v { font-size: 20px; font-weight: 700; flex: none; text-align: right; }  /* 11.2 : valeur d'une statistique */
 .hist-l { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; } .hist-l:hover { background: color-mix(in srgb, var(--tuile) 40%, transparent); }
 .hist-l .st-v { font-size: 16px; } .hist-ch { color: var(--texte2); display: flex; margin-left: -6px; }
-@media (max-width: 520px) { .hist-l .rg-n { font-size: 15px; } .hist-l .st-v { font-size: 15px; } }
+.hist-l .rg-n > span { display: inline-block; } .hist-g { margin-right: 8px; } .hist-l .st-v i { font-style: normal; white-space: pre; }
+@media (max-width: 520px) { .hist-l .rg-n { font-size: 15px; } .hist-l .st-v { font-size: 15px; } .hist-m .st-v span { display: block; } .hist-m .st-v i { display: none; } }  /* 11.32 : Marathon : mots et points l'un sous l'autre (un long mot passait sous les points) */
 .rg-heure { position: relative; display: inline-flex; align-items: center; flex: none; }
 .rg-heure select { appearance: none; -webkit-appearance: none; border: 0; font-family: var(--f-chiffres); font-weight: 700; font-size: 16px; padding: 7px 30px 7px 12px; border-radius: 10px; background: var(--fond); color: var(--mal-t); cursor: pointer; }
 .rg-heure span { position: absolute; right: 9px; pointer-events: none; color: var(--mal-t); display: flex; transform: rotate(90deg); }
