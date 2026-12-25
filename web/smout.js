@@ -757,6 +757,7 @@ function menuSolo() {
       h("div.menu-ligne", {}, carte(".hero", "jouer", "Jouer", "Partie normale · un mot, à votre rythme", () => solo("libre"))),
       h("div.menu-ligne.petites", {}, marathon, carte(".params", "engrenage", "Paramètres", resumeReglages(c), parametres)), h("div.cl-place")));
   rafraichir = menuSolo; nettoyageEcran.push(() => { rafraichir = null; });  // 11.15
+  if (Compte.email() && navigator.onLine) Compte.actualiser().catch(() => {});  // 11.33 : série de Marathon avancée sur un autre appareil (l'écran est refait si elle a changé : apresSynchro)
   placerClassement(classementBloc("marathon"), "gauche");  // 9.4
 }
 // 9.9 : menus (accueil, Solo) : le classement sous les cartes, centré ; en partie (marathon), colonne sur le côté sur grand écran
@@ -784,13 +785,13 @@ async function solo(mode = "libre") {
   if (mode === true) mode = "mdj"; if (mode === false) mode = "libre";
   if (mode === "mdj" && !Compte.email() && !window.MDJ_SANS_COMPTE) return demanderCompteMdj();  // (MDJ_SANS_COMPTE : certains tests hors ligne)  // 10.1 : le mot du jour se joue avec un compte
   // 9.17 : mot du jour : déjà joué sur un autre appareil du compte ? 11.27 : 4 s d'attente au plus (une réponse plus tardive est prise en compte pendant la partie)
-  const la = endroit(), pretes = chargementCarte(mode), lecture = mode === "mdj" && Compte.email() && navigator.onLine ? Compte.actualiser().catch(() => false) : null;
-  try { await MOTS.charger(); if (lecture) await Promise.race([lecture, sommeil(4000)]); } catch (e) {
+  const la = endroit(), pretes = chargementCarte(mode), lecture = mode !== "libre" && Compte.email() && navigator.onLine ? Compte.actualiser().catch(() => false) : null;  // 11.33 : le Marathon aussi (attendu en entrant dans la série ; d'un mot à l'autre, la réponse est prise en compte pendant la partie)
+  try { await MOTS.charger(); if (lecture && (mode === "mdj" || (!marathon && (APP().querySelector(".page > *") || !lireConfig().marathon_en_cours)))) await Promise.race([lecture, sommeil(4000)]); /* (page rechargée en pleine série : reprise aussitôt) */ } catch (e) {
     if (endroit() !== la) return; if (!APP().querySelector(".page > *")) accueil();  // (encore sur « Chargement de SMOUT… »)
     return informer("La liste des mots n'a pas pu être chargée. Vérifie ta connexion, puis réessaie.", "Pas de réseau");
   } finally { pretes(); }
   if (endroit() !== la) return;
-  // 11.12 : Marathon gardé sur l'appareil (appli tuée en arrière-plan, autre écran) : on reprend la série au même mot, avec ses essais et son temps
+  // 11.12 : Marathon gardé sur l'appareil, et sur le compte depuis la 11.33 (appli tuée en arrière-plan, autre écran) : on reprend la série au même mot, avec ses essais et son temps
   // 11.27 : relue sur l'appareil à chaque mot : la série a pu avancer dans un autre onglet (id : la même série, pas une nouvelle)
   let repM = null;
   if (mode === "marathon" && (MEMOIRE || !marathon)) {
@@ -833,9 +834,10 @@ async function solo(mode = "libre") {
   };
   // temps déjà joué sur ce mot, gardé sur l'appareil chaque seconde
   const tempsGarde = () => {
-    const c = lireConfig(), n = x => Math.max(0, Number(x) || 0), e = c.mdj_en_cours, t = c.mdj_temps, m = c.marathon_en_cours;
+    const c = lireConfig(), n = x => Math.max(0, Number(x) || 0), e = c.mdj_en_cours, t = c.mdj_temps, m = c.marathon_en_cours, tm = c.marathon_temps;
     if (mode === "mdj") return Math.max(e && e.date === auj ? n(e.ecoule) : 0, t && t.date === auj ? n(t.ecoule) : 0);
-    return mode === "marathon" && m && m.mot === mot ? n(m.ecoule) : 0;
+    if (mode !== "marathon" || !marathon) return 0;
+    return Math.max(m && m.mot === mot ? n(m.ecoule) : 0, tm && tm.id === marathon.id && tm.n === marathon.mots && tm.mot === mot ? n(tm.ecoule) : 0);
   };
   const score = ec => scoreMot(mot.length, essais, S.ligne + 1, difficile, ec, S.inconnus);  // 9.7 : points si le mot est trouvé à cet essai
   const kh = hauteurFenetre() >= 760 ? 50 : 40;
@@ -871,30 +873,35 @@ async function solo(mode = "libre") {
       b.addEventListener("pret", () => { lg.children[1].textContent = `Classement : ${b.rang}${b.rang === 1 ? "er" : "e"}`; lg.children[2].textContent = b.devant ? `· ${nombre(b.devant.valeur - b.moi + 1)} pts pour dépasser ${capitaliser(b.devant.pseudo)}` : "· en tête !"; }); }
   }
   aide = fenetreAide();  // après ecran() : sinon le nettoyage de l'écran la supprimerait
-  const minuteur = setInterval(() => { if (S.fini) return; if (document.hidden) arreterChrono(); else repartirChrono(); /* (si le téléphone n'a pas prévenu) */ if (S.pause) return; const ec = tempsJoue(); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); if (mode === "marathon") { if (autreOnglet()) return; sauverMarathon(ec); if (ec > 0 && ec % 60 === 0 && marathon && marathon.mots > 0) Classements.direct(marathon.score, marathon.mots, marathon.temps); } }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
+  const minuteur = setInterval(() => { if (S.fini) return; if (document.hidden) arreterChrono(); else repartirChrono(); /* (si le téléphone n'a pas prévenu) */ if (S.pause) return; const ec = tempsJoue(); sT.set(mmss(ec)); sS.set(nombre(score(ec))); if (mode === "mdj") majConfig({ mdj_temps: { date: auj, ecoule: ec } }); if (mode === "marathon") { if (autreOnglet()) return; majConfig({ marathon_temps: { id: marathon.id, n: marathon.mots, mot, ecoule: ec } }); /* 11.33 : seul le temps, gardé sur l'appareil (la série, elle, part au compte à chaque changement) */ if (ec > 0 && ec % 60 === 0 && marathon && marathon.mots > 0) Classements.direct(marathon.score, marathon.mots, marathon.temps); } }, 1000);  // 9.22 : temps retenu chaque seconde (local) : le chrono reprend là où on l'a quitté
   // 11.12 : mot du jour sur plusieurs appareils du compte. En quittant l'appli (arrière-plan, autre fenêtre), le temps et les essais partent au compte :
   // l'autre appareil reprend au bon temps (avant, seul le temps du dernier essai validé partait : changer d'appareil faisait perdre le temps passé depuis
   // et le temps enregistré était trop court). En revenant, l'appareil relit le compte : partie avancée ou finie ailleurs → l'écran est refait.
   let relecture = false;
-  const partir = () => { if (mode === "mdj" && !S.fini && Compte.email()) { sauverMdj(); Compte.pousser(); } };
+  const partir = () => { if (mode === "libre" || S.fini || !Compte.email()) return; if (mode === "mdj") sauverMdj(); else sauverMarathon(); Compte.pousser(); };  // 11.33 : le Marathon aussi
   // 11.12 : autre onglet du même appareil (appli installée + navigateur partagent leurs données) : partie finie ou plus avancée là-bas → écran refait
   // (avant, on pouvait finir le mot dans un onglet puis le retaper dans l'autre : partie comptée deux fois). 11.27 : le Marathon aussi
   const ailleurs = () => {
     const c = lireConfig(), plus = x => x && Array.isArray(x.lignes) && x.lignes.length > S.lignes.length;
     if (mode === "mdj") return c.last_mdj === auj ? "finie" : (c.mdj_en_cours || {}).date === auj && plus(c.mdj_en_cours) ? "avancee" : null;
     if (mode !== "marathon" || !marathon || !MEMOIRE) return null;
-    const sv = c.marathon_en_cours, et = sv && sv.etat; if (!et || et.id !== marathon.id) return "finie";
+    const sv = c.marathon_en_cours, et = sv && sv.etat; if (!et) return "finie"; if (et.id !== marathon.id) return "autre";
     return et.mots > marathon.mots || (sv.mot && sv.mot !== mot) || plus(sv) ? "avancee" : null;
   };
-  const serieFinieAilleurs = () => { marathon = null; menuSolo(); informer("Cette série s'est terminée dans un autre onglet.", "Marathon"); };
+  // 11.33 : série finie ailleurs, ou remplacée par une autre plus avancée (une seule série par compte, choisi par Victor)
+  const serieArretee = etat => {
+    const m = marathon, sv = (lireConfig().marathon_en_cours || {}).etat; marathon = null;
+    if (etat === "autre" && !m.mots) return solo("marathon");  // aucun mot trouvé ici : on passe directement à l'autre série
+    menuSolo(); informer(etat === "autre" && sv && sv.score >= m.score ? "Une série plus avancée est en cours sur ton compte : elle remplace celle-ci." : "Cette série s'est terminée sur un autre appareil ou dans un autre onglet.", "Marathon");
+  };
   const autreOnglet = () => {
     const etat = S.fini ? null : ailleurs(); if (!etat) return false;
-    S.fini = true; if (mode === "marathon" && etat === "finie") serieFinieAilleurs(); else solo(mode); return true;
+    S.fini = true; if (mode === "marathon" && etat !== "avancee") serieArretee(etat); else solo(mode); return true;
   };
   let attente = null; const stockage = e => { if (e.key === "smout_config" && !attente) attente = setTimeout(() => { attente = null; autreOnglet(); }, 400); };  // la fin d'une partie écrit en plusieurs fois : on attend la dernière
   const revenir = () => {
-    if (autreOnglet() || mode !== "mdj" || S.fini || relecture || !Compte.email()) return; relecture = true;
-    Compte.actualiser().then(change => { if (change && !S.fini && document.body.contains(g)) { S.fini = true; solo("mdj"); } }).catch(() => {}).finally(() => { relecture = false; });
+    if (autreOnglet() || mode === "libre" || S.fini || relecture || !Compte.email()) return; relecture = true;
+    Compte.actualiser().then(change => { if (!change || S.fini || !document.body.contains(g)) return; if (mode === "marathon") { autreOnglet(); return; } S.fini = true; solo("mdj"); }).catch(() => {}).finally(() => { relecture = false; });
   };
   // 11.26 : plus de vérification de connexion avant chaque essai du mot du jour (demandé par Victor)
   const vue = () => { if (document.hidden) { arreterChrono(); partir(); } else { repartirChrono(); revenir(); } };
@@ -953,7 +960,7 @@ async function solo(mode = "libre") {
   function sauverMarathon(ec) { if (mode === "marathon" && marathon && !S.fini && !ailleurs()) ecrireMarathon(ec); }  // (jamais par-dessus une série finie ou plus avancée dans un autre onglet)
   function reprendreMarathon() {
     const sv = repM; if (!sv) return;
-    const ec = Math.max(0, Number(sv.ecoule) || 0); placerChrono(ec); sT.set(mmss(ec)); S.inconnus = Number(sv.inconnus) || 0;
+    const ec = tempsGarde(); placerChrono(ec); sT.set(mmss(ec)); S.inconnus = Number(sv.inconnus) || 0;
     for (const [k, t] of (Array.isArray(sv.lignes) ? sv.lignes : []).slice(0, essais - 1).entries()) {
       if (typeof t !== "string" || t.length !== mot.length) continue;
       S.tape = [...t]; const res = evaluer(S.tape, mot);
@@ -994,10 +1001,10 @@ async function solo(mode = "libre") {
         const st = lireStats(); noterSerie(st, marathon, mot);  // 11.32 : résumé complété à chaque mot trouvé
         majConfig({ marathon_en_cours: { etat: marathon }, stats: st });  // 11.12 : mot trouvé gardé (appli tuée avant le mot suivant : un nouveau mot, pas le même)
         message(`Trouvé ! +${nombre(sc)} pts · mot suivant…`, "var(--succes)", 5000);
-        setTimeout(() => { if (!marathon || !document.body.contains(msg)) return; if (ailleurs() === "finie") serieFinieAilleurs(); else solo("marathon"); }, 1300); return;
+        setTimeout(() => { if (!marathon || !document.body.contains(msg)) return; const etat = ailleurs(); if (etat === "finie" || etat === "autre") serieArretee(etat); else solo("marathon"); }, 1300); return;
       }
-      majConfig({ marathon_en_cours: null }); Classements.finDirect(); setTimeout(() => Classements.pousser().catch(() => {}), 300);  // 11.21 : record envoyé tout de suite (fiche et classement à jour)
-      const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, REGLE_MARATHON, { t: m.temps, w: m.detail, id: m.id });
+      majConfig({ marathon_en_cours: null, marathon_temps: null, marathon_finies: noterFinie(lireConfig().marathon_finies, marathon.id, marathon.mots) }); Classements.finDirect(); setTimeout(() => Classements.pousser().catch(() => {}), 300);  // 11.21 : record envoyé tout de suite (fiche et classement à jour)
+      const m = marathon, ancien = lireStats().marathon.meilleur_points || 0, record = enregistrerMarathon(m.mots, m.score, mot, REGLE_MARATHON, { t: m.temps, w: m.detail, id: m.id }); if (Compte.email()) Compte.pousser();  // 11.33 : fin envoyée aussitôt (les autres appareils arrêtent cette série)
       note = record && m.score ? "Nouveau record !" : `Record : ${nombre(Math.max(ancien, m.score))} pts`;
       titreFin = "Marathon terminé"; stats = [["Mots trouvés", String(m.mots)], ["Score total", nombre(m.score), "var(--mal-t)"], ["Temps", mmss(m.temps)]];
       partage = `SMOUT · Marathon · ${m.mots} mot${m.mots > 1 ? "s" : ""} · ${nombre(m.score)} pts` + (difficile ? " · difficile" : "") + `\n${D.url_web}`;
@@ -1516,8 +1523,9 @@ const SV = { ".sv": "timestamp" };
    « Se connecter » ailleurs reprend ce joueur et son avancement (le compte remplace les données de l'appareil).
    L'avancement (champs CLES_SYNCHRO de smout_config) est copié sous /socle/comptes/<uid>/smout par le socle, envoyé après chaque
    changement, relu au chargement ; l'ancien emplacement /smout/comptes/<uid> est repris par le socle (lu, jamais modifié). */
-const CLES_SYNCHRO = ["theme", "custom_themes", "daltonien", "user_zoom", "nb_essais", "nb_lettres_min", "nb_lettres_max", "difficile",
-  "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat"];  // (11.8 : le pseudo est dans la session du socle)
+// 11.33 : la taille de la grille (user_zoom) reste propre à chaque appareil ; les réglages du dernier salon (salon_reglages, écrits par le socle) suivent le compte
+const CLES_SYNCHRO = ["theme", "custom_themes", "daltonien", "nb_essais", "nb_lettres_min", "nb_lettres_max", "difficile",
+  "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat", "marathon_en_cours", "marathon_finies", "salon_reglages"];  // (11.8 : le pseudo est dans la session du socle)
 const PAS_DE_RESEAU = Socle.Compte.PAS_DE_RESEAU;
 const Compte = Socle.Compte;
 /* 11.27 : un compte ouvert sur plusieurs appareils : ce qui a été joué sur un appareil en retard (téléphone en veille, partie sans réseau) s'ajoute au
@@ -1543,7 +1551,7 @@ function fusionStats(b, l, c, memeJour) {
   [b, l, c] = [b, l, c].map(x => sansAncienMarathon(x || {})); const r = fusionObjet(b, l, c), txt = x => JSON.stringify(x), liste = x => Array.isArray(x) ? x : [];
   const hb = liste(b.historique).map(txt), hc = liste(c.historique), dejaC = hc.map(txt);
   const neufs = liste(l.historique).filter(x => !hb.includes(txt(x)) && !dejaC.includes(txt(x)) && !(x.g === "mdj" && hc.some(y => y.g === "mdj" && y.d === x.d)));  // un mot du jour par jour
-  const toutes = [...neufs, ...hc], avance = x => (x.c ? 0 : 1000) + (Number(x.e) || 0), double = (x, i) => x.g === "marathon" && x.id && toutes.some((y, j) => y.id === x.id && (avance(y) > avance(x) || (avance(y) === avance(x) && j < i)));  // 11.32 : une ligne par série, la plus avancée
+  const toutes = [...neufs, ...hc], avance = x => 2 * (Number(x.e) || 0) + (x.c ? 0 : 1), double = (x, i) => x.g === "marathon" && x.id && toutes.some((y, j) => y.id === x.id && (avance(y) > avance(x) || (avance(y) === avance(x) && j < i)));  // 11.32 : une ligne par série, la plus avancée
   r.historique = toutes.filter((x, i) => !double(x, i)).sort((p, q) => p.d < q.d ? 1 : p.d > q.d ? -1 : 0).slice(0, 30);
   if (r.multi) r.multi.vues = [...new Set([...liste((l.multi || {}).vues), ...liste((c.multi || {}).vues)])].slice(0, 20);
   if (r.marathon) {  // un record garde ses propres détails
@@ -1555,6 +1563,28 @@ function fusionStats(b, l, c, memeJour) {
   if (wl && wc) r.mdj_sem = wl.sem !== wc.sem ? (wl.sem > wc.sem ? wl : wc) : Object.assign(fusionObjet(b.mdj_sem && b.mdj_sem.sem === wl.sem ? b.mdj_sem : semaineVide(wl.sem), wl, wc), { sem: wl.sem });
   if (memeJour) { r.mdj = c.mdj; r.mdj_sem = wc; }  // même mot du jour joué sur les deux appareils : compté une fois, le premier envoyé fait foi
   return r;
+}
+/* 11.33 : série de Marathon gardée sur le compte. Une seule par compte, la plus avancée (choisi par Victor) : même série sur deux appareils : le plus de mots, puis d'essais ;
+   deux séries différentes : le plus de points (comme le classement). marathon_finies = [{ id, e }] : les 20 dernières séries finies ou remplacées, à e mots trouvés. Une série ne
+   disparaît que si elle y est (jamais parce qu'un appareil ou le compte ne la connaissait pas) et n'en revient pas, sauf si elle est allée plus loin sur un autre appareil. */
+const noterFinie = (liste, id, e) => { const l = Array.isArray(liste) ? liste : []; return id ? [{ id, e }, ...l.filter(x => x.id !== id)].slice(0, 20) : l; };
+function fusionSeries(l, c) {
+  const n = x => Number(x) || 0, liste = x => Array.isArray(x) ? x : [], fl = liste(l.marathon_finies), fc = liste(c.marathon_finies);
+  let finies = [...fl.filter(x => !fc.some(y => y.id === x.id)), ...fc.map(x => ({ id: x.id, e: Math.max(n(x.e), ...fl.filter(y => y.id === x.id).map(y => n(y.e))) }))];
+  const [sl, sc] = [l.marathon_en_cours, c.marathon_en_cours].map(s => s && s.etat && Number.isFinite(s.etat.score) && !finies.some(x => x.id === s.etat.id && x.e >= n(s.etat.mots)) ? s : null);
+  let r = sl || sc;
+  if (sl && sc) {
+    const meme = sl.etat.id === sc.etat.id, rang = ({ etat: e, ...s }) => [...(meme ? [n(e.mots), n(e.score)] : [n(e.score), n(e.mots)]), liste(s.lignes).length, s.mot ? 1 : 0, n(s.inconnus), n(s.ecoule)];
+    const a = rang(sl), b = rang(sc), i = a.findIndex((x, k) => x !== b[k]); r = i >= 0 && a[i] > b[i] ? sl : sc; const autre = r === sl ? sc : sl;
+    if (!meme) finies = noterFinie(finies, autre.etat.id, n(autre.etat.mots));
+    else if (r.mot && r.mot === autre.mot && n(r.etat.mots) === n(autre.etat.mots) && (n(autre.ecoule) > n(r.ecoule) || n(autre.inconnus) > n(r.inconnus))) r = Object.assign({}, r, { ecoule: Math.max(n(r.ecoule), n(autre.ecoule)), inconnus: Math.max(n(r.inconnus), n(autre.inconnus)) });  // ni le temps ni les mots inconnus ne reculent
+  }
+  return { marathon_en_cours: r, marathon_finies: finies.length ? finies.slice(0, 20) : null };
+}
+// dernières parties : une série finie ou remplacée n'est plus « en cours »
+function lignesFinies(st, finies) {
+  const fin = x => x.c && (finies || []).some(y => y.id === x.id && y.e >= x.e); if (!st || !Array.isArray(st.historique) || !st.historique.some(fin)) return st;
+  return Object.assign({}, st, { historique: st.historique.map(x => { if (!fin(x)) return x; const y = Object.assign({}, x); delete y.c; return y; }) });
 }
 function fusionAvancement(b, l, c) {
   const r = {}, txt = x => String(x || ""), deux = k => !egal(l[k], b[k]) && !egal(c[k], b[k]);  // deux : changé des deux côtés
@@ -1572,12 +1602,17 @@ function fusionAvancement(b, l, c) {
   if (deux("mdj_en_cours")) { const el = l.mdj_en_cours, ec = c.mdj_en_cours, nb = e => (e && e.lignes || []).length; r.mdj_en_cours = !ec || (el && (el.date > ec.date || (el.date === ec.date && nb(el) > nb(ec)))) ? el : ec; }
   if (r.mdj_en_cours && txt(r.mdj_en_cours.date) <= txt(r.last_mdj)) r.mdj_en_cours = null;
   if (deux("stats")) r.stats = fusionStats(b.stats, l.stats, c.stats, memeJour);
+  Object.assign(r, fusionSeries(l, c)); r.stats = lignesFinies(r.stats, r.marathon_finies);  // 11.33
   return r;
 }
 // avancement du compte relu (socle : jeu.fusionner) : champs à écrire dans smout_config ; le mot du jour de l'appareil est protégé
-function fusionnerCompte(local, donnees) {
-  const compte = champsCompte(donnees), ech = lireEchange(), base = ech && (ech.t && egal(ech.t, compte) ? ech.t : ech.d), vu = base ? fusionAvancement(base, champsCompte(local), compte) : compte;
+let suiteSerie = null;  // 11.33 : ce que la dernière relecture a fait de la série de l'appareil (« recue », « gardee », « finie », null : rien), pour l'annonce au classement
+function fusionnerCompte(local, donnees, infos = {}) {
+  const compte = champsCompte(donnees), ech = lireEchange(), base = ech && (ech.t && egal(champsCompte(ech.t), compte) ? ech.t : ech.d), vu = base ? fusionAvancement(base, champsCompte(local), compte) : Object.assign({}, compte);
+  if (!base && !infos.autreJoueur) { Object.assign(vu, fusionSeries(local, compte)); vu.stats = lignesFinies(vu.stats, vu.marathon_finies); }  // 11.33 : connexion : la série commencée sans compte continue, sauf si celle du compte est plus avancée
   const maj = Object.fromEntries(CLES_SYNCHRO.map(k => [k, vu[k] === undefined ? null : vu[k]]));
+  { const av = local.marathon_en_cours, ap = maj.marathon_en_cours, connue = ap && (local.marathon_finies || []).some(x => x.id === ap.etat.id);
+    suiteSerie = !ap ? (av ? "finie" : null) : egal(ap, av) ? (egal(ap, compte.marathon_en_cours) ? null : "gardee") : connue ? "gardee" : "recue"; }
   // 9.17 : un mot du jour déjà joué sur cet appareil (même avant de se connecter) reste joué : pas de 2e partie le même jour
   const jour = local.last_mdj || "";
   // 10.1 : mot du jour débloqué par l'outil d'administration (debloquer-mdj.yml) : la partie de ce jour-là sur cet appareil ne bloque plus
@@ -1599,13 +1634,21 @@ function fusionnerCompte(local, donnees) {
 {  // dernier échange avec le compte : gardé dès que le socle le note (envoi reçu, ou relecture), et juste avant chaque envoi
   const noter = Compte.noter, dejaVu = Compte.dejaVu, appareil = () => Compte.avancement().smout_config || {};
   Compte.noter = function (maj, contenu) { noter.call(this, maj, contenu); noterEchange({ d: contenu.smout_config || {}, t: appareil() }); };
+  // 11.33 : déconnexion : la série de Marathon reste sur le compte et quitte l'appareil (sinon elle s'y jouerait une deuxième fois) ; pas encore envoyée : elle est gardée ici
+  const deconnecter = Compte.deconnecter;
+  Compte.deconnecter = async function () {
+    const r = await deconnecter.call(this); let ech = null; try { ech = JSON.parse(localStorage.getItem(CLE_ECHANGE)); } catch (e) {}
+    const s = lireConfig().marathon_en_cours; if (s && ech && ech.d && egal(ech.d.marathon_en_cours, s)) majConfig({ marathon_en_cours: null, marathon_temps: null }); return r;
+  };
   Compte.dejaVu = async function () { const vu = await dejaVu.call(this), ech = vu && lireEchange(); if (ech) noterEchange({ d: ech.d, t: appareil() }); return vu; };
 }
 let envoiCompte = null;
-APRES_MAJ_CONFIG.push(cles => {  // envoi automatique, regroupé (au plus un envoi toutes les 2 s ; le socle renvoie aussi toutes les 10 s hors partie)
+const envoyerBientot = cles => {  // envoi automatique, regroupé (au plus un envoi toutes les 2 s ; le socle renvoie aussi toutes les 10 s hors partie)
   if (Compte.bloque || !Compte.email() || !cles.some(k => CLES_SYNCHRO.includes(k)) || envoiCompte) return;
   envoiCompte = setTimeout(() => { envoiCompte = null; Compte.pousser(); }, 2000);
-});
+};
+APRES_MAJ_CONFIG.push(envoyerBientot);
+Socle.config.apresMaj(cles => { if (cles.includes("salon_reglages")) envoyerBientot(cles); });  // 11.33
 
 /* ------------------------------------------------------------------ multijoueur (11.9 : salons du socle)
    Créer, rejoindre, liste des salons, salon, spectateurs, demandes pour regarder, invitations, reprise : module Salons du socle
@@ -1724,9 +1767,14 @@ const Classements = {
     }
     return l.sort((a, b) => b.valeur - a.valeur || String(a.pseudo).localeCompare(String(b.pseudo)));
   },
-  directEnvoye: null,
+  directEnvoye: null, sigDirect: (score, mots) => `${FB.uid}:${score}:${mots}`,
+  apresSynchro() {  // 11.33 : série relue du compte : l'appareil qui l'a jouée l'a déjà annoncée (la réannoncer effacerait une annonce plus récente) ; gardée contre celle du compte : à réannoncer ; finie ailleurs : plus annoncée
+    const s = suiteSerie, e = (lireConfig().marathon_en_cours || {}).etat; suiteSerie = null;
+    if (s === "recue" && e) this.directEnvoye = this.sigDirect(e.score, e.mots || 0); else if (s === "gardee") this.directEnvoye = null; else if (s === "finie" && this.directEnvoye) this.finDirect();
+    if (s && rafraichir === menuSolo && !document.querySelector(".voile:not(.cache), .tiroir:not(.cache)")) redessiner(menuSolo);
+  },
   async direct(score, mots, temps) {  // ma série en cours (compte seulement), envoyée quand elle a changé ; temps (11.31) : secondes passées sur les mots déjà joués
-    const sig = `${FB.uid}:${score}:${mots}`; if (!Compte.email() || !FB.uid || this.directEnvoye === sig) return;
+    const sig = this.sigDirect(score, mots); if (!Compte.email() || !FB.uid || this.directEnvoye === sig) return;
     if (!(await FB.ok("PUT", `classements/marathon_live/${FB.uid}`, { pseudo: pseudo(), score: Math.min(10000000, Math.max(0, Math.trunc(score))), mots: Math.min(500, Math.max(0, Math.trunc(mots))), temps: Math.min(86400, Math.max(0, Math.trunc(Number(temps) || 0))), maj: SV }))) return;
     this.directEnvoye = sig; if (MEMOIRE && !lireConfig().marathon_en_cours) await this.finDirect();  // perdue pendant l'envoi
   },
@@ -3118,7 +3166,7 @@ chargerTheme();
   Socle.accueil = accueil; Socle.chargerTheme = chargerTheme;
   Socle.brancher({ id: "smout", nom: "SMOUT", version: VERSION_APP, synchroCles: CLES_SYNCHRO, fusionner: fusionnerCompte, reunir: true,
     reprise: { chemin: uid => `/${RACINE}/comptes/${uid}` },  // avancement d'avant la 11.8 (/smout/comptes/<uid>), relu une fois
-    apresSynchro: () => { chargerTheme(); actualiserAccueil(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
+    apresSynchro: () => { chargerTheme(); actualiserAccueil(); Classements.apresSynchro(); }, amis: OPTIONS_AMIS, multi: MULTI });  // 11.9 : salons du socle
   // 11.30 : à la demande de Victor, sa série commencée avant la règle unique est retirée sans compter (les séries commencées depuis ont r = 1) ; gardée de côté sur l'appareil, au cas où. Celles des autres joueurs continuent
   { const sv = lireConfig().marathon_en_cours, e = (sv || {}).etat; if (e && !e.r && pseudo().toUpperCase() === "VICTOR") { majConfig({ marathon_en_cours: null, marathon_mis_de_cote: sv }); Classements.finDirect(); } }
   restaurerPage();  // 11.18 : page rechargée (F5, tirer vers le bas) : on y retourne
