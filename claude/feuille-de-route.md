@@ -2,11 +2,14 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.31 (25/12/2026)
+- Classement du Marathon : chaque série en cours affiche ses mots, ses points et son temps sous le pseudo, y compris quand elle a dépassé le record (avant : « en cours » seulement, demandé par Victor). Le temps de la série est aussi dans la colonne Temps quand elle a pris la place du record. Temps envoyé avec la série (`marathon_live/<uid>/temps`, facultatif : absent tant que le joueur n'a pas rouvert l'appli) ; c'est le temps passé sur les mots déjà joués. Liste affichée pendant la partie : mots et points seulement (trop étroite pour le temps).
+
 ## 11.30 (24/12/2026)
 - Marathon « en cours » (demandé par Victor) : reste affiché dans le classement tant que la série n'est ni perdue ni abandonnée (avant : effacé après 3 minutes sans mot trouvé), dès le premier mot et même sous le record : le record garde la place, la série est écrite sous le pseudo (« ● en cours · 4 mots · 3 120 pts », affichage choisi par Victor) ; au-dessus du record elle prend sa place. Visible aussi pendant la partie. Série finie sans réseau : effacée au retour du réseau.
 - Marathon : règle unique, 7 essais, 6 à 10 lettres, sans mode difficile, sans option (`REGLE_MARATHON`). Les Paramètres ne servent plus qu'à la partie normale.
 - Scores faits avec d'autres réglages supprimés (appareil, compte, classement, règles de la base), sauf 6 essais, 6 à 10 lettres. Suppression dans la base par le workflow « Nettoyer le classement du Marathon » (simulation d'abord).
-- Série en cours de Victor (commencée en 7 lettres) retirée à sa demande ; celles des autres continuent, leurs mots suivants suivent la règle unique.
+- Séries en cours des joueurs jamais coupées (« très important », Victor) : reprises au même mot, mêmes essais, même total, quels que soient les réglages d'avant ; seuls les mots suivants suivent la règle unique. Seule la série de Victor est retirée, à sa demande (gardée de côté sur son appareil, `marathon_mis_de_cote`).
 
 ## 11.29 (24/12/2026)
 - Fenêtre « Activer les notifications ? » de l'accueil retirée (confirmé par Victor) : elle revenait sans cesse. Les notifications s'activent dans Réglages ; celles déjà activées continuent.

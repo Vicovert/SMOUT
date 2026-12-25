@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 24/12/2026**
 
 ## En ligne
-- Version : **11.29** (24/12/2026) : fenêtre « Activer les notifications ? » retirée de l'accueil (les notifications s'activent dans Réglages). Avant : 11.28 : chat dans les salons multijoueurs (module du socle, filtre contre la triche pendant une manche), socle 1.21 (contournements de la 11.27 retirés), nouvelle version servie entière juste après une publication, grille et clavier agrandis entiers sur ordinateur. Sauvegarde avant la 11.29 : `sauvegarde/20261224-1340`. En attente : notifications du socle étapes 2-3 ; résultats de Leila à vérifier par Victor ; faille du mot calculé dans le navigateur (non traitée).
+- Version : **11.30** (24/12/2026) : Marathon : séries « en cours » toujours affichées dans le classement, règle unique (7 essais, 6 à 10 lettres), scores faits avec d'autres réglages supprimés (Victor 16 533 pts et Mary 8 678 pts, plus la série en cours de Victor ; valeurs dans le journal du workflow « Nettoyer le classement du Marathon » du 24/12/2026), séries des autres joueurs jamais coupées. Avant : 11.29 (fenêtre des notifications retirée), 11.28 (chat des salons). Sauvegarde avant la 11.30 : `sauvegarde/20261224-1654`.
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor

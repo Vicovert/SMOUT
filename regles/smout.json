@@ -186,6 +186,9 @@
         "mots": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500"
         },
+        "temps": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400"
+        },
         "maj": {
           ".validate": "newData.isNumber() && newData.val() <= now + 5000"
         },
