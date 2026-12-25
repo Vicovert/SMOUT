@@ -62,9 +62,9 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
     },
     async "compte sans la série"() {  // un envoi qui ne connaît pas la série (appli pas encore à jour, avancement corrigé) ne la coupe pas
       const [A] = await duo(); await jouer(A); await trouver(A); await envoyer(A); const a = await serie(A);
-      await ev(A, async () => { const r = await FB.get(`/socle/comptes/${FB.uid}/smout`), d = JSON.parse(r.donnees); delete d.smout_config.marathon_en_cours; delete d.smout_config.marathon_finies; d.smout_config.user_zoom = 1.1; return FB.ok("PUT", `/socle/comptes/${FB.uid}/smout`, { maj: SV, donnees: JSON.stringify(d) }); });
+      await ev(A, async () => { const r = await FB.get(`/socle/comptes/${FB.uid}/smout`), d = JSON.parse(r.donnees); delete d.smout_config.marathon_en_cours; delete d.smout_config.marathon_finies; d.smout_config.nb_essais = 5; return FB.ok("PUT", `/socle/comptes/${FB.uid}/smout`, { maj: SV, donnees: JSON.stringify(d) }); });
       await relire(A); await sleep(300); await envoyer(A); const c = await ev(A, async () => (JSON.parse((await FB.get(`/socle/comptes/${FB.uid}/smout`)).donnees).smout_config.marathon_en_cours || {}).etat);
-      ok("série absente du compte sans être finie : la partie continue, et elle y est remise", J(await serie(A)) === J(a) && (await ecran(A)).partie && !(await ecran(A)).fenetre && !!c && c.id === a.id && (await ev(A, () => lireConfig().user_zoom)) === 1.1, J([a, await serie(A), c]));
+      ok("série absente du compte sans être finie : la partie continue, et elle y est remise", J(await serie(A)) === J(a) && (await ecran(A)).partie && !(await ecran(A)).fenetre && !!c && c.id === a.id && (await ev(A, () => lireConfig().nb_essais)) === 5, J([a, await serie(A), c]));
     },
     async "connexion et déconnexion"() {
       const nom = `CO${Date.now() % 1e5}`, mail = adresse(), A = await appareil(nom); await jouer(A); await trouver(A); const a = await serie(A); await menu(A); await creer(A, mail); await sleep(300);

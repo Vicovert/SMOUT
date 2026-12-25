@@ -19,7 +19,7 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
     await ev(A, () => { const j = veilleDe(aujourdhui()), s = lireStats(); Object.assign(s.mdj, { parties: 4, victoires: 4, serie: 4, meilleure_serie: 4, repartition: { 3: 4 }, temps_total: 200, temps_nb: 4 }); Object.assign(s.solo, { parties: 10, victoires: 8, serie: 2, meilleure_serie: 5, meilleur_score: 900, repartition: { 3: 8 } }); majConfig({ mdj_serie: 4, mdj_dernier_gagne: j, last_mdj: j, stats: s }); return Compte.pousser(); });
     const B = await appareil(nom); await ev(B, m => Compte.connecter(m, "secret1"), mail); await sleep(600); A.mail = B.mail = mail; return [A, B];
   };
-  const etat = p => ev(p, () => { const s = lireStats(), c = lireConfig(); return { mdj: s.mdj.parties, serie: serieMotDuJour()[0], joue: c.last_mdj === aujourdhui(), grille: !!(c.mdj_resultat && c.mdj_resultat.d === aujourdhui()), semaine: (s.mdj_sem || {}).parties || 0, solo: s.solo.parties, essais: ((c.mdj_en_cours || {}).lignes || []).length, hist: s.historique.map(x => x.m).join(","), zoom: c.user_zoom || 1 }; });
+  const etat = p => ev(p, () => { const s = lireStats(), c = lireConfig(); return { mdj: s.mdj.parties, serie: serieMotDuJour()[0], joue: c.last_mdj === aujourdhui(), grille: !!(c.mdj_resultat && c.mdj_resultat.d === aujourdhui()), semaine: (s.mdj_sem || {}).parties || 0, solo: s.solo.parties, essais: ((c.mdj_en_cours || {}).lignes || []).length, hist: s.historique.map(x => x.m).join(","), regle: c.nb_essais || 0 }; });
   const relire = async p => { await ev(p, () => Compte.tirer()); await sleep(700); return etat(p); };
   const J = x => JSON.stringify(x), jouerSolo = (p, mot, v = true) => ev(p, (m, v) => { enregistrerPartie("solo", v, 3, 900, m, "", 50); }, mot, v), envoyer = p => ev(p, () => Compte.pousser());
   const gagnerMdj = (p, e = 3) => ev(p, async e => { const j = aujourdhui(), m = await motGraine(trier(MOTS.liste), "mdj:" + j); majConfig({ last_mdj: j, mdj_en_cours: null, mdj_temps: null }); enregistrerResultatMdj(true, j); enregistrerPartie("mdj", true, e, 0, m, "", 61, { l: [], tl: [], t: 61 }, j); majConfig({ mdj_resultat: { d: j, v: true, e, max: 7, t: 61, lignes: [], tl: [] } }); }, e);
@@ -34,15 +34,29 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
     // 2. mot du jour fini sans réseau pendant que l'autre appareil change un réglage et joue
     async "sans réseau"() {
       const [A, B] = await duo(); await A.setOfflineMode(true); await gagnerMdj(A); await jouerSolo(A, "BANANE"); await jouerSolo(A, "CERISE"); await envoyer(A);
-      await ev(B, () => majConfig({ user_zoom: 1.2 })); await jouerSolo(B, "FOURMI", false); await envoyer(B); await A.setOfflineMode(false); await envoyer(A); await sleep(900); const a = await etat(A), bb = await relire(B);
-      for (const [n, e] of [["A", a], ["B", bb]]) ok(`sans réseau : ${n} : tout est réuni (mot du jour, 3 parties Solo, réglage)`, e.mdj === 5 && e.serie === 5 && e.joue && e.grille && e.solo === 13 && e.zoom === 1.2 && ["BANANE", "CERISE", "FOURMI"].every(m => e.hist.includes(m)), J(e));
+      await ev(B, () => majConfig({ nb_essais: 5 })); await jouerSolo(B, "FOURMI", false); await envoyer(B); await A.setOfflineMode(false); await envoyer(A); await sleep(900); const a = await etat(A), bb = await relire(B);
+      for (const [n, e] of [["A", a], ["B", bb]]) ok(`sans réseau : ${n} : tout est réuni (mot du jour, 3 parties Solo, réglage)`, e.mdj === 5 && e.serie === 5 && e.joue && e.grille && e.solo === 13 && e.regle === 5 && ["BANANE", "CERISE", "FOURMI"].every(m => e.hist.includes(m)), J(e));
       for (const p of [A, B, A, B]) await relire(p); const [a2, b2] = [await etat(A), await etat(B)]; ok("sans réseau : rien n'est compté deux fois après plusieurs échanges", a2.solo === 13 && b2.solo === 13 && a2.mdj === 5 && b2.mdj === 5 && a2.hist === b2.hist, J([a2, b2]));
+    },
+    // 11.33 : réglages du dernier salon repris sur l'autre appareil ; taille de la grille propre à chaque appareil
+    async "réglages de salon, taille de grille"() {
+      const [A, B] = await duo(), clic = (p, t) => ev(p, t => { [...document.querySelectorAll("button")].find(x => x.textContent === t).click(); }, t), salon = async p => { await ev(p, () => M.ecranCreer()); await sleep(200); await clic(p, "Créer le salon"); return attendre(p, () => !!document.querySelector(".mode:not([disabled])")); };
+      const reglages = p => ev(p, () => { const c = lireConfig().salon_reglages || {}; return `${c.game_mode} ${c.rounds} ${c.timer}`; }), affiche = p => ev(p, () => [...document.querySelectorAll(".mode")].filter(x => /sel|actif|on\b/.test(x.className)).map(x => x.querySelector("*")?.textContent).join());
+      await salon(A); await ev(A, () => [...document.querySelectorAll(".mode")].find(x => /Blast/i.test(x.textContent)).click()); await sleep(300); const a = await reglages(A);
+      const parti = await attendre(A, async () => { const d = await FB.get(`/socle/comptes/${FB.uid}/smout`); return !!(JSON.parse(d.donnees).smout_config.salon_reglages || {}).game_mode; }, 6000); await relire(B); await salon(B); await sleep(1200);
+      const lobby = await ev(B, async () => (await FB.get(`lobbies/${M.lobby}/settings`)).game_mode);
+      ok("mode et réglages du dernier salon : envoyés au compte, repris en créant un salon sur l'autre appareil", parti && a === "BLAST 3 60" && (await reglages(B)) === a && lobby === "BLAST", J([parti, a, await reglages(B), lobby, await affiche(B)]));
+      await ev(A, () => majConfig({ user_zoom: 1.4, nb_essais: 5 })); await ev(B, () => majConfig({ user_zoom: 0.8 })); await envoyer(A); await relire(B); await envoyer(B); await relire(A); const z = p => ev(p, () => [lireZoom(), lireConfig().nb_essais]);
+      ok("taille de la grille : chaque appareil garde la sienne, les autres réglages suivent", J([await z(A), await z(B)]) === J([[1.4, 5], [0.8, 5]]), J([await z(A), await z(B)]));
+      await ev(B, async () => { await Compte.deconnecter(); }); await ev(B, m => Compte.connecter(m, "secret1"), B.mail); await sleep(500); ok("reconnexion : la taille de la grille de l'appareil ne change pas", (await z(B))[0] === 0.8, J(await z(B)));
+      const f = await ev(A, () => { const c = { nb_essais: 5, stats: { solo: { parties: 11 } } }; noterEchange({ d: { user_zoom: 1.2, stats: { solo: { parties: 10 } } }, t: { user_zoom: 1.2, ...c } }); const r = fusionnerCompte(c, c); return r.stats.solo.parties; });
+      ok("mise à jour faite alors qu'un envoi était sans réponse : rien n'est compté deux fois", f === 11, f);
     },
     // 3. essais du mot du jour joués sans réseau : pas de grille vierge au retour (indices connus)
     async "essais"() {
       const [A, B] = await duo(); await A.setOfflineMode(true); await ev(A, () => majConfig({ mdj_en_cours: { date: aujourdhui(), lignes: ["XXXXXX", "YYYYYY"], tc: [10, 30], penalite: 0, ecoule: 42 } })); await envoyer(A);
-      await ev(B, () => majConfig({ user_zoom: 1.1 })); await envoyer(B); await A.setOfflineMode(false); const e = await relire(A), b2 = await relire(B);
-      ok("essais joués sans réseau : gardés, et repris sur l'autre appareil", e.essais === 2 && b2.essais === 2 && e.zoom === 1.1, J([e, b2]));
+      await ev(B, () => majConfig({ nb_essais: 8 })); await envoyer(B); await A.setOfflineMode(false); const e = await relire(A), b2 = await relire(B);
+      ok("essais joués sans réseau : gardés, et repris sur l'autre appareil", e.essais === 2 && b2.essais === 2 && e.regle === 8, J([e, b2]));
     },
     // 4. même mot du jour joué sur les deux appareils (l'un sans réseau) : compté une seule fois
     async "deux fois"() {

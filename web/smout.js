@@ -1523,8 +1523,9 @@ const SV = { ".sv": "timestamp" };
    « Se connecter » ailleurs reprend ce joueur et son avancement (le compte remplace les données de l'appareil).
    L'avancement (champs CLES_SYNCHRO de smout_config) est copié sous /socle/comptes/<uid>/smout par le socle, envoyé après chaque
    changement, relu au chargement ; l'ancien emplacement /smout/comptes/<uid> est repris par le socle (lu, jamais modifié). */
-const CLES_SYNCHRO = ["theme", "custom_themes", "daltonien", "user_zoom", "nb_essais", "nb_lettres_min", "nb_lettres_max", "difficile",
-  "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat", "marathon_en_cours", "marathon_finies"];  // (11.8 : le pseudo est dans la session du socle)
+// 11.33 : la taille de la grille (user_zoom) reste propre à chaque appareil ; les réglages du dernier salon (salon_reglages, écrits par le socle) suivent le compte
+const CLES_SYNCHRO = ["theme", "custom_themes", "daltonien", "nb_essais", "nb_lettres_min", "nb_lettres_max", "difficile",
+  "stats", "last_mdj", "mdj_serie", "mdj_dernier_gagne", "mdj_en_cours", "partie_en_cours", "mdj_resultat", "marathon_en_cours", "marathon_finies", "salon_reglages"];  // (11.8 : le pseudo est dans la session du socle)
 const PAS_DE_RESEAU = Socle.Compte.PAS_DE_RESEAU;
 const Compte = Socle.Compte;
 /* 11.27 : un compte ouvert sur plusieurs appareils : ce qui a été joué sur un appareil en retard (téléphone en veille, partie sans réseau) s'ajoute au
@@ -1607,7 +1608,7 @@ function fusionAvancement(b, l, c) {
 // avancement du compte relu (socle : jeu.fusionner) : champs à écrire dans smout_config ; le mot du jour de l'appareil est protégé
 let suiteSerie = null;  // 11.33 : ce que la dernière relecture a fait de la série de l'appareil (« recue », « gardee », « finie », null : rien), pour l'annonce au classement
 function fusionnerCompte(local, donnees, infos = {}) {
-  const compte = champsCompte(donnees), ech = lireEchange(), base = ech && (ech.t && egal(ech.t, compte) ? ech.t : ech.d), vu = base ? fusionAvancement(base, champsCompte(local), compte) : Object.assign({}, compte);
+  const compte = champsCompte(donnees), ech = lireEchange(), base = ech && (ech.t && egal(champsCompte(ech.t), compte) ? ech.t : ech.d), vu = base ? fusionAvancement(base, champsCompte(local), compte) : Object.assign({}, compte);
   if (!base && !infos.autreJoueur) { Object.assign(vu, fusionSeries(local, compte)); vu.stats = lignesFinies(vu.stats, vu.marathon_finies); }  // 11.33 : connexion : la série commencée sans compte continue, sauf si celle du compte est plus avancée
   const maj = Object.fromEntries(CLES_SYNCHRO.map(k => [k, vu[k] === undefined ? null : vu[k]]));
   { const av = local.marathon_en_cours, ap = maj.marathon_en_cours, connue = ap && (local.marathon_finies || []).some(x => x.id === ap.etat.id);
@@ -1642,10 +1643,12 @@ function fusionnerCompte(local, donnees, infos = {}) {
   Compte.dejaVu = async function () { const vu = await dejaVu.call(this), ech = vu && lireEchange(); if (ech) noterEchange({ d: ech.d, t: appareil() }); return vu; };
 }
 let envoiCompte = null;
-APRES_MAJ_CONFIG.push(cles => {  // envoi automatique, regroupé (au plus un envoi toutes les 2 s ; le socle renvoie aussi toutes les 10 s hors partie)
+const envoyerBientot = cles => {  // envoi automatique, regroupé (au plus un envoi toutes les 2 s ; le socle renvoie aussi toutes les 10 s hors partie)
   if (Compte.bloque || !Compte.email() || !cles.some(k => CLES_SYNCHRO.includes(k)) || envoiCompte) return;
   envoiCompte = setTimeout(() => { envoiCompte = null; Compte.pousser(); }, 2000);
-});
+};
+APRES_MAJ_CONFIG.push(envoyerBientot);
+Socle.config.apresMaj(cles => { if (cles.includes("salon_reglages")) envoyerBientot(cles); });  // 11.33
 
 /* ------------------------------------------------------------------ multijoueur (11.9 : salons du socle)
    Créer, rejoindre, liste des salons, salon, spectateurs, demandes pour regarder, invitations, reprise : module Salons du socle
