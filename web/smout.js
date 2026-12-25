@@ -1912,10 +1912,10 @@ async function ficheJoueur(uid) {
   const moi = uid === FB.uid, msg = h("div.gras", { style: { fontSize: "14px", minHeight: "18px", color: "var(--succes)" } });
   // 9.15 : déjà ami ou demande déjà envoyée → vérifié dans la base avant de proposer « Ajouter en ami »
   const [ami, envoyee] = moi || !Compte.email() ? [false, false] : await Promise.all([FB.get(`${SOCLE}amis/${FB.uid}/${uid}`), FB.get(`${SOCLE}amis_demandes/${uid}/${FB.uid}`)]);
-  // 11.31 : marathon : le plus haut entre le record terminé et la série en cours (choisi par Victor), comme dans le classement ; la série est signalée « en cours »
+  // 11.31 : marathon : le plus haut entre le record terminé et la série en cours (choisi par Victor), comme dans le classement (sans la mention « en cours », demandé par Victor)
   const record = Math.max(marathonConforme(cr) ? Number(cr.score) || 0 : 0, moi ? Number(lireStats().marathon.meilleur_points) || 0 : 0), maSerie = moi ? (lireConfig().marathon_en_cours || {}).etat : null;
   const serie = Math.max(maSerie ? Number(maSerie.score) || 0 : 0, moi && lireConfig().marathon_direct_fini ? 0 : Number((cd || {}).score) || 0);  // (série finie sans réseau : sa ligne n'est pas encore effacée)
-  const statMarathon = stat("Record marathon", nombre(Math.max(record, serie)), "var(--mal-t)", 28); if (serie > record) statMarathon.append(h("span.cl-direct-tag", {}, "● en cours"));
+  const statMarathon = stat("Record marathon", nombre(Math.max(record, serie)), "var(--mal-t)", 28);
   // 10.6 : grille du jour d'un ami, visible seulement quand j'ai moi aussi fini le mot du jour (vérifié par la base)
   let grilleAmi = null;
   if (ami || moi) {  // 11.16 : sa propre fiche montre aussi la grille du jour
