@@ -5,7 +5,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 **Dernière mise à jour : 25/12/2026**
 
 ## En ligne
-- Version : **11.31** (25/12/2026) : Marathon : mots, points et temps de chaque série en cours dans le classement ; fiche joueur : le plus haut entre record terminé et série en cours. Sauvegarde avant la 11.31 : `sauvegarde/20261225-0941`. Avant : 11.30 (« en cours » toujours affiché, règle unique 7 essais et 6 à 10 lettres, scores faits avec d'autres réglages supprimés : valeurs dans le journal du workflow « Nettoyer le classement du Marathon » du 24/12/2026 ; sauvegarde `sauvegarde/20261224-1654`), 11.29 (fenêtre des notifications retirée), 11.28 (chat des salons).
+- Version : **11.32** (25/12/2026) : Statistiques, dernières parties : la série de Marathon en cours y est dès le premier mot trouvé, son résumé se complète à chaque mot et elle ne remonte en tête qu'à ce moment-là. Sauvegarde avant la 11.32 : `sauvegarde/20261225-1152`. Avant : 11.31 (Marathon : mots, points et temps de chaque série en cours dans le classement ; fiche joueur : le plus haut entre record terminé et série en cours ; sauvegarde `sauvegarde/20261225-0941`), 11.30 (« en cours » toujours affiché, règle unique 7 essais et 6 à 10 lettres, scores faits avec d'autres réglages supprimés : valeurs dans le journal du workflow « Nettoyer le classement du Marathon » du 24/12/2026 ; sauvegarde `sauvegarde/20261224-1654`), 11.29 (fenêtre des notifications retirée), 11.28 (chat des salons).
 - Protocole multi : salons du socle (version = `VERSION_APP`), données sous `/smout` (depuis la 11.6 ; `/v7` en lecture seule), compte public sous `/socle`
 
 ## À faire par Victor
@@ -45,6 +45,7 @@ _Mis à jour à la fin de chaque tâche (voir `CLAUDE.md`, « Méthode de travai
 - Zoom au double appui : bloqué et testé dans Chrome sans écran ; à confirmer sur un vrai iPhone et un vrai Android.
 - Téléphone très petit (360×640) à 8 joueurs : la page de jeu dépasse encore d'environ 60 px.
 - Copie de sécurité poussée sur `claude/...` avant `travail-X.Y` : si le dernier commit ne touche que de la documentation, le CI ne démarre pas tout seul (11.27) ; le lancer avec workflow_dispatch sur la branche.
+- CI : il peut aussi ne pas démarrer du tout après un push normal (11.32, cause inconnue côté GitHub) : vérifier qu'un run existe une minute après le push, sinon workflow_dispatch sur la branche.
 - CI : la relance automatique d'un job en échec ne part pas pour les jobs `base-*` (le `cp` des journaux échoue avant, dans `release.yml`) : à corriger avec `|| true`.
 - Les fils cloud poussent sur des branches `claude/...` alors que le CI ne teste que `travail-*` : à trancher.
 
