@@ -2,11 +2,18 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.34 (28/12/2026)
+- Partie normale (Solo) gardée comme le Marathon : flèche « ‹ Solo » pour partir, reprise au même mot avec ses essais, son temps et ses réglages (page quittée, rechargée, appli fermée), sur l'appareil et, avec un compte, sur les autres appareils (`libre_en_cours`, temps de chaque seconde dans `libre_temps`, 50 dernières finies dans `libre_finies`). Menu Solo : « En cours · 7 lettres · essai 3 / 6 » à partir du premier essai joué.
+- Aucun essai joué : même mot à la reprise, sauf si les réglages ont changé (nouvelle partie). Une seule partie par compte, celle qui a le plus d'essais ; finie sur un appareil, elle l'est partout et n'est comptée qu'une fois.
+- Marathon : « En cours » (classement et menu Solo) seulement à partir du premier mot trouvé (demandé par Victor) ; la série à 0 mot est gardée quand même.
+
 ## 11.33 (25/12/2026)
 - Marathon : la série en cours est gardée sur le compte (avant : sur l'appareil seulement). On la reprend sur un autre appareil au même mot, avec ses essais, son temps et son total ; elle part au compte à chaque essai et quand on quitte l'écran, et le compte est relu en ouvrant le menu Solo, en entrant dans la série, à chaque mot et en revenant sur la page. Le temps de chaque seconde reste sur l'appareil (`marathon_temps`).
 - Une seule série par compte, la plus avancée (choisi par Victor) : même série sur deux appareils : le plus de mots, puis d'essais ; deux séries différentes : le plus de points. L'autre s'arrête avec un message et reste dans les dernières parties, sans « en cours ».
 - `marathon_finies` (20 dernières séries finies ou remplacées) : une série ne disparaît que si elle y est, jamais parce qu'un appareil ou le compte ne la connaissait pas ; une série finie ne revient pas depuis un appareil en retard, sauf si elle y est allée plus loin.
 - Déconnexion : la série reste sur le compte et quitte l'appareil. Connexion : une série commencée sans compte continue, sauf si celle du compte est plus avancée. Sans compte : rien ne change.
+- Réglages du dernier salon multijoueur (mode, manches, essais, temps, lettres) : gardés sur le compte (avant : sur l'appareil).
+- Taille de la grille (– 100 % +) : propre à chaque appareil (avant : commune, agrandir sur le téléphone agrandissait aussi sur l'ordinateur).
 
 ## 11.32 (25/12/2026)
 - Statistiques, dernières parties : la série de Marathon en cours y est dès le premier mot trouvé ; son résumé (mots, essais, temps, points) se complète à chaque mot trouvé et la ligne remonte en tête à ce moment-là seulement (demandé par Victor). Jamais épinglée : dix autres parties la font sortir de la liste. Une seule ligne par série (`id`, `c: 1` tant qu'elle est en cours) ; série perdue : ligne terminée sur place, ou remise en tête si elle n'était plus parmi les 10 affichées. Les compteurs (Parties, Record, Plus de mots) changent toujours à la fin seulement.

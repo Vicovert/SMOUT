@@ -18,14 +18,11 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
   ok("retour téléphone : du menu Solo à l'accueil (page toujours là)", p.url().startsWith(URL) && (await texte()).includes("Trouvez le mot caché"), p.url());
   await p.tap(".carte-menu.solo"); await sleep(500); await p.evaluate(() => solo("libre")); await sleep(1800);
   ok("partie solo lancée", await p.evaluate(() => !!document.querySelector(".clavier")));
-  // 9.1 : la confirmation est une fenêtre du jeu (plus de confirm du navigateur)
-  await retour(); await sleep(300);
+  // 11.34 : partie normale gardée : le retour ramène au menu Solo sans rien demander, et la partie y attend (avant : « Abandonner ? »)
+  const mot = await p.evaluate(() => lireConfig().libre_en_cours.mot); await retour(); await sleep(300);
   confirme = await p.evaluate(() => document.querySelector(".voile:not(.cache) .dialogue .titre")?.textContent || null);
-  await p.evaluate(() => document.querySelector(".voile:not(.cache) .dlg-non")?.click()); await sleep(300);
-  ok("retour en partie : demande confirmation, annulée = on reste en jeu", confirme && /(Quitter|Abandonner)/.test(confirme) && await p.evaluate(() => !!document.querySelector(".clavier")), String(confirme));
-  await retour(); await sleep(300); await p.evaluate(() => document.querySelector(".voile:not(.cache) .dlg-oui")?.click()); await sleep(1200);  // 11.12 : « Abandonner ? » (le mot est vu, la partie compte), puis écran de fin
-  await p.evaluate(() => { const b = [...document.querySelectorAll("button")].find(x => /^(Menu|Retour|Accueil)/.test(x.textContent.trim()) && x.offsetParent); if (b) b.click(); else menuSolo(); }); await sleep(500); await p.evaluate(() => menuSolo()); await sleep(400);
-  ok("retour en partie, confirmé : on revient au menu Solo", (await texte()).includes("Partie normale"));
+  ok("retour en partie : menu Solo, sans confirmation, rien n'est compté", !confirme && (await texte()).includes("Partie normale") && await p.evaluate(() => lireStats().solo.parties === 0), String(confirme));
+  await p.evaluate(() => solo("libre")); await sleep(600); ok("partie rouverte au même mot", await p.evaluate(m => !!document.querySelector(".clavier") && lireConfig().libre_en_cours.mot === m, mot)); await retour();
   await retour();
   ok("retour depuis le menu Solo : à l'accueil", (await texte()).includes("Trouvez le mot caché"));
   await p.tap(".icone[aria-label='Thèmes']"); await sleep(600);
