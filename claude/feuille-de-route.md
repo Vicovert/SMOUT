@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.34 (28/12/2026)
+- Partie normale (Solo) gardée comme le Marathon : flèche « ‹ Solo » pour partir, reprise au même mot avec ses essais, son temps et ses réglages (page quittée, rechargée, appli fermée), sur l'appareil et, avec un compte, sur les autres appareils (`libre_en_cours`, temps de chaque seconde dans `libre_temps`, 50 dernières finies dans `libre_finies`). Menu Solo : « En cours · 7 lettres · essai 3 / 6 » à partir du premier essai joué.
+- Aucun essai joué : même mot à la reprise, sauf si les réglages ont changé (nouvelle partie). Une seule partie par compte, celle qui a le plus d'essais ; finie sur un appareil, elle l'est partout et n'est comptée qu'une fois.
+- Marathon : « En cours » (classement et menu Solo) seulement à partir du premier mot trouvé (demandé par Victor) ; la série à 0 mot est gardée quand même.
+
 ## 11.33 (25/12/2026)
 - Marathon : la série en cours est gardée sur le compte (avant : sur l'appareil seulement). On la reprend sur un autre appareil au même mot, avec ses essais, son temps et son total ; elle part au compte à chaque essai et quand on quitte l'écran, et le compte est relu en ouvrant le menu Solo, en entrant dans la série, à chaque mot et en revenant sur la page. Le temps de chaque seconde reste sur l'appareil (`marathon_temps`).
 - Une seule série par compte, la plus avancée (choisi par Victor) : même série sur deux appareils : le plus de mots, puis d'essais ; deux séries différentes : le plus de points. L'autre s'arrête avec un message et reste dans les dernières parties, sans « en cours ».
