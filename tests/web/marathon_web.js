@@ -1,4 +1,4 @@
-// 11.30 : Marathon : série « en cours » affichée tant qu'elle n'est ni finie ni perdue (même à 0 mot, même sous le record), règle unique 7 essais, 6 à 10 lettres,
+// 11.30 : Marathon : série « en cours » affichée tant qu'elle n'est ni finie ni perdue (même sous le record ; 11.34 : à partir du premier mot trouvé), règle unique 7 essais, 6 à 10 lettres,
 // scores faits avec d'autres réglages retirés (sauf 6 essais, 6 à 10 lettres). Chaque essai a sa propre page, tous en parallèle. Un seul : node marathon_web.js "nom"
 const puppeteer = require("puppeteer-core");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -39,16 +39,16 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       await joueur("JOANA", [20391, 22, 7, 6, 10], [3120, 4, 130], 2); await joueur("LULA", [13320, 14, 6, 6, 10]); await joueur("CYRIA", [9513, 13, 6, 6, 10], [0, 0, 0], 5); await joueur("JORICE", [6790, 7, 7, 6, 10], [21239, 22, 3725], 1); await joueur("SANSTEMPS", [500, 1, 7, 6, 10], [800, 2], 1); await joueur("NOUVELLE", null, [0, 0], 1);
       const p = await ouvrir(); await menu(p); const [a, l, c, j, n, x] = await Promise.all(["Joana", "Lula", "Cyria", "Jorice", "Nouvelle", "Sanstemps"].map(x => ligne(p, x)));
       ok("série en cours sous le record, sans nouvelle depuis 2 jours : le record reste, « en cours · 4 mots · 3 120 pts · 2:10 » dessous", !!a && a.score === "20391" && a.mots === "22" && a.temps === "15:00" && /● en cours · 4 mots · 3 120 pts · 2:10$/.test(a.texte), J(a));
-      ok("série qui repart du début (0 mot) : affichée en cours, record gardé", !!c && c.score === "9513" && /● en cours · 0 mot$/.test(c.texte), J(c));
+      ok("série à 0 mot : pas de « en cours », record gardé (11.34)", !!c && c.score === "9513" && !/en cours/.test(c.texte), J(c));
       ok("série au-dessus du record, sans nouvelle depuis un jour : elle prend sa place (temps compris), avec le même texte dessous (11.31)", !!j && j.score === "21239" && j.mots === "22" && j.temps === "62:05" && /● en cours · 22 mots · 21 239 pts · 62:05$/.test(j.texte), J(j));
       ok("série envoyée par une version sans le temps : mots et points quand même", !!x && x.temps === "–" && /● en cours · 2 mots · 800 pts$/.test(x.texte), J(x));
-      ok("premier marathon, 0 mot, aucun record : affiché en cours", !!n && n.score === "0" && n.temps === "–" && /● en cours · 0 mot$/.test(n.texte), J(n));
+      ok("premier marathon, 0 mot, aucun record : pas encore dans le classement (11.34)", !n, J(n));
       ok("personne en cours : rien sous le pseudo, plus de réglages affichés", !!l && l.score === "13320" && !/en cours|essais|lettres/.test(l.texte), J(l));
       ok("téléphone : le texte « en cours » ne touche pas la pastille du score (11.31)", await ev(p, () => [...document.querySelectorAll(".classement-marathon .cl-direct-tag")].every(t => t.getBoundingClientRect().top >= t.closest(".cl-l").querySelector(".cl-meil .puce").getBoundingClientRect().bottom + 1)));
       ok("téléphone : le texte « en cours » n'est pas coupé et ne touche rien", await ev(p, () => [...document.querySelectorAll(".classement-marathon .cl-direct-tag")].every(t => { const r = t.getBoundingClientRect(), l = t.closest(".cl-l").getBoundingClientRect(); return t.scrollWidth <= t.clientWidth + 1 && r.left >= l.left && r.right <= l.right && r.bottom <= l.bottom + 1 && r.height < 20; })));
-      const f = {}; for (const x of ["Joana", "Jorice", "Lula", "Nouvelle"]) f[x] = await fiche(p, x);  // 11.31 : le plus haut entre record terminé et série en cours (choisi par Victor)
+      const f = {}; for (const x of ["Joana", "Jorice", "Lula", "Cyria"]) f[x] = await fiche(p, x);  // 11.31 : le plus haut entre record terminé et série en cours (choisi par Victor)
       ok("fiche : série en cours plus haute que le record → c'est elle, sans « en cours »", /^21.?239$/.test(f.Jorice), J(f)); ok("fiche : record plus haut que la série en cours → le record, sans rien d'autre", /^20.?391$/.test(f.Joana) && /^13.?320$/.test(f.Lula), J(f));
-      ok("fiche : première série à 0 mot → 0", f.Nouvelle === "0", J(f));
+      ok("fiche : série à 0 mot → le record", /^9.?513$/.test(f.Cyria), J(f));
       for (const [nom, tel] of [["ordinateur (colonne)", false], ["téléphone (fenêtre)", true]]) {
         const q = await ouvrir({}, tel); await jouer(q, "marathon"); if (tel) { await attendre(q, () => /Classement : \d/.test(document.querySelector(".cl-direct")?.textContent || "")); await ev(q, () => document.querySelector(".cl-direct").click()); }
         ok(`pendant la partie, ${nom} : on voit aussi où en sont les autres`, await attendre(q, s => { const x = [...document.querySelectorAll(s)].find(e => /Joana/.test(e.textContent)); const t = x && x.querySelector(".cl-direct-tag"); return !!t && /^● en cours · 4 mots · 3\s120 pts$/.test(t.textContent) && t.getBoundingClientRect().height < 20; }, 6000, tel ? ".voile:not(.cache) .cl-l" : ".classement-marathon .cl-l"));
@@ -56,14 +56,16 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
     },
     async "ma série"() {
       const p = await ouvrir({ pseudo: "SERIE" }), u = await compte(p); await jouer(p, "marathon");
-      ok("série commencée : « en cours » tout de suite, à 0 mot", await base(c => (c.marathon_live || {})[u] && c.marathon_live[u].mots === 0 && c.marathon_live[u].score === 0));
-      await menu(p); let l = await ligne(p, "Serie"); ok("retour au menu sans abandonner : ma ligne reste en cours", !!l && /● en cours/.test(l.texte), J(l));
+      const carte = () => ev(p, () => document.querySelector(".carte-menu.marathon .s").textContent); await sleep(700);
+      await menu(p); ok("série commencée, 0 mot trouvé : « en cours » ni dans le classement ni sur la carte du menu (11.34)", !((await cl()).marathon_live || {})[u] && !(await ligne(p, "Serie")) && !/En cours/.test(await carte()), J([(await cl()).marathon_live, await carte()]));
+      const m0 = (await conf(p)).marathon_en_cours.mot; await jouer(p, "marathon"); ok("elle est gardée quand même : reprise au même mot", (await conf(p)).marathon_en_cours.mot === m0); await sleep(1100); await taper(p, m0); await sleep(1700);
+      await menu(p); let l = await ligne(p, "Serie"); ok("premier mot trouvé, retour au menu sans abandonner : ma ligne et la carte sont en cours", !!l && /● en cours · 1 mot/.test(l.texte) && /^En cours · 1 mot ·/.test(await carte()), J([l, await carte()]));
       await fetch(BASE + `/__supprimer?chemin=smout/classements/marathon_live/${u}`, { method: "POST" }); await p.reload({ waitUntil: "networkidle2" });
       ok("appli rouverte : la série gardée sur l'appareil est de nouveau annoncée, sans avoir à y rejouer", await base(c => !!(c.marathon_live || {})[u]));
-      await jouer(p, "marathon"); await sleep(1100); await taper(p, (await conf(p)).marathon_en_cours.mot); ok("mot trouvé : score, mots et temps à jour", await base(c => c.marathon_live[u].mots === 1 && c.marathon_live[u].score > 0 && c.marathon_live[u].temps >= 1), J((await cl()).marathon_live[u]));
+      await jouer(p, "marathon"); await sleep(1100); await taper(p, (await conf(p)).marathon_en_cours.mot); ok("mot trouvé : score, mots et temps à jour", await base(c => c.marathon_live[u].mots === 2 && c.marathon_live[u].score > 0 && c.marathon_live[u].temps >= 1), J((await cl()).marathon_live[u]));
       await sleep(1800); { const sc = Math.trunc((await conf(p)).marathon_en_cours.etat.score); await menu(p); const f = await fiche(p, "Serie"); ok("ma fiche : ma série en cours, plus haute que mon record", !!f && f.replace(/\D/g, "") === String(sc) && !/en cours/.test(f), J([sc, f])); await jouer(p, "marathon"); }
       await abandonner(p); await menu(p); { const f = await fiche(p, "Serie"); ok("ma fiche, série terminée : mon record", !!f && +f.replace(/\D/g, "") > 0 && !/en cours/.test(f), J(f)); } ok("série abandonnée : plus en cours", await base(c => !(c.marathon_live || {})[u]));
-      const d = (await conf(p)).stats.marathon.meilleur_detail; ok("record enregistré avec la règle unique, et envoyé au classement", d.essais === 7 && d.lmin === 6 && d.lmax === 10 && !d.difficile && await base(c => (c.marathon || {})[u]?.essais === 7 && c.marathon[u].mots === 1), J(d));
+      const d = (await conf(p)).stats.marathon.meilleur_detail; ok("record enregistré avec la règle unique, et envoyé au classement", d.essais === 7 && d.lmin === 6 && d.lmax === 10 && !d.difficile && await base(c => (c.marathon || {})[u]?.essais === 7 && c.marathon[u].mots === 2), J(d));
     },
     // 11.32 : dernières parties : le résumé de la série se complète à chaque mot trouvé, et ne remonte en tête qu'à ce moment-là
     async "résumé au fur et à mesure"() {
@@ -89,9 +91,9 @@ const res = []; const ok = (n, c, i = "") => { res.push(!!c); console.log((c ? "
       await jouer(p, "marathon"); await abandonner(p); l = await lignes(); ok("série perdue alors qu'elle n'était plus dans la liste : son résumé est en tête", rang(l) === 0 && l.length === 10 && !/en cours/.test(l[0]) && /1 mot ·/.test(l[0]), J(l));
     },
     async "finie sans réseau"() {
-      const p = await ouvrir({ pseudo: "COUPURE" }), u = await compte(p); await jouer(p, "marathon"); await base(c => !!(c.marathon_live || {})[u]);
-      await p.setOfflineMode(true); await abandonner(p); await sleep(400); const reste = !!((await cl()).marathon_live || {})[u]; await p.setOfflineMode(false); await sleep(200); await menu(p);
-      ok("série perdue sans réseau : plus en cours dès que le réseau revient", reste && await base(c => !(c.marathon_live || {})[u]), `encore là pendant la coupure : ${reste}`);
+      const p = await ouvrir({ pseudo: "COUPURE" }), u = await compte(p); await jouer(p, "marathon"); await taper(p, (await conf(p)).marathon_en_cours.mot); await base(c => !!(c.marathon_live || {})[u]); await sleep(1700);
+      await p.setOfflineMode(true); await abandonner(p); await sleep(400); await menu(p).catch(() => {}); await jouer(p, "marathon"); const reste = !!((await cl()).marathon_live || {})[u]; await p.setOfflineMode(false); await sleep(200); await menu(p);
+      ok("série perdue sans réseau, nouvelle série à 0 mot : l'ancienne n'est plus en cours dès que le réseau revient", reste && (await conf(p)).marathon_en_cours.etat.mots === 0 && await base(c => !(c.marathon_live || {})[u]), `encore là pendant la coupure : ${reste}`);
     },
     async "règle unique"() {
       const p = await ouvrir({ nb_essais: 4, nb_lettres_min: 10, nb_lettres_max: 10, difficile: true }), tailles = new Set(); let lignes = 0, titre = "";
