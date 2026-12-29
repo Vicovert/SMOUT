@@ -2082,9 +2082,8 @@ const Notifs = {
   },
   /* 10.10 : notifications activées sur cet appareil (ou autorisées avant la 10.10) mais abonnement perdu (« Mettre à jour » le supprimait)
      ou effacé par le serveur : on se réabonne sans rien demander, au lancement puis au premier geste si le navigateur l'exige */
-  /* 11.36 : sur Android, Chrome garde une seule autorisation par adresse web : SMOUT et RÉMOMY, installés tous les deux, se la partagent. Ouvrir l'autre jeu (sans
-     notifications) la retire et supprime notre abonnement ; rouvrir SMOUT la rend, parfois après notre contrôle du lancement. On se réabonne donc dès qu'elle revient,
-     seulement si le joueur a activé les notifications dans SMOUT. */
+  /* 11.36 : l'autorisation de l'appareil peut disparaître puis revenir (cause inconnue), parfois après notre contrôle du lancement : on se réabonne dès qu'elle
+     revient, seulement si le joueur a activé les notifications dans SMOUT. */
   async surveiller() {
     try { this.etat = await navigator.permissions.query({ name: "notifications" }); this.etat.addEventListener("change", () => { this.repare = false; this.signaler(); this.revenue(); }); } catch (e) {}
   },

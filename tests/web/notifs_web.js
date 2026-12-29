@@ -82,7 +82,7 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("toujours coupé en rouvrant les Réglages", (await ligne()) === "false", String(await ligne()));
   ok("notification touchée : ouvre le menu Solo, avec le classement du Marathon", await ev(A, () => { accueil(); Notifs.ouvrir("?ouvrir=marathon"); return !!document.querySelector(".classement-marathon"); }));
   ok("en pleine partie, elle ne quitte pas la partie", await ev(A, async () => { await solo("libre"); Notifs.ouvrir("?ouvrir=marathon"); return !!document.querySelector(".clavier"); }));
-  // 11.36 : Android range l'autorisation par adresse web, commune à SMOUT et RÉMOMY : ouvrir l'autre jeu la retire (abonnement supprimé), rouvrir SMOUT la rend quelques instants après
+  // 11.36 : autorisation (et abonnement) retirée puis rendue par l'appareil : SMOUT se réabonne
   const autorisation = async (v, evenement = true) => ev(A, async (v, evenement) => {
     const st = await navigator.permissions.query({ name: "notifications" }); window.__perm = v; if (v !== "granted") window.__abo = null;
     if (evenement) (Notifs.etat || st).dispatchEvent(new Event("change")); }, v, evenement);
