@@ -1,0 +1,32 @@
+# 11.35 : envoie à un joueur la notification « … passe devant toi au Marathon » par le vrai serveur, pour vérifier qu'elle arrive (à la demande : Run workflow).
+# Clé du compte de service : secret FIREBASE_SA (jamais affichée).
+name: Essayer la notification du Marathon
+on:
+  workflow_dispatch:
+    inputs:
+      devant:
+        description: Pseudo du joueur qui passe devant
+        required: true
+      destinataire:
+        description: Pseudo du joueur prévenu
+        required: true
+      simulation:
+        description: Simulation seulement (rien n'est envoyé)
+        type: boolean
+        default: true
+jobs:
+  essayer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install google-auth requests
+      - name: Essayer
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          DEVANT: ${{ github.event.inputs.devant }}
+          DESTINATAIRE: ${{ github.event.inputs.destinataire }}
+          SIMULATION: ${{ github.event.inputs.simulation }}
+        run: python outils/essai_depassement.py "$DEVANT" "$DESTINATAIRE" $( [ "$SIMULATION" = "true" ] && echo --simulation )
