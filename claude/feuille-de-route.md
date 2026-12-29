@@ -2,6 +2,11 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.35 (29/12/2026)
+- Notification quand quelqu'un passe devant toi au classement du Marathon (demandé par Victor ; jamais pour le mot du jour) : qui, avec combien de points, ta nouvelle place. Elle ouvre le menu Solo (classement).
+- Côté serveur seulement (`depassements`, `serveur/notifs/worker.js`, toutes les 5 min) : classement (record, ou série en cours au-dessus du record) comparé au passage précédent (`smout/serveur/marathon`). Une seule notification par dépassement ; plusieurs joueurs d'un coup : une seule notification.
+- Réglages › Me prévenir pour : « Dépassement au Marathon », activé d'office (`push/<uid>/prefs/marathon`, règle ajoutée).
+
 ## 11.34 (28/12/2026)
 - Partie normale (Solo) gardée comme le Marathon : flèche « ‹ Solo » pour partir, reprise au même mot avec ses essais, son temps et ses réglages (page quittée, rechargée, appli fermée), sur l'appareil et, avec un compte, sur les autres appareils (`libre_en_cours`, temps de chaque seconde dans `libre_temps`, 50 dernières finies dans `libre_finies`). Menu Solo : « En cours · 7 lettres · essai 3 / 6 » à partir du premier essai joué.
 - Aucun essai joué : même mot à la reprise, sauf si les réglages ont changé (nouvelle partie). Une seule partie par compte, celle qui a le plus d'essais ; finie sur un appareil, elle l'est partout et n'est comptée qu'une fois.
