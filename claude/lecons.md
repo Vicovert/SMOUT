@@ -1,4 +1,5 @@
 # Leçons apprises
+- (11.36) Notifications qui se coupent : l'autorisation commune à SMOUT et RÉMOMY (même adresse web) était plausible dans le code de Chromium, mais Victor l'a écartée. Ne pas annoncer une cause aux autres agents avant de l'avoir vérifiée sur l'appareil.
 - (11.33) Le socle sait qui a écrit en dernier d'après l'heure du serveur : si la machine de test redémarre (horloge qui recule), `synchro_web` échoue sur « appareil en retard » et « réponse perdue » sans que le code soit en cause ; regarder `uptime` puis relancer.
 - (11.27) Des robots qui touchent au hasard, sur six formats d'écran, trouvent des débordements qu'aucun parcours écrit ne voyait ; mesurer une barre centrée avec `getBoundingClientRect` (premier → dernier élément), jamais `scrollWidth`, qui ignore ce qui dépasse à gauche.
 - (11.27) Une page peut être ouverte deux fois (deux onglets, deux appareils) et une lecture réseau peut rater : toute écriture d'avancement se fusionne avec ce qui existe, jamais d'écrasement à l'aveugle.

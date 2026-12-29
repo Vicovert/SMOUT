@@ -2,6 +2,12 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.36 (29/12/2026)
+- Notifications qui se coupent toutes seules (retour de Victor) : cause pas encore trouvée (une trentaine d'abonnements morts entre le 07/12 et le 29/12). Piste écartée par Victor : autorisation commune à SMOUT et RÉMOMY.
+- SMOUT se réabonne dès que l'autorisation revient (signalée par le navigateur, contrôlée 30 s après l'ouverture, et à chaque retour sur l'appli), seulement si le joueur a activé les notifications dans SMOUT. Avant : un seul contrôle, 2,5 s après l'ouverture.
+- Historique par appareil (`push/<uid>/diag/<appareil>/h`, 30 lignes, lisible avec « Inspecter un compte ») : autorisation, abonnement, appli ou navigateur, choix du joueur, avec les heures, pour dater la prochaine coupure et voir ce qui la précède. Rien d'autre n'est noté ; rien chez ceux qui n'ont jamais activé les notifications.
+- L'interrupteur des Réglages se met à jour sans quitter la page ; l'ancien abonnement remplacé est retiré du compte.
+
 ## 11.35 (29/12/2026)
 - Notification au premier du classement du Marathon quand quelqu'un lui prend sa place, série en cours comprise (demandé par Victor ; les autres joueurs ne reçoivent rien, jamais pour le mot du jour) : qui, avec combien de points, ta nouvelle place. Elle ouvre le menu Solo (classement).
 - Côté serveur seulement (`depassements`, `serveur/notifs/worker.js`, toutes les 5 min) : classement (record, ou série en cours au-dessus du record) comparé au passage précédent (`smout/serveur/marathon`). Une seule notification par dépassement ; plusieurs joueurs d'un coup : une seule notification.

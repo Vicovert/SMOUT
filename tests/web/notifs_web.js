@@ -82,6 +82,43 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("toujours coupé en rouvrant les Réglages", (await ligne()) === "false", String(await ligne()));
   ok("notification touchée : ouvre le menu Solo, avec le classement du Marathon", await ev(A, () => { accueil(); Notifs.ouvrir("?ouvrir=marathon"); return !!document.querySelector(".classement-marathon"); }));
   ok("en pleine partie, elle ne quitte pas la partie", await ev(A, async () => { await solo("libre"); Notifs.ouvrir("?ouvrir=marathon"); return !!document.querySelector(".clavier"); }));
+  // 11.36 : autorisation (et abonnement) retirée puis rendue par l'appareil : SMOUT se réabonne
+  const autorisation = async (v, evenement = true) => ev(A, async (v, evenement) => {
+    const st = await navigator.permissions.query({ name: "notifications" }); window.__perm = v; if (v !== "granted") window.__abo = null;
+    if (evenement) (Notifs.etat || st).dispatchEvent(new Event("change")); }, v, evenement);
+  const abos = () => ev(A, async () => Object.keys((await FB.get(`push/${FB.uid}/abos`)) || {}).length);
+  await ev(A, () => { accueil(); window.__perm = "granted"; Object.defineProperty(Notification, "permission", { get: () => window.__perm, configurable: true });
+    const f = window.fetch; window.fetch = (u, o) => String(u).endsWith("/cle") ? Promise.resolve(new Response(JSON.stringify({ cle: "BA".repeat(43) }))) : f(u, o); Notifs.abonnement = async () => window.__abo;
+    Object.defineProperty(navigator.serviceWorker, "ready", { get: () => Promise.resolve({ pushManager: { getSubscription: async () => window.__abo,
+      subscribe: async () => (window.__abo = { endpoint: "https://fcm.googleapis.com/fcm/send/xyz" + Math.random(), toJSON() { return { endpoint: this.endpoint, keys: { p256dh: "k".repeat(87), auth: "a".repeat(22) } }; } }) } }), configurable: true }); });
+  await prep2(true);
+  async function prep2(v) { await ev(A, async v => { await FB.ok("DELETE", `push/${FB.uid}/abos`); majConfig({ notifs_voulues: v, notifs_abo: null }); window.__abo = null; Notifs.repare = false; await Notifs.reparer(); }, v); }
+  const e1 = await ev(A, () => window.__abo && window.__abo.endpoint); await autorisation("default"); await ev(A, () => reglages()); await sleep(400);
+  const inter = () => ev(A, () => { const i = document.querySelector('.page-reglages [role="switch"]'); return i && i.getAttribute("aria-checked"); }), avant = await inter();
+  await autorisation("granted"); await sleep(1200);
+  ok("autorisation retirée puis rendue pendant que le jeu est ouvert : réabonné tout seul", await ev(A, e => !!window.__abo && window.__abo.endpoint !== e, e1));
+  ok("l'ancien abonnement, mort, est retiré du compte : un seul reste", (await abos()) === 1, String(await abos()));
+  ok("Réglages ouverts : l'interrupteur se rallume sans quitter la page", avant === "false" && (await inter()) === "true", `${avant} ${await inter()}`);
+  await autorisation("default", false); await ev(A, () => { Notifs.repare = false; return Notifs.reparer(); }); await autorisation("granted", false); await sleep(4500);
+  ok("absente à l'ouverture, rendue un peu après sans que le navigateur le signale : réabonné", await ev(A, () => !!window.__abo) && (await abos()) === 1);
+  await autorisation("default", false); await autorisation("granted", false); await ev(A, () => document.dispatchEvent(new Event("visibilitychange"))); await sleep(1200);
+  ok("retour sur SMOUT après l'autre jeu : réabonné", await ev(A, () => !!window.__abo) && (await abos()) === 1);
+  await prep2(false); await autorisation("default"); await autorisation("granted"); await sleep(4000);
+  ok("notifications coupées par le joueur : jamais réactivées", !(await ev(A, () => !!window.__abo)) && (await abos()) === 0);
+  await prep2(undefined); await ev(A, async () => { await FB.ok("DELETE", `push/${FB.uid}/abos`); majConfig({ notifs_voulues: null }); }); await autorisation("default"); await autorisation("granted"); await sleep(1200);
+  ok("jamais activées dans SMOUT (autorisées pour l'autre jeu seulement) : rien ne s'active en cours de jeu", (await abos()) === 0);
+  // 11.36 : historique de l'appareil, pour dater une coupure
+  await ev(A, () => majConfig({ notifs_journal: null, notifs_voulues: null })); await prep2(true); await ev(A, () => Notifs.journal("ouverture")); await sleep(1100); await ev(A, () => Notifs.journal("quitte"));
+  const h1 = await ev(A, () => lireConfig().notifs_journal), t1 = (h1.at(-1).match(/^(\d+)>(\d+) /) || []).map(Number);
+  ok("historique : même état → une seule ligne, dont l'heure de fin avance", h1.length === 1 && t1[2] > t1[1] && / granted a\w+ navigateur oui$/.test(h1[0]), JSON.stringify(h1));
+  await autorisation("default"); await sleep(300); await autorisation("granted"); await sleep(900);
+  const h2 = await ev(A, () => lireConfig().notifs_journal);
+  ok("une coupure puis un retour : l'autorisation perdue, puis l'abonnement refait", h2.some(l => / autorisation default - /.test(l)) && / abonne:\S+ granted a\w+ /.test(h2.at(-1)), JSON.stringify(h2));
+  const dh = await ev(A, async () => (await FB.get(`push/${FB.uid}/diag/${lireConfig().notifs_appareil}`)).h);
+  ok("envoyé avec le relevé", dh && dh.split("\n").length >= 2 && /default/.test(dh), String(dh));
+  await ev(A, () => Notifs.desactiver()); ok("coupure voulue par le joueur : notée comme telle", / coupe .* non$/.test(await ev(A, () => lireConfig().notifs_journal.at(-1))));
+  ok("jamais plus de 30 lignes", await ev(A, async () => { for (let i = 0; i < 40; i++) await Notifs.journal("x" + i, true); return lireConfig().notifs_journal.length === 30; }));
+  ok("jamais activées sur cet appareil : rien n'est noté", await ev(A, async () => { const c = lireConfig(); delete c.notifs_journal; delete c.notifs_voulues; localStorage.setItem("smout_config", JSON.stringify(c)); window.__perm = "default"; await Notifs.journal("ouverture"); return !lireConfig().notifs_journal; }));
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`);
   await b.close();
