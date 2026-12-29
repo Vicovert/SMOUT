@@ -313,8 +313,8 @@ def valider(N, cible, uid=None):
                 if "t" in a and not (isinstance(a["t"], (int, float)) and a["t"] <= maintenant() + 5000): return False
             pr = n.get("prefs")
             if pr is not None:
-                if not isinstance(pr, dict) or set(pr) - {"ami", "accepte", "invitation", "rappel", "heure", "fuseau"}: return False
-                if any(k in pr and not isinstance(pr[k], bool) for k in ("ami", "accepte", "invitation", "rappel")): return False
+                if not isinstance(pr, dict) or set(pr) - {"ami", "accepte", "invitation", "marathon", "rappel", "heure", "fuseau"}: return False
+                if any(k in pr and not isinstance(pr[k], bool) for k in ("ami", "accepte", "invitation", "marathon", "rappel")): return False
                 if "heure" in pr and not (isinstance(pr["heure"], (int, float)) and not isinstance(pr["heure"], bool) and 0 <= pr["heure"] <= 23): return False
                 if "fuseau" in pr and not (isinstance(pr["fuseau"], str) and len(pr["fuseau"]) <= 60): return False
             j = n.get("joue")

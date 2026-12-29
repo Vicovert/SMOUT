@@ -25,6 +25,7 @@ etape "Règles Firebase (/smout, /v7 en lecture seule, /socle)"; $PY "$ICI/test_
 etape "Copie /v7 → /smout (11.6)"; $PY "$ICI/test_migrer_smout.py" 2>&1 | tee /tmp/t_migr.txt | grep -E "ÉCHEC|conformes|Traceback"; verifier /tmp/t_migr.txt
 etape "Publication des règles en fusion (SMOUT ne touche que /lobbies, /v5, /v7, /smout)"; $PY "$ICI/test_fusion_regles.py" 2>&1 | tee /tmp/t_fusion.txt | grep -E "ÉCHEC|conformes|Traceback"; verifier /tmp/t_fusion.txt
 etape "Nettoyage du classement du Marathon (11.30)"; $PY "$ICI/test_nettoyer_marathon.py" 2>&1 | tee /tmp/t_nm.txt | grep -E "ÉCHEC|conformes|Traceback"; verifier /tmp/t_nm.txt
+etape "Notification de dépassement au Marathon (11.35)"; timeout 60 node "$ICI/web/depassement_serveur.js" 2>&1 | tee /tmp/t_dep.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_dep.txt
 etape "Comptes"; (cd "$ICI/web" && timeout 300 node compte_web.js) 2>&1 | tee /tmp/t_compte.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_compte.txt
 etape "Salon et partie : donner l'hôte, pause et reprise, relais au premier arrivé"; (cd "$ICI/web" && timeout 300 node hote_web.js) 2>&1 | tee /tmp/t_hote.txt | grep -E "ÉCHEC|conformes|EXCEPTION"; verifier /tmp/t_hote.txt
 # 11.27 : chrono en pause, compte sur plusieurs appareils, passe de bugs, manches sur réseau lent, fichiers hors ligne, chat du salon (ici plutôt que dans base-web : ce job est le plus court)

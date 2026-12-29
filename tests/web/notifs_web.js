@@ -71,6 +71,17 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
     const im = new Image(); im.src = "icones/badge-96.png"; await im.decode(); const c = document.createElement("canvas"); c.width = c.height = 96; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
     const d = x.getImageData(0, 0, 96, 96).data; let transp = 0, plein = 0, couleur = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] === 0) transp++; else if (d[i + 3] > 200) plein++; if (d[i + 3] > 0 && (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250)) couleur++; }
     return transp > 1000 && plein > 3000 && couleur === 0; }));
+  // 11.35 : « Dépassement au Marathon » : choix dans les Réglages, enregistré sur le compte ; la notification ouvre le menu Solo (classement)
+  await ev(A, () => reglages()); await sleep(500);
+  const ligne = () => ev(A, () => { const l = [...document.querySelectorAll(".page-reglages .rg-l")].find(x => /Dépassement au Marathon/.test(x.textContent)), i = l && l.querySelector('[role="switch"]'); return i ? i.getAttribute("aria-checked") : null; });
+  ok("Réglages : « Dépassement au Marathon », activé d'office", (await ligne()) === "true", String(await ligne()));
+  await ev(A, () => { const l = [...document.querySelectorAll(".page-reglages .rg-l")].find(x => /Dépassement au Marathon/.test(x.textContent)); l.querySelector('[role="switch"]').click(); }); await sleep(900);
+  const prefs = await ev(A, () => FB.get(`push/${FB.uid}/prefs`));
+  ok("coupé : enregistré sur le compte, les autres choix gardés", prefs && prefs.marathon === false && prefs.ami === true && prefs.rappel === true, JSON.stringify(prefs));
+  await ev(A, () => { accueil(); reglages(); }); await sleep(700);
+  ok("toujours coupé en rouvrant les Réglages", (await ligne()) === "false", String(await ligne()));
+  ok("notification touchée : ouvre le menu Solo, avec le classement du Marathon", await ev(A, () => { accueil(); Notifs.ouvrir("?ouvrir=marathon"); return !!document.querySelector(".classement-marathon"); }));
+  ok("en pleine partie, elle ne quitte pas la partie", await ev(A, async () => { await solo("libre"); Notifs.ouvrir("?ouvrir=marathon"); return !!document.querySelector(".clavier"); }));
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`);
   await b.close();

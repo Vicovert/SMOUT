@@ -924,6 +924,9 @@
             "invitation": {
               ".validate": "newData.isBoolean()"
             },
+            "marathon": {
+              ".validate": "newData.isBoolean()"
+            },
             "rappel": {
               ".validate": "newData.isBoolean()"
             },

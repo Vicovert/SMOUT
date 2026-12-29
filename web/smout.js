@@ -1323,7 +1323,7 @@ function parametres() {  // Paramètres du solo (la taille de la grille se règl
 }
 
 // 10.0 : page Réglages (engrenage de l'accueil) : pour l'instant les notifications (préférences du compte, communes au PC)
-const TYPES_NOTIFS = [["ami", "Demandes d'ami", "amis"], ["invitation", "Invitations à une partie", "enveloppe"], ["accepte", "Ami accepté", "ami_ok"], ["rappel", "Rappel du mot du jour", "calendrier"]];
+const TYPES_NOTIFS = [["ami", "Demandes d'ami", "amis"], ["invitation", "Invitations à une partie", "enveloppe"], ["accepte", "Ami accepté", "ami_ok"], ["marathon", "Dépassement au Marathon", "infini"], ["rappel", "Rappel du mot du jour", "calendrier"]];
 function reglages() {
   noterPage("reglages");
   const page = h("div.rg.page-reglages", {}, h("div.rg-titre", {}, "Réglages"));
@@ -2033,10 +2033,10 @@ async function ficheJoueur(uid) {
   o.classList.add("fiche-joueur", "voile-resume"); o.montrer(); ficheOuverte = o;  // 11.16 : fenêtre sur la page (fond voilé), un appui à côté la ferme
   o.addEventListener("click", ev => { if (ev.target === o) { o.remove(); if (ficheOuverte === o) ficheOuverte = null; } });
 }
-/* 10.0 : vraies notifications (Web Push), même appli fermée : demande d'ami, ami accepté, invitation, rappel du mot du jour.
+/* 10.0 : vraies notifications (Web Push), même appli fermée : demande d'ami, ami accepté, invitation, dépassement au Marathon (11.35), rappel du mot du jour.
    L'appareil s'abonne (push/<uid>/abos) ; après une demande, une acceptation ou une invitation, l'expéditeur prévient le serveur
    (NOTIFS_URL), qui vérifie l'événement dans la base avant d'envoyer. Préférences du compte : push/<uid>/prefs (communes au PC). */
-const PREFS_NOTIFS = { ami: true, accepte: true, invitation: true, rappel: true, heure: 19 };
+const PREFS_NOTIFS = { ami: true, accepte: true, invitation: true, marathon: true, rappel: true, heure: 19 };
 const Notifs = {
   possible() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && window.isSecureContext; },
   iosNavigateur() { return /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches; },
@@ -2112,7 +2112,7 @@ const Notifs = {
   async lirePrefs() { return Object.assign({}, PREFS_NOTIFS, Compte.email() ? await FB.get(`push/${FB.uid}/prefs`) || {} : {}); },
   enregistrerPrefs(p) {
     let fuseau = "Europe/Paris"; try { fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || fuseau; } catch (e) {}
-    return FB.ok("PUT", `push/${FB.uid}/prefs`, { ami: !!p.ami, accepte: !!p.accepte, invitation: !!p.invitation, rappel: !!p.rappel, heure: p.heure, fuseau: fuseau.slice(0, 60) });
+    return FB.ok("PUT", `push/${FB.uid}/prefs`, { ami: !!p.ami, accepte: !!p.accepte, invitation: !!p.invitation, marathon: p.marathon !== false, rappel: !!p.rappel, heure: p.heure, fuseau: fuseau.slice(0, 60) });
   },
   // l'expéditeur prévient le serveur (sans attendre : le jeu continue même s'il ne répond pas)
   async envoyer(type, cible, code) {
@@ -2138,6 +2138,7 @@ const Notifs = {
     if (enJeu || !(salon || page)) return;
     if (salon && /^[0-9A-Z]{3,10}$/.test(salon)) { if (Compte.email()) M.entrerParCode(salon, true); }
     else if (page === "amis") panneauProfil("amis");
+    else if (page === "marathon") menuSolo();  // 11.35 : le classement du Marathon y est
     else if (page === "mdj" && lireConfig().last_mdj !== aujourdhui()) solo("mdj");
   },
 };

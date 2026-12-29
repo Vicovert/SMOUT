@@ -3,6 +3,7 @@
    - POST /notifier  : { type: "ami" | "accepte" | "invitation", cible, code? } avec « Authorization: Bearer <jeton Firebase> ».
                        L'expéditeur est celui du jeton ; l'événement doit exister dans la base (sinon refusé) : pas de spam possible.
    - toutes les 15 min : rappel du mot du jour à l'heure choisie par chaque joueur, s'il ne l'a pas encore joué.
+   - toutes les 5 min : classement du Marathon comparé au passage précédent ; le premier est prévenu quand il perd sa place (11.35).
    Lit la base en administrateur (secret FIREBASE_SA, posé par le workflow) : abonnements smout/push/<uid>, clé VAPID smout/serveur/vapid (11.6 : avant /v7)
    (créée au premier appel, illisible par les joueurs). Notifications chiffrées selon RFC 8291 (aes128gcm) et signées VAPID (RFC 8292). */
 const PROJET = "smout-multi";
@@ -181,6 +182,53 @@ async function rappels(env) {
   }
 }
 
+/* ---------- 11.35 : quelqu'un prend la première place du Marathon (toutes les 5 min ; seul l'ancien premier est prévenu, jamais pour le mot du jour : demandé par Victor)
+   Même classement que dans le jeu : le record, ou la série en cours (au moins un mot trouvé) si elle le dépasse. Le classement du passage précédent est gardé dans
+   serveur/marathon/<uid> = { s: meilleur score vu, t: vu à ce score } ; les joueurs n'envoient rien. Un score qui baisse (série finie, record pas encore envoyé) ou
+   disparaît est gardé quelques jours : quand il revient, personne n'est prévenu une deuxième fois. */
+const CRON_MARATHON = "*/5 * * * *", OUBLI_MS = 7 * 86400000;
+const ligneMarathonValide = d => !!d && [6, 7].includes(Number(d.essais)) && Number(d.lmin) === 6 && Number(d.lmax) === 10 && !d.difficile;  // = marathonConforme (smout.js)
+async function depassements(env) {
+  const lus = await Promise.all(["classements/marathon", "classements/marathon_live", "serveur/marathon"].map(c => base(env, "GET", c)));
+  if (lus.some(r => !r.ok)) return;  // base en panne : on compare au passage suivant
+  const [records, series, avant] = await Promise.all(lus.map(r => r.json())), t = Date.now(), n = x => Number(x) || 0;
+  const ici = {}, voir = (uid, d) => { if (n(d.score) > (ici[uid] ? ici[uid].score : 0)) ici[uid] = { score: n(d.score), pseudo: String(d.pseudo || "Un joueur").slice(0, 30) }; };
+  for (const [uid, d] of Object.entries(records || {})) if (ligneMarathonValide(d)) voir(uid, d);
+  for (const [uid, d] of Object.entries(series || {})) if (d && n(d.mots) > 0) voir(uid, d);
+  const apres = {};
+  for (const uid of new Set([...Object.keys(avant || {}), ...Object.keys(ici)])) {
+    const p = (avant || {})[uid], c = ici[uid];
+    if (p && (!c || c.score < p.s)) { if (t - p.t < OUBLI_MS) apres[uid] = p; else if (c) apres[uid] = { s: c.score, t }; }
+    else apres[uid] = p && p.s === c.score && t - p.t < 86400000 ? p : { s: c.score, t };
+  }
+  if (JSON.stringify(apres) === JSON.stringify(avant || {})) return;
+  if (!(await base(env, "PUT", "serveur/marathon", apres)).ok || !avant) return;  // noté avant l'envoi : jamais deux fois la même notification ; tout premier passage : rien à comparer
+  const montes = Object.keys(ici).filter(u => ici[u].score > (avant[u] ? avant[u].s : 0)).sort((a, b) => ici[b].score - ici[a].score), doubles = {};
+  const tete = Math.max(...Object.keys(ici).map(u => avant[u] ? avant[u].s : 0));  // score du premier au passage précédent
+  for (const v of Object.keys(ici)) {
+    const l = avant[v] && avant[v].s === tete ? montes.filter(u => u !== v && (avant[u] ? avant[u].s : 0) <= avant[v].s && apres[u].s > apres[v].s) : [];
+    if (l.length) doubles[v] = l;
+  }
+  if (!Object.keys(doubles).length) return;
+  const abonnes = await lire(env, "push") || {};
+  for (const [v, l] of Object.entries(doubles)) {
+    if (!(abonnes[v] || {}).abos) continue;
+    await prevenirDoublement(env, v, l.map(u => ici[u]), 1 + Object.values(ici).filter(x => x.score > ici[v].score).length, abonnes[v]);
+  }
+}
+function prevenirDoublement(env, uid, devant, rang, push) {  // devant : [{ pseudo, score }]
+  const noms = devant.map(x => x.pseudo);
+  const qui = noms.length === 1 ? noms[0] : noms.length === 2 ? noms.join(" et ") : `${noms[0]}, ${noms[1]} et ${noms.length - 2} autre${noms.length > 3 ? "s" : ""}`;
+  const texte = `${qui} ${noms.length > 1 ? "passent" : "passe"} devant toi au Marathon${noms.length === 1 ? ` avec ${devant[0].score.toLocaleString("fr-FR")} pts` : ""} : tu es maintenant ${rang}e`;
+  return notifier(env, uid, { type: "marathon", titre: "SMOUT", texte, lien: "?ouvrir=marathon", etiquette: "marathon" }, push);
+}
+/* essai demandé par Victor (outils/essai_depassement.py) : serveur/essai_marathon = { a: uid prévenu, pseudo, score, rang, t }, chemin interdit aux joueurs ; envoyé une fois, périmé après 1 h */
+async function essaiMarathon(env) {
+  const e = await lire(env, "serveur/essai_marathon"); if (!e) return;
+  if (!(await base(env, "DELETE", "serveur/essai_marathon")).ok || !e.a || !(Date.now() - e.t < 3600000)) return;
+  await prevenirDoublement(env, e.a, [{ pseudo: String(e.pseudo), score: Number(e.score) || 0 }], Number(e.rang) || 2);
+}
+
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
@@ -192,5 +240,5 @@ export default {
       return reponse({ erreur: "introuvable" }, 404);
     } catch (e) { return reponse({ erreur: "serveur" }, 500); }
   },
-  async scheduled(evt, env, ctx) { ctx.waitUntil(rappels(env)); },
+  async scheduled(evt, env, ctx) { ctx.waitUntil(evt.cron === CRON_MARATHON ? Promise.all([depassements(env), essaiMarathon(env)]) : rappels(env)); },
 };
