@@ -1,4 +1,5 @@
 # Leçons apprises
+- (11.36) Deux jeux installés depuis la même adresse web (SMOUT, RÉMOMY) partagent UNE autorisation de notification sur Android : elle suit la dernière appli ouverte (code de Chromium ; à confirmer sur le téléphone de Victor). Avant de chercher un bug d'abonnement, regarder l'autre appli.
 - (11.33) Le socle sait qui a écrit en dernier d'après l'heure du serveur : si la machine de test redémarre (horloge qui recule), `synchro_web` échoue sur « appareil en retard » et « réponse perdue » sans que le code soit en cause ; regarder `uptime` puis relancer.
 - (11.27) Des robots qui touchent au hasard, sur six formats d'écran, trouvent des débordements qu'aucun parcours écrit ne voyait ; mesurer une barre centrée avec `getBoundingClientRect` (premier → dernier élément), jamais `scrollWidth`, qui ignore ce qui dépasse à gauche.
 - (11.27) Une page peut être ouverte deux fois (deux onglets, deux appareils) et une lecture réseau peut rater : toute écriture d'avancement se fusionne avec ce qui existe, jamais d'écrasement à l'aveugle.
