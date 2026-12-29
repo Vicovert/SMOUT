@@ -973,6 +973,9 @@
               "err": {
                 ".validate": "newData.isString() && newData.val().length <= 120"
               },
+              "h": {
+                ".validate": "newData.isString() && newData.val().length <= 3000"
+              },
               "$autre": {
                 ".validate": false
               }

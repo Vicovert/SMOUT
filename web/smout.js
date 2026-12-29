@@ -1669,7 +1669,7 @@ function fusionnerCompte(local, donnees, infos = {}) {
   // 11.33 : déconnexion : la série de Marathon (11.34 : la partie normale aussi) reste sur le compte et quitte l'appareil (sinon elle s'y jouerait une deuxième fois) ; pas encore envoyée : elle est gardée ici
   const deconnecter = Compte.deconnecter;
   Compte.deconnecter = async function () {
-    const r = await deconnecter.call(this); let ech = null; try { ech = JSON.parse(localStorage.getItem(CLE_ECHANGE)); } catch (e) {}
+    await Notifs.journal("deconnexion", true); const r = await deconnecter.call(this); let ech = null; try { ech = JSON.parse(localStorage.getItem(CLE_ECHANGE)); } catch (e) {}
     const c = lireConfig(), envoyee = k => c[k] && ech && ech.d && egal(ech.d[k], c[k]);
     if (envoyee("marathon_en_cours")) majConfig({ marathon_en_cours: null, marathon_temps: null }); if (envoyee("libre_en_cours")) majConfig({ libre_en_cours: null, libre_temps: null }); return r;
   };
@@ -2053,7 +2053,7 @@ const Notifs = {
       const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]);
       if (!reg) return "Le jeu n'est pas encore installé sur cet appareil : recharge la page puis réessaie.";
       if (!(await this.abonner(reg))) return PAS_DE_RESEAU;
-      majConfig({ notifs_voulues: true }); this.publierJoue(); return null;
+      majConfig({ notifs_voulues: true }); await this.journal("active", true); this.noter("active"); this.publierJoue(); return null;
     } catch (e) { return "Impossible d'activer les notifications sur cet appareil."; }
   },
   // abonnement de l'appareil (le même s'il existe déjà) enregistré dans la base : true si c'est fait
@@ -2082,18 +2082,18 @@ const Notifs = {
   },
   /* 10.10 : notifications activées sur cet appareil (ou autorisées avant la 10.10) mais abonnement perdu (« Mettre à jour » le supprimait)
      ou effacé par le serveur : on se réabonne sans rien demander, au lancement puis au premier geste si le navigateur l'exige */
-  /* 11.36 : sur Android, Chrome garde une seule autorisation par adresse web : SMOUT et RÉMOMY, installés tous les deux, se la partagent. Ouvrir l'autre jeu (sans
-     notifications) la retire et supprime notre abonnement ; rouvrir SMOUT la rend, parfois après notre contrôle du lancement. On se réabonne donc dès qu'elle revient,
-     seulement si le joueur a activé les notifications dans SMOUT. */
+  /* 11.36 : l'autorisation de l'appareil peut disparaître puis revenir (cause inconnue), parfois après notre contrôle du lancement : on se réabonne dès qu'elle
+     revient, seulement si le joueur a activé les notifications dans SMOUT. */
   async surveiller() {
-    try { this.etat = await navigator.permissions.query({ name: "notifications" }); this.etat.addEventListener("change", () => { this.repare = false; this.signaler(); this.revenue(); }); } catch (e) {}
+    try { this.etat = await navigator.permissions.query({ name: "notifications" }); this.etat.addEventListener("change", () => { this.repare = false; this.signaler(); this.journal("autorisation"); this.revenue(); }); } catch (e) {}
+    await this.journal("ouverture");
   },
   revenue() { if (lireConfig().notifs_voulues !== true || !("Notification" in window) || Notification.permission !== "granted") return false; this.reparer("autorisation"); return true; },
   attendre() {  // au cas où le navigateur ne signale pas le changement : contrôlée pendant 30 s
     if (this.attente || lireConfig().notifs_voulues !== true) return; let n = 0;
     this.attente = setInterval(() => { if (this.revenue() || ++n >= 20) { clearInterval(this.attente); this.attente = null; } }, 1500);
   },
-  async retour() { if (!this.repare || (lireConfig().notifs_voulues === true && !(await this.abonnement()))) this.reparer("retour"); },
+  async retour() { await this.journal("retour"); if (!this.repare || (lireConfig().notifs_voulues === true && !(await this.abonnement()))) this.reparer("retour"); },
   signaler() { document.dispatchEvent(new Event("smout-notifs")); },  // Réglages ouverts : interrupteur à jour
   async reparer(quand = "lancement") {
     if (this.enReparation || !this.possible() || !Compte.email()) return;
@@ -2107,17 +2107,32 @@ const Notifs = {
       etape = "lecture"; const abo = await reg.pushManager.getSubscription(), mort = abo ? await this.mort(reg) : false;
       avant = !abo ? "absent" : mort ? "mort" : "present";
       etape = "abonner"; if (!(await this.abonner(reg, mort))) throw new Error("enregistrement refusé ou réseau");
-      this.repare = true; this.signaler(); if (avant !== "present" || quand === "lancement") this.noter(`ok:${quand}`, avant);
+      this.repare = true; this.signaler(); await this.journal("abonne:" + quand); if (avant !== "present" || quand === "lancement") this.noter(`ok:${quand}`, avant);
       return;
     } catch (e) { this.noter(`echec:${etape}:${quand}`, avant, String((e && e.message) || e)); } finally { this.enReparation = false; }
     if (!this.geste) { this.geste = true; document.addEventListener("pointerdown", () => { if (!this.repare) this.reparer("geste"); }, { once: true }); }
   },
   /* 11.11 : relevé de l'état des notifications de cet appareil (push/<uid>/diag/<appareil>), lu par « Inspecter un compte » :
      autorisation, abonnement trouvé (présent / absent / mort), étape réussie ou ratée. Sert à comprendre les abonnements perdus. */
-  noter(etape, abo, err) {
+  /* 11.36 : historique de l'appareil (gardé sur l'appareil, envoyé avec le relevé, champ h) pour dater une coupure : une ligne par état, « première fois>dernière fois
+     événement autorisation abonnement appli|navigateur choix » (secondes ; 30 dernières lignes). Rien d'autre que l'état des notifications n'y est noté. */
+  suite: Promise.resolve(),
+  journal(ev, toujours = false) {
+    return this.suite = this.suite.then(async () => {
+      if (!this.possible() || (lireConfig().notifs_voulues === undefined && !lireConfig().notifs_journal && Notification.permission !== "granted")) return;  // jamais activées ici : rien à suivre
+      const a = await Promise.race([this.abonnement(), sommeil(2000)]), t = Math.floor(Date.now() / 1000), c = lireConfig(), appli = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+      const etat = [Notification.permission, a ? this.id(a.endpoint || a.toJSON().endpoint).slice(0, 8) : "-", appli ? "appli" : "navigateur", c.notifs_voulues === true ? "oui" : c.notifs_voulues === false ? "non" : "?"].join(" ");
+      const l = Array.isArray(c.notifs_journal) ? c.notifs_journal.slice() : [], d = String(l.at(-1) || "").match(/^(\d+)>\d+ (\S+) (.*)$/);
+      if (d && d[3] === etat && !toujours) l[l.length - 1] = `${d[1]}>${t} ${d[2]} ${etat}`; else l.push(`${t}>${t} ${String(ev).slice(0, 22)} ${etat}`);
+      majConfig({ notifs_journal: l.slice(-30) });
+    }).catch(() => {});
+  },
+  async noter(etape, abo, err) {
     if (!FB.uid || !Compte.email()) return;
+    await this.suite;
     let app = lireConfig().notifs_appareil; if (!app) { app = "p" + Math.random().toString(36).slice(2, 12); majConfig({ notifs_appareil: app }); }
     const d = { t: SV, v: String(VERSION_APP).slice(0, 10), perm: String(("Notification" in window && Notification.permission) || "?").slice(0, 10), etape: String(etape).slice(0, 30) };
+    const h = lireConfig().notifs_journal; if (Array.isArray(h) && h.length) d.h = h.join("\n").slice(-3000);
     if (abo) d.abo = String(abo).slice(0, 12); if (err) d.err = String(err).slice(0, 120);
     FB.ok("PUT", `push/${FB.uid}/diag/${app}`, d);
   },
@@ -2125,6 +2140,7 @@ const Notifs = {
     majConfig({ notifs_voulues: false });
     const a = await this.abonnement(); if (!a) return;
     await FB.ok("DELETE", `push/${FB.uid}/abos/${this.id(a.endpoint)}`); try { await a.unsubscribe(); } catch (e) {}
+    await this.journal("coupe", true);
   },
   async lirePrefs() { return Object.assign({}, PREFS_NOTIFS, Compte.email() ? await FB.get(`push/${FB.uid}/prefs`) || {} : {}); },
   enregistrerPrefs(p) {
@@ -3200,11 +3216,11 @@ const MiseAJour = {
   async charger() {  // recharge la page : la nouvelle version vient du site (11.28 : les anciens fichiers gardés hors ligne restent jusqu'à ce que les nouveaux soient prêts)
     // 10.10 : on ne désinscrit plus le service worker : cela supprimait aussi l'abonnement aux notifications (plus jamais reçues, interrupteur désactivé au retour)
     try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await Promise.race([r.update(), new Promise(f => setTimeout(f, 3000))]); } catch (e) {}
-    sessionStorage.setItem("sw_recharge", VERSION_APP); location.replace(location.pathname + "?maj=" + Date.now());
+    await Notifs.journal("maj", true); sessionStorage.setItem("sw_recharge", VERSION_APP); location.replace(location.pathname + "?maj=" + Date.now());
   },
 };
 let masqueDepuis = 0;
-document.addEventListener("visibilitychange", () => { if (document.hidden) { masqueDepuis = Date.now(); return; }
+document.addEventListener("visibilitychange", () => { if (document.hidden) { masqueDepuis = Date.now(); Notifs.journal("quitte"); return; }
   if (masqueDepuis && Date.now() - masqueDepuis > 15000 && rafraichir && !document.querySelector(".voile:not(.cache), .tiroir:not(.cache)")) redessiner(rafraichir);  // 11.15 : classement remis à jour au retour (avancement et amis : le socle)
   { MiseAJour.verifier(); Notifs.retour(); } });  // appli restée ouverte en arrière-plan ; 11.11 : notifications réessayées au retour
 

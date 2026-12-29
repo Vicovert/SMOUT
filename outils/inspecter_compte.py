@@ -23,6 +23,10 @@ def lire_absolu(chemin):  # 11.8 : chemin absolu (/socle/…)
     r = requests.get(f"{BASE.rsplit('/', 1)[0]}{chemin}.json", headers=h, timeout=30)
     if r.status_code != 200: sys.exit(f"Lecture {chemin} : {r.status_code} {r.text[:200]}")
     return r.json()
+def heure(x):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.fromtimestamp(int(x), ZoneInfo("Europe/Paris")).strftime("%d/%m %H:%M:%S") if x.isdigit() else x
 cl = lire("classements/mdj") or {}
 trouves = {u: v for u, v in cl.items() if isinstance(v, dict) and str(v.get("pseudo", "")).upper() == pseudo}
 print(f"Classement mot du jour : {len(trouves)} entrée(s) au pseudo {pseudo}")
@@ -46,7 +50,9 @@ for u, v in trouves.items():
     for i, a in abos.items():
         if isinstance(a, dict): print(f"    - {i[:8]}… {urlparse(a.get('e', '')).netloc}  (enregistré {a.get('t')})")
     for i, d in (push.get("diag") or {}).items():  # 11.11 : état relevé par chaque appareil à son dernier lancement
-        print(f"  appareil {i} :", json.dumps(d, ensure_ascii=False))
+        print(f"  appareil {i} :", json.dumps({k: v for k, v in d.items() if k != "h"} if isinstance(d, dict) else d, ensure_ascii=False))
+        for l in str((d or {}).get("h") or "").splitlines() if isinstance(d, dict) else []:  # 11.36 : historique : première fois > dernière fois, événement, autorisation, abonnement, appli ou navigateur, choix du joueur
+            temps, _, reste = l.partition(" "); print("     ", " > ".join(heure(x) for x in temps.split(">")), reste)
     print("  préférences :", json.dumps(push.get("prefs"), ensure_ascii=False), "| joué :", json.dumps(push.get("joue"), ensure_ascii=False))
     print("  dernier rappel envoyé le :", lire(f"serveur/rappels/{u}"))
     for i, d in (lire(f"serveur/diag/{u}") or {}).items():  # 10.10 : réponse du service de notifications au dernier envoi
