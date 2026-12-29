@@ -82,6 +82,31 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("toujours coupé en rouvrant les Réglages", (await ligne()) === "false", String(await ligne()));
   ok("notification touchée : ouvre le menu Solo, avec le classement du Marathon", await ev(A, () => { accueil(); Notifs.ouvrir("?ouvrir=marathon"); return !!document.querySelector(".classement-marathon"); }));
   ok("en pleine partie, elle ne quitte pas la partie", await ev(A, async () => { await solo("libre"); Notifs.ouvrir("?ouvrir=marathon"); return !!document.querySelector(".clavier"); }));
+  // 11.36 : Android range l'autorisation par adresse web, commune à SMOUT et RÉMOMY : ouvrir l'autre jeu la retire (abonnement supprimé), rouvrir SMOUT la rend quelques instants après
+  const autorisation = async (v, evenement = true) => ev(A, async (v, evenement) => {
+    const st = await navigator.permissions.query({ name: "notifications" }); window.__perm = v; if (v !== "granted") window.__abo = null;
+    if (evenement) (Notifs.etat || st).dispatchEvent(new Event("change")); }, v, evenement);
+  const abos = () => ev(A, async () => Object.keys((await FB.get(`push/${FB.uid}/abos`)) || {}).length);
+  await ev(A, () => { accueil(); window.__perm = "granted"; Object.defineProperty(Notification, "permission", { get: () => window.__perm, configurable: true });
+    const f = window.fetch; window.fetch = (u, o) => String(u).endsWith("/cle") ? Promise.resolve(new Response(JSON.stringify({ cle: "BA".repeat(43) }))) : f(u, o); Notifs.abonnement = async () => window.__abo;
+    Object.defineProperty(navigator.serviceWorker, "ready", { get: () => Promise.resolve({ pushManager: { getSubscription: async () => window.__abo,
+      subscribe: async () => (window.__abo = { endpoint: "https://fcm.googleapis.com/fcm/send/xyz" + Math.random(), toJSON() { return { endpoint: this.endpoint, keys: { p256dh: "k".repeat(87), auth: "a".repeat(22) } }; } }) } }), configurable: true }); });
+  await prep2(true);
+  async function prep2(v) { await ev(A, async v => { await FB.ok("DELETE", `push/${FB.uid}/abos`); majConfig({ notifs_voulues: v, notifs_abo: null }); window.__abo = null; Notifs.repare = false; await Notifs.reparer(); }, v); }
+  const e1 = await ev(A, () => window.__abo && window.__abo.endpoint); await autorisation("default"); await ev(A, () => reglages()); await sleep(400);
+  const inter = () => ev(A, () => { const i = document.querySelector('.page-reglages [role="switch"]'); return i && i.getAttribute("aria-checked"); }), avant = await inter();
+  await autorisation("granted"); await sleep(1200);
+  ok("autorisation retirée puis rendue pendant que le jeu est ouvert : réabonné tout seul", await ev(A, e => !!window.__abo && window.__abo.endpoint !== e, e1));
+  ok("l'ancien abonnement, mort, est retiré du compte : un seul reste", (await abos()) === 1, String(await abos()));
+  ok("Réglages ouverts : l'interrupteur se rallume sans quitter la page", avant === "false" && (await inter()) === "true", `${avant} ${await inter()}`);
+  await autorisation("default", false); await ev(A, () => { Notifs.repare = false; return Notifs.reparer(); }); await autorisation("granted", false); await sleep(4500);
+  ok("absente à l'ouverture, rendue un peu après sans que le navigateur le signale : réabonné", await ev(A, () => !!window.__abo) && (await abos()) === 1);
+  await autorisation("default", false); await autorisation("granted", false); await ev(A, () => document.dispatchEvent(new Event("visibilitychange"))); await sleep(1200);
+  ok("retour sur SMOUT après l'autre jeu : réabonné", await ev(A, () => !!window.__abo) && (await abos()) === 1);
+  await prep2(false); await autorisation("default"); await autorisation("granted"); await sleep(4000);
+  ok("notifications coupées par le joueur : jamais réactivées", !(await ev(A, () => !!window.__abo)) && (await abos()) === 0);
+  await prep2(undefined); await ev(A, async () => { await FB.ok("DELETE", `push/${FB.uid}/abos`); majConfig({ notifs_voulues: null }); }); await autorisation("default"); await autorisation("granted"); await sleep(1200);
+  ok("jamais activées dans SMOUT (autorisées pour l'autre jeu seulement) : rien ne s'active en cours de jeu", (await abos()) === 0);
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`);
   await b.close();

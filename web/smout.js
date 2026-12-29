@@ -1358,6 +1358,7 @@ function reglages() {
     })), ...(on ? [ligneTest()] : []));
   };
   dessinerAppareil();
+  document.addEventListener("smout-notifs", dessinerAppareil); nettoyageEcran.push(() => document.removeEventListener("smout-notifs", dessinerAppareil));  // 11.36
   // 11.17 : les choix s'affichent aussitôt (valeurs par défaut) puis se mettent à jour quand la base répond : plus de zone vide si elle tarde ou échoue
   let touche = false;
   const dessinerPrefs = p => {
@@ -2066,7 +2067,10 @@ const Notifs = {
     }
     const j = abo.toJSON(), id = this.id(j.endpoint);
     const ok = await FB.ok("PUT", `push/${FB.uid}/abos/${id}`, { e: j.endpoint, k: j.keys.p256dh, a: j.keys.auth, t: SV });
-    if (ok) majConfig({ notifs_abo: id });  // abonnement enregistré par cet appareil
+    if (ok) {  // abonnement enregistré par cet appareil ; 11.36 : le précédent, remplacé, ne reste plus sur le compte (le serveur y envoyait pour rien)
+      const vieux = lireConfig().notifs_abo; majConfig({ notifs_abo: id });
+      if (vieux && vieux !== id) FB.ok("DELETE", `push/${FB.uid}/abos/${vieux}`);
+    }
     return ok;
   },
   /* 11.10 : le serveur efface un abonnement que le service de notifications refuse (410 : désabonné ou expiré). Si c'est celui que cet
@@ -2078,10 +2082,23 @@ const Notifs = {
   },
   /* 10.10 : notifications activées sur cet appareil (ou autorisées avant la 10.10) mais abonnement perdu (« Mettre à jour » le supprimait)
      ou effacé par le serveur : on se réabonne sans rien demander, au lancement puis au premier geste si le navigateur l'exige */
+  /* 11.36 : sur Android, Chrome garde une seule autorisation par adresse web : SMOUT et RÉMOMY, installés tous les deux, se la partagent. Ouvrir l'autre jeu (sans
+     notifications) la retire et supprime notre abonnement ; rouvrir SMOUT la rend, parfois après notre contrôle du lancement. On se réabonne donc dès qu'elle revient,
+     seulement si le joueur a activé les notifications dans SMOUT. */
+  async surveiller() {
+    try { this.etat = await navigator.permissions.query({ name: "notifications" }); this.etat.addEventListener("change", () => { this.repare = false; this.signaler(); this.revenue(); }); } catch (e) {}
+  },
+  revenue() { if (lireConfig().notifs_voulues !== true || !("Notification" in window) || Notification.permission !== "granted") return false; this.reparer("autorisation"); return true; },
+  attendre() {  // au cas où le navigateur ne signale pas le changement : contrôlée pendant 30 s
+    if (this.attente || lireConfig().notifs_voulues !== true) return; let n = 0;
+    this.attente = setInterval(() => { if (this.revenue() || ++n >= 20) { clearInterval(this.attente); this.attente = null; } }, 1500);
+  },
+  async retour() { if (!this.repare || (lireConfig().notifs_voulues === true && !(await this.abonnement()))) this.reparer("retour"); },
+  signaler() { document.dispatchEvent(new Event("smout-notifs")); },  // Réglages ouverts : interrupteur à jour
   async reparer(quand = "lancement") {
     if (this.enReparation || !this.possible() || !Compte.email()) return;
     const perm = Notification.permission, voulues = lireConfig().notifs_voulues;
-    if (perm !== "granted" || voulues === false) { if (quand === "lancement") this.noter(voulues === false ? "coupees" : "perm"); return; }
+    if (perm !== "granted" || voulues === false) { if (quand === "lancement") this.noter(voulues === false ? "coupees" : "perm"); if (perm !== "granted") this.attendre(); return; }
     this.enReparation = true; let etape = "jeton", avant = "?";
     try {
       if (!FB.uid) await FB.jeton();
@@ -2090,7 +2107,7 @@ const Notifs = {
       etape = "lecture"; const abo = await reg.pushManager.getSubscription(), mort = abo ? await this.mort(reg) : false;
       avant = !abo ? "absent" : mort ? "mort" : "present";
       etape = "abonner"; if (!(await this.abonner(reg, mort))) throw new Error("enregistrement refusé ou réseau");
-      this.repare = true; if (avant !== "present" || quand === "lancement") this.noter(`ok:${quand}`, avant);
+      this.repare = true; this.signaler(); if (avant !== "present" || quand === "lancement") this.noter(`ok:${quand}`, avant);
       return;
     } catch (e) { this.noter(`echec:${etape}:${quand}`, avant, String((e && e.message) || e)); } finally { this.enReparation = false; }
     if (!this.geste) { this.geste = true; document.addEventListener("pointerdown", () => { if (!this.repare) this.reparer("geste"); }, { once: true }); }
@@ -3189,7 +3206,7 @@ const MiseAJour = {
 let masqueDepuis = 0;
 document.addEventListener("visibilitychange", () => { if (document.hidden) { masqueDepuis = Date.now(); return; }
   if (masqueDepuis && Date.now() - masqueDepuis > 15000 && rafraichir && !document.querySelector(".voile:not(.cache), .tiroir:not(.cache)")) redessiner(rafraichir);  // 11.15 : classement remis à jour au retour (avancement et amis : le socle)
-  { MiseAJour.verifier(); if (!Notifs.repare) Notifs.reparer("retour"); } });  // appli restée ouverte en arrière-plan ; 11.11 : notifications réessayées au retour
+  { MiseAJour.verifier(); Notifs.retour(); } });  // appli restée ouverte en arrière-plan ; 11.11 : notifications réessayées au retour
 
 /* ------------------------------------------------------------------ démarrage */
 chargerTheme();
@@ -3206,7 +3223,7 @@ chargerTheme();
   { const sv = lireConfig().marathon_en_cours, e = (sv || {}).etat; if (e && !e.r && pseudo().toUpperCase() === "VICTOR") { majConfig({ marathon_en_cours: null, marathon_mis_de_cote: sv }); Classements.finDirect(); } }
   restaurerPage();  // 11.18 : page rechargée (F5, tirer vers le bas) : on y retourne
   Taches.demarrer();  // classements et corrections de l'administrateur (comptes seulement)
-  setTimeout(() => Notifs.reparer(), 2500);  // 10.10 : abonnement aux notifications perdu → refait
+  Notifs.surveiller(); setTimeout(() => Notifs.reparer(), 2500);  // 10.10 : abonnement aux notifications perdu → refait
   if (/[?&](ouvrir|salon)=/.test(location.search)) { const l = location.search; setTimeout(() => Notifs.ouvrir(l), 600); }  // 10.0 : ouvert depuis une notification
   if (/[?&](maj|ouvrir|salon)=/.test(location.search)) { const q = new URLSearchParams(location.search), fb = q.get("test") === "1" && q.get("fb"); history.replaceState(null, "", location.pathname + (fb ? "?test=1&fb=" + encodeURIComponent(fb) : "")); }  // (11.8 : tests : faux serveur gardé)  // adresse propre après une mise à jour
   MiseAJour.verifier();  // 9.5 : version obsolète → proposer de charger la nouvelle

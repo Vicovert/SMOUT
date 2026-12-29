@@ -2,10 +2,17 @@
 
 Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la procédure de release.
 
+## 11.36 (29/12/2026)
+- Notifications qui se coupent toutes seules (retour de Victor) : cause très probable, l'autorisation d'Android est commune à SMOUT et RÉMOMY (même adresse web, `InstalledWebappPermissionStore` de Chromium : une seule case par adresse, réécrite à l'ouverture de chaque appli installée). Une trentaine d'abonnements de Victor morts entre le 07/12 et le 29/12.
+- SMOUT se réabonne dès que l'autorisation revient (signalée par le navigateur, contrôlée 30 s après l'ouverture, et à chaque retour sur l'appli), seulement si le joueur a activé les notifications dans SMOUT. Avant : un seul contrôle, 2,5 s après l'ouverture.
+- L'interrupteur des Réglages se met à jour sans quitter la page ; l'ancien abonnement remplacé est retiré du compte.
+- Reste à faire par le joueur : autoriser les deux applis dans Android, sinon ouvrir RÉMOMY coupe encore SMOUT jusqu'à sa prochaine ouverture.
+
 ## 11.35 (29/12/2026)
-- Notification quand quelqu'un passe devant toi au classement du Marathon (demandé par Victor ; jamais pour le mot du jour) : qui, avec combien de points, ta nouvelle place. Elle ouvre le menu Solo (classement).
+- Notification au premier du classement du Marathon quand quelqu'un lui prend sa place, série en cours comprise (demandé par Victor ; les autres joueurs ne reçoivent rien, jamais pour le mot du jour) : qui, avec combien de points, ta nouvelle place. Elle ouvre le menu Solo (classement).
 - Côté serveur seulement (`depassements`, `serveur/notifs/worker.js`, toutes les 5 min) : classement (record, ou série en cours au-dessus du record) comparé au passage précédent (`smout/serveur/marathon`). Une seule notification par dépassement ; plusieurs joueurs d'un coup : une seule notification.
 - Réglages › Me prévenir pour : « Dépassement au Marathon », activé d'office (`push/<uid>/prefs/marathon`, règle ajoutée).
+- Outil d'essai (Actions › « Essayer la notification du Marathon ») : le vrai serveur envoie la notification à un joueur, la réponse de son téléphone est affichée.
 
 ## 11.34 (28/12/2026)
 - Partie normale (Solo) gardée comme le Marathon : flèche « ‹ Solo » pour partir, reprise au même mot avec ses essais, son temps et ses réglages (page quittée, rechargée, appli fermée), sur l'appareil et, avec un compte, sur les autres appareils (`libre_en_cours`, temps de chaque seconde dans `libre_temps`, 50 dernières finies dans `libre_finies`). Menu Solo : « En cours · 7 lettres · essai 3 / 6 » à partir du premier essai joué.
