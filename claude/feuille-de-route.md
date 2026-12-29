@@ -5,6 +5,7 @@ Une entrée par version (la plus récente en haut). Voir `CLAUDE.md` pour la pro
 ## 11.36 (29/12/2026)
 - Notifications qui se coupent toutes seules (retour de Victor) : cause pas encore trouvée (une trentaine d'abonnements morts entre le 07/12 et le 29/12). Piste écartée par Victor : autorisation commune à SMOUT et RÉMOMY.
 - SMOUT se réabonne dès que l'autorisation revient (signalée par le navigateur, contrôlée 30 s après l'ouverture, et à chaque retour sur l'appli), seulement si le joueur a activé les notifications dans SMOUT. Avant : un seul contrôle, 2,5 s après l'ouverture.
+- Historique par appareil (`push/<uid>/diag/<appareil>/h`, 30 lignes, lisible avec « Inspecter un compte ») : autorisation, abonnement, appli ou navigateur, choix du joueur, avec les heures, pour dater la prochaine coupure et voir ce qui la précède. Rien d'autre n'est noté ; rien chez ceux qui n'ont jamais activé les notifications.
 - L'interrupteur des Réglages se met à jour sans quitter la page ; l'ancien abonnement remplacé est retiré du compte.
 
 ## 11.35 (29/12/2026)

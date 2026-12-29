@@ -107,6 +107,18 @@ const db = async () => (await (await fetch(BASE + "/__admin.json")).json()) || {
   ok("notifications coupées par le joueur : jamais réactivées", !(await ev(A, () => !!window.__abo)) && (await abos()) === 0);
   await prep2(undefined); await ev(A, async () => { await FB.ok("DELETE", `push/${FB.uid}/abos`); majConfig({ notifs_voulues: null }); }); await autorisation("default"); await autorisation("granted"); await sleep(1200);
   ok("jamais activées dans SMOUT (autorisées pour l'autre jeu seulement) : rien ne s'active en cours de jeu", (await abos()) === 0);
+  // 11.36 : historique de l'appareil, pour dater une coupure
+  await ev(A, () => majConfig({ notifs_journal: null, notifs_voulues: null })); await prep2(true); await ev(A, () => Notifs.journal("ouverture")); await sleep(1100); await ev(A, () => Notifs.journal("quitte"));
+  const h1 = await ev(A, () => lireConfig().notifs_journal), t1 = (h1.at(-1).match(/^(\d+)>(\d+) /) || []).map(Number);
+  ok("historique : même état → une seule ligne, dont l'heure de fin avance", h1.length === 1 && t1[2] > t1[1] && / granted a\w+ navigateur oui$/.test(h1[0]), JSON.stringify(h1));
+  await autorisation("default"); await sleep(300); await autorisation("granted"); await sleep(900);
+  const h2 = await ev(A, () => lireConfig().notifs_journal);
+  ok("une coupure puis un retour : l'autorisation perdue, puis l'abonnement refait", h2.some(l => / autorisation default - /.test(l)) && / abonne:\S+ granted a\w+ /.test(h2.at(-1)), JSON.stringify(h2));
+  const dh = await ev(A, async () => (await FB.get(`push/${FB.uid}/diag/${lireConfig().notifs_appareil}`)).h);
+  ok("envoyé avec le relevé", dh && dh.split("\n").length >= 2 && /default/.test(dh), String(dh));
+  await ev(A, () => Notifs.desactiver()); ok("coupure voulue par le joueur : notée comme telle", / coupe .* non$/.test(await ev(A, () => lireConfig().notifs_journal.at(-1))));
+  ok("jamais plus de 30 lignes", await ev(A, async () => { for (let i = 0; i < 40; i++) await Notifs.journal("x" + i, true); return lireConfig().notifs_journal.length === 30; }));
+  ok("jamais activées sur cet appareil : rien n'est noté", await ev(A, async () => { const c = lireConfig(); delete c.notifs_journal; delete c.notifs_voulues; localStorage.setItem("smout_config", JSON.stringify(c)); window.__perm = "default"; await Notifs.journal("ouverture"); return !lireConfig().notifs_journal; }));
   ok("aucune erreur JavaScript", !err.length, err.join(" | "));
   console.log(`${res.filter(Boolean).length}/${res.length} conformes`);
   await b.close();

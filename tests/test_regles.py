@@ -184,6 +184,8 @@ t("push : lire les abonnements d'un autre refusé", req("GET", f"smout/push/{ug}
 t("push : adresse non https refusée", req("PUT", f"smout/push/{ug}/abos/a3", G, dict(ABO, e="http://x")), 401)
 t("push : champ inconnu refusé", req("PUT", f"smout/push/{ug}/abos/a3", G, dict(ABO, z=1)), 401)
 t("push : préférences", req("PUT", f"smout/push/{ug}/prefs", G, {"ami": True, "accepte": False, "invitation": True, "marathon": False, "rappel": True, "heure": 19, "fuseau": "Europe/Paris"}), 200)
+t("push : historique de l'appareil (11.36)", req("PUT", f"smout/push/{ug}/diag/p1", G, {"t": 1, "v": "11.36", "etape": "perm", "h": "1>2 ouverture granted a1 appli oui"}), 200)
+t("push : historique trop long refusé", req("PUT", f"smout/push/{ug}/diag/p1", G, {"t": 1, "v": "11.36", "etape": "perm", "h": "x" * 3001}), 401)
 t("push : préférence du Marathon autre que oui ou non refusée (11.35)", req("PUT", f"smout/push/{ug}/prefs", G, {"marathon": "oui"}), 401)
 t("push : heure hors limites refusée", req("PUT", f"smout/push/{ug}/prefs", G, {"heure": 30}), 401)
 t("push : dernier mot du jour joué", req("PUT", f"smout/push/{ug}/joue", G, {"date": "2026-12-01", "serie": 5}), 200)
